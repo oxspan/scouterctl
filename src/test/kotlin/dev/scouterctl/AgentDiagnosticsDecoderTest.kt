@@ -41,6 +41,24 @@ class AgentDiagnosticsDecoderTest : FunSpec({
         rows.map { it.service } shouldBe listOf(null, "/first")
         rows.map { it.threadName } shouldBe listOf(null, "worker")
     }
+    test("an active request observed again in the deferred queue is returned once") {
+        val reply = activeReply().apply {
+            getList("txid").set(1, TextValue(Hexa32.toString32(Long.MAX_VALUE)))
+            getList("cpu").set(1, DecimalValue(0))
+            getList("service").set(1, TextValue("/first"))
+            getList("name").set(1, TextValue("[No Thread] wait on deferred queue"))
+        }
+        for (includeText in listOf(false, true)) {
+            val snapshot = decodeActiveRequests(diagnosticAgent, listOf(reply), includeText)
+            snapshot.complete shouldBe true
+            val row = snapshot.requests.single()
+            row.txid shouldBe Long.MAX_VALUE.toString()
+            row.threadId shouldBe "0"
+            row.state shouldBe "n/a"
+            row.elapsedMs shouldBe 100L
+            row.threadName shouldBe if (includeText) "[No Thread] wait on deferred queue" else null
+        }
+    }
     test("active snapshot rejects malformed columns, IDs and identity without leaking values") {
         val mutations: List<Pair<String, (MapPack) -> Unit>> = listOf(
             "wrong target" to { it.put("objHash", 43L) },
