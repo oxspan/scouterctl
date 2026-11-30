@@ -39,8 +39,8 @@ internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, in
         is TextValue -> value.value
         else -> invalidDiagnostics("Invalid active-request text")
     }
-    val seen = mutableSetOf<Long>()
-    val requests = (0 until ids.size()).map { index ->
+    val deferredByTransaction = mutableMapOf<Long, Boolean>()
+    val requests = (0 until ids.size()).associate { index ->
         val id = number(ids, index)
         val duration = number(elapsed, index)
         val cpu = number(cpus, index)
@@ -50,15 +50,21 @@ internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, in
         val txid = try { Hexa32.toLong32(rawTxid) } catch (_: NumberFormatException) {
             invalidDiagnostics("Invalid active-request transaction ID")
         }
-        if (rawTxid.isEmpty() || Hexa32.toString32(txid) != rawTxid || !seen.add(txid)) {
+        if (rawTxid.isEmpty() || Hexa32.toString32(txid) != rawTxid) {
             invalidDiagnostics("Invalid or duplicate active-request transaction ID")
         }
         val service = optionalText(services, index)
         val name = optionalText(names, index)
-        ActiveRequest(txid.toString(), id.toString(), state, duration,
+        // Scouter reads the live contexts first, then the deferred queue.
+        val deferred = id == 0L && state == "n/a" && cpu == 0L && name == "[No Thread] wait on deferred queue"
+        val previouslyDeferred = deferredByTransaction.put(txid, deferred)
+        if (previouslyDeferred != null && (previouslyDeferred || !deferred)) {
+            invalidDiagnostics("Invalid or duplicate active-request transaction ID")
+        }
+        txid to ActiveRequest(txid.toString(), id.toString(), state, duration,
             cpu.takeIf { it >= 0 }?.toString(), service.takeIf { includeText }, name.takeIf { includeText })
     }
-    return ActiveRequests(agent, requests.sortedWith(compareByDescending<ActiveRequest> { it.elapsedMs }.thenBy { it.txid }), complete, includeText)
+    return ActiveRequests(agent, requests.values.sortedWith(compareByDescending<ActiveRequest> { it.elapsedMs }.thenBy { it.txid }), complete, includeText)
 }
 
 internal fun decodeThreadDump(agent: AgentIdentity, response: List<Pack>): AgentThreadDump {
