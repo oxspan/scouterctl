@@ -1,5 +1,22 @@
 # 변경 기록
 
+## [1.2.0](https://github.com/oxspan/scouterctl/compare/v1.1.0...v1.2.0) (2026-11-30)
+
+
+### Features
+
+* ✨ Add live diagnostics and bounded profile capture ([5fa5ccb](https://github.com/oxspan/scouterctl/commit/5fa5ccbd800e29833de852939137716f98af5b9f))
+* ✨ Add live diagnostics and bounded profile capture ([#93](https://github.com/oxspan/scouterctl/issues/93)) ([5fa5ccb](https://github.com/oxspan/scouterctl/commit/5fa5ccbd800e29833de852939137716f98af5b9f))
+* ✨ Add live diagnostics and bounded profile captures ([f568ee6](https://github.com/oxspan/scouterctl/commit/f568ee6ae5487263443c781efcf165eb71c66947))
+* Promote live diagnostics and bounded profile capture ([#97](https://github.com/oxspan/scouterctl/issues/97)) ([98784b4](https://github.com/oxspan/scouterctl/commit/98784b43bcce39a54adf91b84bf9c313f095ec8c))
+
+
+### Bug Fixes
+
+* 🐛 Identify safe local file failure categories ([305a246](https://github.com/oxspan/scouterctl/commit/305a246367d5490a310c9a2066ded5b4b1e3bf10))
+* 🐛 Reject absolute members in command archives ([6f5adf6](https://github.com/oxspan/scouterctl/commit/6f5adf60094cb67d11921a4f3bd9459c3ebfba30))
+* Preserve active requests that enter the deferred queue ([#98](https://github.com/oxspan/scouterctl/issues/98)) ([466f28e](https://github.com/oxspan/scouterctl/commit/466f28ec1ddec7cc08dea37cc0d72249926e26df))
+
 ## [1.1.0](https://github.com/oxspan/scouterctl/compare/v1.0.0...v1.1.0) (2026-11-12)
 
 
