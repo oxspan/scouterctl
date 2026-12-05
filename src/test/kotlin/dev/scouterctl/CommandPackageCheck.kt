@@ -104,16 +104,20 @@ private fun verifySums(directory: Path, names: Set<String>) {
 internal fun <T> withInstalled(archive: CommandArchive, block: (Path, Path) -> T): T {
     val work = Files.createTempDirectory("scouterctl-command-check-")
     try {
-        val install = work.resolve("한글 설치 폴더").resolve("scouterctl-${archive.version}")
-        Files.createDirectories(install.parent)
-        if (System.getProperty("os.name").startsWith("Windows")) {
-            writePackageFiles(archive, install)
+        val destination = Files.createDirectory(work.resolve("한글 설치 폴더"))
+        val install = if (System.getProperty("os.name").startsWith("Windows")) {
+            val path = destination.resolve("package")
+            writePackageFiles(archive, path)
+            path
         } else {
-            val process = ProcessBuilder("unzip", "-q", archive.source.toString(), "-d", install.parent.toString())
+            val process = ProcessBuilder("unzip", "-q", archive.source.toString(), "-d", destination.toString())
                 .redirectErrorStream(true).redirectOutput(work.resolve("extract.log").toFile()).start()
             try { check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) { "ZIP extraction failed" } }
             finally { process.destroyForcibly() }
-            check(Files.isExecutable(install.resolve("bin/scouterctl"))) { "ZIP lost launcher execution permission" }
+            val path = Files.list(destination).use { it.toList().single() }
+            check(path.fileName.toString() == "scouterctl-${archive.version}") { "Unexpected package directory" }
+            check(Files.isExecutable(path.resolve("bin/scouterctl"))) { "ZIP lost launcher execution permission" }
+            path
         }
         return block(install, work)
     } finally { work.deleteRecursively() }

@@ -29,15 +29,13 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         val sentinel = user.resolve("saved.jsonl")
         Files.writeString(sentinel, "existing user data\n")
         val installs = Files.createDirectory(root.resolve("한글 설치 폴더"))
-        fun install(archive: CommandArchive): Path {
-            val path = installs.resolve("scouterctl-${archive.version}").normalize()
-            require(path.parent == installs)
+        fun install(archive: CommandArchive, path: Path): Path {
             writePackageFiles(archive, path)
             path.resolve("bin/scouterctl").toFile().takeIf { it.exists() }?.setExecutable(true)
             return path
         }
-        val old = install(previous)
-        val fresh = install(candidate)
+        val old = install(previous, installs.resolve("previous"))
+        val fresh = install(candidate, installs.resolve("candidate"))
         val windows = System.getProperty("os.name").startsWith("Windows")
         fun executable(path: Path) = path.resolve(if (windows) "bin/scouterctl.exe" else "bin/scouterctl")
         fun selectedVersion(path: Path): String {
