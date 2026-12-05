@@ -7,12 +7,15 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
 
+@OptIn(ExperimentalPathApi::class)
 internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, version: String, libraries: Set<String>) {
     val candidate = readCommandArchive(candidateFile, version, libraries)
     val previousVersion = ZipFile(previousFile.toFile()).use { zip ->
         val entry = zip.entries().asSequence().single { it.name.endsWith("/version.txt") }
-        zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8).trim() }
+        checkedPackageVersion(zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8).trim() })
     }
     check(previousVersion != version) { "Lifecycle check needs two distinct versions" }
     val previousLibraries = ZipFile(previousFile.toFile()).use { zip ->
@@ -25,18 +28,14 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         val config = user.resolve("연결 설정.json")
         val sentinel = user.resolve("saved.jsonl")
         Files.writeString(sentinel, "existing user data\n")
-        fun install(archive: CommandArchive): Path {
-            val path = root.resolve("한글 설치 폴더").resolve("scouterctl-${archive.version}")
-            for ((name, bytes) in archive.files) {
-                val target = path.resolve(name)
-                Files.createDirectories(target.parent)
-                Files.write(target, bytes)
-            }
+        val installs = Files.createDirectory(root.resolve("한글 설치 폴더"))
+        fun install(archive: CommandArchive, path: Path): Path {
+            writePackageFiles(archive, path)
             path.resolve("bin/scouterctl").toFile().takeIf { it.exists() }?.setExecutable(true)
             return path
         }
-        val old = install(previous)
-        val fresh = install(candidate)
+        val old = install(previous, installs.resolve("previous"))
+        val fresh = install(candidate, installs.resolve("candidate"))
         val windows = System.getProperty("os.name").startsWith("Windows")
         fun executable(path: Path) = path.resolve(if (windows) "bin/scouterctl.exe" else "bin/scouterctl")
         fun selectedVersion(path: Path): String {
@@ -62,11 +61,11 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         check(listed["data"]!!.jsonObject["current"]!!.jsonPrimitive.content == "운영_서울")
         check(Files.readAllBytes(config).toList() == configBytes)
         check(selectedVersion(old) == "scouterctl $previousVersion")
-        check(fresh.toFile().deleteRecursively())
+        fresh.deleteRecursively()
         check(selectedVersion(old) == "scouterctl $previousVersion")
         check(Files.readAllBytes(config).toList() == configBytes && Files.readAllBytes(sentinel).toList() == dataBytes)
-        check(old.toFile().deleteRecursively())
+        old.deleteRecursively()
         check(Files.readAllBytes(config).toList() == configBytes && Files.readAllBytes(sentinel).toList() == dataBytes)
         println("PASS: install $previousVersion -> $version -> rollback -> remove, PATH/config/data retained")
-    } finally { root.toFile().deleteRecursively() }
+    } finally { root.deleteRecursively() }
 }
