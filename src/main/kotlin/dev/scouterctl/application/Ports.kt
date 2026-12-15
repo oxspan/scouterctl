@@ -1,6 +1,7 @@
 package dev.scouterctl.application
 
 import dev.scouterctl.core.*
+import java.time.LocalDate
 
 interface ObservationSource : AutoCloseable {
     val info: ServerInfo
@@ -14,7 +15,7 @@ interface ObservationSource : AutoCloseable {
     fun counterHistory(query: CounterHistoryQuery): CounterHistory
     fun realtimeCounters(objHash: Int): RealtimeCounters
     fun objects(date: String? = null): List<ObjectRecord>
-    fun page(query: Query, cursor: Cursor, includeText: Boolean = false): XLogPage
+    fun page(query: Query, cursor: Cursor, includeText: Boolean = false, storageDate: LocalDate? = null): XLogPage
     fun profile(date: String, txid: Long, includeText: Boolean = false, includeStepDetails: Boolean = false): ProfileRecord
 }
 

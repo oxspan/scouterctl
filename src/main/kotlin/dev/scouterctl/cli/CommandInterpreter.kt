@@ -5,9 +5,11 @@ import dev.scouterctl.core.*
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 internal fun Cli.interpret(): CommandRequest {
     val command = words.joinToString(" ")
+    if (storageDate != null && command != "xlog search") invalid("--storage-date requires xlog search")
     if (maxTotalPages != null && (command != "capture" || !includeProfiles)) {
         invalid("--max-total-pages requires capture --include-profiles")
     }
@@ -129,7 +131,8 @@ private fun Cli.onlineRequest(command: String): OnlineRequest {
         "doctor", "auth login" -> OnlineRequest.Doctor(command == "auth login")
         "object list" -> OnlineRequest.Objects(date?.also(::validateStorageDate))
         "profile get" -> OnlineRequest.Profile(required(date, "--date"), required(txid, "--txid"), includeText, groupSql)
-        "xlog search" -> OnlineRequest.Search(required(query, "query"), maxPages, includeText)
+        "xlog search" -> OnlineRequest.Search(required(query, "query"), maxPages, includeText,
+            storageDate?.let(::parseXLogStorageDate))
         "capture" -> OnlineRequest.Capture(
             required(query, "query"), required(directory, "--directory"), resume, maxPages, includeProfiles, includeText,
             maxTotalPages,
@@ -141,6 +144,15 @@ private fun Cli.onlineRequest(command: String): OnlineRequest {
 private fun validateStorageDate(date: String) {
     if (!date.matches(Regex("[0-9]{8}"))) invalid("Use an 8-digit storage date")
     LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE)
+}
+
+private fun parseXLogStorageDate(date: String): LocalDate {
+    if (!date.matches(Regex("[0-9]{8}"))) invalid("--storage-date requires a date in YYYYMMDD format")
+    return try {
+        LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE)
+    } catch (_: DateTimeParseException) {
+        invalid("--storage-date requires a valid calendar date")
+    }
 }
 
 private fun Cli.query(): Query = Query(required(date, "--date"),

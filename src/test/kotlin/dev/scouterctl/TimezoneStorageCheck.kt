@@ -32,7 +32,7 @@ fun main(args: Array<String>) {
         verifyStorageCalendar(evidence.resolve(zone.replace('/', '-')), zone, collectorJava, classpath)
     }
     Files.writeString(evidence.resolve("summary.json"), JsonArray(outcomes).toString())
-    println("PASS: real Collector UTC control and Chicago summer storage-date divergence; evidence=$evidence")
+    println("PASS: UTC control, Chicago storage-date divergence and explicit partition lookup. Evidence: $evidence")
 }
 
 private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: String, classpath: String): JsonObject {
@@ -117,7 +117,15 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
             check(event["storageDateVerification"] == JsonPrimitive("unverified"))
         }
         if (zone != "UTC") {
-            val failure = cli("mismatch", listOf("xlog", "search") + window.map { if (it == zone) "UTC" else it }, 2).single()
+            val explicitDate = listOf("--storage-date", storageDate)
+            val recovered = cli("storage-query", listOf("xlog", "search") + window + explicitDate, 0)
+            check(recovered.first()["storageDate"] == JsonPrimitive(storageDate))
+            check(recovered.first()["query"]!!.jsonObject["date"] == JsonPrimitive("20260701"))
+            check(recovered.filter { it["type"] == JsonPrimitive("record") }
+                .map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content } == stored)
+            check(recovered.last()["type"] == JsonPrimitive("complete"))
+            val failure = cli("mismatch", listOf("xlog", "search") +
+                window.map { if (it == zone) "UTC" else it } + explicitDate, 2).single()
             check(failure["error"]!!.jsonObject["code"] == JsonPrimitive("INVALID_ARGUMENT"))
         }
         return buildJsonObject {

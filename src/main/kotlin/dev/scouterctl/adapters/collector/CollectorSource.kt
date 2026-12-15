@@ -20,6 +20,8 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 class CollectorSource private constructor(private val socket: Socket, private val clientVersion: String) : ObservationSource {
     private val input = object : DataInputX(BufferedInputStream(socket.getInputStream())) {
@@ -153,10 +155,11 @@ class CollectorSource private constructor(private val socket: Socket, private va
         }
     }
 
-    override fun page(query: Query, cursor: Cursor, includeText: Boolean): XLogPage = collectorOperation {
+    override fun page(query: Query, cursor: Cursor, includeText: Boolean, storageDate: LocalDate?): XLogPage = collectorOperation {
         query.validate()
+        val partitionDate = storageDate?.format(DateTimeFormatter.BASIC_ISO_DATE) ?: query.date
         val request = MapPack().apply {
-            put("date", query.date); put("stime", query.from); put("etime", query.to - 1)
+            put("date", partitionDate); put("stime", query.from); put("etime", query.to - 1)
             put("pageCount", query.pageSize.toLong()); put("lastBucketTime", cursor.bucketTime)
             put("txid", cursor.txid.toLong()); newList("objHash").add(query.objHash.toLong())
         }
@@ -182,8 +185,8 @@ class CollectorSource private constructor(private val socket: Socket, private va
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Non-advancing XLog cursor")
         }
         val text = if (includeText) XLogPageText(
-            dictionary(query.date, TextTypes.SERVICE, records.map { it.serviceHash }),
-            dictionary(query.date, TextTypes.ERROR, records.map { it.errorHash }.filter { it != 0 }),
+            dictionary(partitionDate, TextTypes.SERVICE, records.map { it.serviceHash }),
+            dictionary(partitionDate, TextTypes.ERROR, records.map { it.errorHash }.filter { it != 0 }),
         ) else null
         XLogPage(records, next, more, text)
     }

@@ -51,6 +51,15 @@ This is a comparison with a **reported JVM zone**, not confirmation of the stora
 
 Scouter's `DateTimeHelper` in 2.8.1 and 2.21.3 builds a calendar from local `20000101` with fixed 86,400,000-ms days. That calendar can differ from civil time around DST. For example, in `America/Chicago`, `2026-07-01T05:30:00Z` is July 1 by current zone rules but June 30 in that storage calendar. A matching zone check cannot certify the correct partition or prove that an empty result means no traffic. Confirm storage dates with the Collector operator when results are unexpected. This change does not repair that upstream calendar behavior or verify the server's cached calendar through the protocol.
 
+To search a known partition, use `xlog search --storage-date`:
+
+```sh
+scouterctl xlog search --object-hash 42 --date 20260701 --storage-date 20260630 \
+  --from 2026-07-01T05:30:00Z --to 2026-07-01T05:30:01Z --timezone America/Chicago --no-input
+```
+
+`--date` must match the local date of the whole interval in `--timezone`. `--storage-date` selects one partition for XLogs and any requested dictionary text. The `start` event reports the partition as `storageDate` and keeps `storageDateVerification: "unverified"`. This option is specific to `xlog search`.
+
 ## Reproduce the storage-calendar check
 
 With a built Scouter 2.21.3 checkout used read-only and an installed Java 8 runtime:

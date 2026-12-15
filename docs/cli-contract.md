@@ -71,6 +71,8 @@ A consumer should accept the stream schema, process records, then require both t
 
 `storageDateVerification: "unverified"` means the CLI used the supplied XLog storage date without confirmation from the Collector. An incorrect date can produce an empty completed query. XLog `capture` reports the same field in its outer result envelope.
 
+For `xlog search --storage-date YYYYMMDD`, the `start` event includes a top-level `storageDate` field with the requested partition. `query.date` still contains the local date of the time window. Without the option, the CLI uses `query.date` as the partition and omits `storageDate`.
+
 Online window queries reject offset mismatches against the reported Collector JVM zone before streaming or writing captures. `doctor` and `collector status` expose the property's ID and a client-rule offset with explicit provenance; unavailable metadata remains `null`. These checks do not verify the storage calendar. See [Collector time zones](collector-timezone.md).
 
 `xlog search` and `counter history` repeat `timezoneCheck` in both `start` and `complete`; `capture` and `counter export` include it in the outer result envelope. Its `status` is `reported-offset-match` when the interval comparison succeeds, or `unavailable` when no usable Collector zone was supplied. `collectorTimezone` contains the reported ID and client-derived offset with provenance, or `null`. All four commands retain `storageDateVerification: "unverified"`: neither a reported-zone match nor exit 0 proves that an empty result means no data existed. Saved manifest formats remain unchanged.
