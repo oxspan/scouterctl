@@ -49,6 +49,7 @@ class CliContractTest : FunSpec({
             result.exit shouldBe 0
             result.events.map { it["type"]!!.jsonPrimitive.content } shouldContainExactly
                 listOf("start", "record", "record", "record", "complete")
+            result.events.first().containsKey("storageDate").shouldBeFalse()
             val rows = result.events.filter { it["type"]?.jsonPrimitive?.content == "record" }.map { it["data"]!!.jsonObject }
             rows.map { it["txid"]!!.jsonPrimitive.content } shouldContainExactly WireFixture.ids.map(Long::toString)
             rows.forEach {
@@ -56,6 +57,48 @@ class CliContractTest : FunSpec({
                 it["caller"]!!.jsonPrimitive.content shouldBe "9007199254740993"
             }
             result.output shouldNotContain "secret-token"
+        }
+    }
+
+    test("explicit XLog storage date selects the partition for every page and dictionary lookup") {
+        val cli = ContractCli(tempdir().toPath())
+        WireFixture(xlogErrorHash = -789, expectedXLogStorageDate = "20261031").use { server ->
+            val result = cli.run(server, listOf("xlog", "search") + window +
+                listOf("--storage-date", "20261031", "--include-text"))
+            result.exit shouldBe 0
+            val start = result.events.first()
+            start["query"]!!.jsonObject["date"] shouldBe JsonPrimitive("20261101")
+            start["storageDate"] shouldBe JsonPrimitive("20261031")
+            start["storageDateVerification"] shouldBe JsonPrimitive("unverified")
+            val rows = result.events.drop(1).dropLast(1).map { it["data"]!!.jsonObject }
+            rows.map { it["txid"]!!.jsonPrimitive.content } shouldContainExactly WireFixture.ids.map(Long::toString)
+            rows.all { it["service"]!!.jsonObject["text"] == JsonPrimitive("/fixture<GET>") }.shouldBeTrue()
+            rows.first()["error"]!!.jsonObject["text"] shouldBe JsonPrimitive("fixture duplicate key error")
+            result.events.last()["type"] shouldBe JsonPrimitive("complete")
+        }
+    }
+
+    test("explicit storage dates still require a valid search window and are rejected by capture") {
+        val work = tempdir().toPath()
+        val cli = ContractCli(work)
+        WireFixture(Fault.AUTH).use { server ->
+            val search = listOf("xlog", "search") + window
+            val capture = listOf("capture", "--directory", work.resolve("capture").toString()) + window
+            for ((args, option) in listOf(
+                search + listOf("--storage-date", "../other") to "--storage-date",
+                search + listOf("--storage-date", "20260229") to "--storage-date",
+                capture + listOf("--storage-date", "20261031") to "--storage-date",
+                search.map { if (it == "20261101") "20261031" else it } +
+                    listOf("--storage-date", "20261031") to "collector-local day",
+            )) {
+                val result = cli.run(server, args)
+                result.exit shouldBe 2
+                val error = result.events.single()["error"]!!.jsonObject
+                error["code"] shouldBe JsonPrimitive("INVALID_ARGUMENT")
+                error["message"]!!.jsonPrimitive.content.contains(option).shouldBeTrue()
+            }
+            server.diagnostics()["connections"] shouldBe JsonPrimitive(0)
+            Files.exists(work.resolve("capture")).shouldBeFalse()
         }
     }
 

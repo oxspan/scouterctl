@@ -38,7 +38,8 @@ enum class Fault {
 }
 
 class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPassword: String? = null,
-    private val collectorVersion: String = "2.21.3 test", private val xlogErrorHash: Int = 0) : AutoCloseable {
+    private val collectorVersion: String = "2.21.3 test", private val xlogErrorHash: Int = 0,
+    private val expectedXLogStorageDate: String = "20261101") : AutoCloseable {
     private val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
     val port: Int = server.localPort
     private val executor = Executors.newSingleThreadExecutor()
@@ -294,6 +295,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                             }
                             RequestCmd.TRANX_LOAD_TIME_GROUP_V2 -> {
                                 val request = input.readMapPack()
+                                check(request.getText("date") == expectedXLogStorageDate)
                                 val txid = request.getLong("txid")
                                 val start = if (txid == 0L) 0 else ids.indexOf(txid) + 1
                                 check(start >= 0)
@@ -376,7 +378,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                             RequestCmd.GET_TEXT_PACK -> {
                                 check(fault != Fault.STRUCTURAL_ONLY) { "Default profile must not query dictionaries" }
                                 val request = input.readMapPack()
-                                check(request.getText("date") == "20261101")
+                                check(request.getText("date") == expectedXLogStorageDate)
                                 val type = request.getText("type")
                                 val hashes = request.getList("hash")
                                 check(hashes.size() in 1..100)

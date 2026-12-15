@@ -9,6 +9,7 @@ import java.io.IOException
 import java.io.PrintStream
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import java.time.format.DateTimeFormatter
 
 private const val STORAGE_DATE_UNVERIFIED = "unverified"
 
@@ -53,6 +54,7 @@ class JsonOutput(private val stream: PrintStream) {
             put("schemaVersion", "scouterctl.stream/v1")
             put("source", json.encodeToJsonElement(event.source.toDto()))
             put("query", json.encodeToJsonElement(event.query.toDto()))
+            event.storageDate?.let { put("storageDate", it.format(DateTimeFormatter.BASIC_ISO_DATE)) }
             put("storageDateVerification", STORAGE_DATE_UNVERIFIED)
             putTimezoneCheck(timezoneCheck)
         })
