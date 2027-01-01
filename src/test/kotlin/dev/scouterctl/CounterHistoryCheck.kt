@@ -36,21 +36,8 @@ internal fun verifyCounterHistory(
     startCollector: () -> Unit,
 ) {
     val settings = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith { Files.readAllBytes(work.resolve(it)).toList() }
-    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
-        for (route in listOf("/poc/ok", "/poc/sql", "/poc/error", "/poc/slow")) {
-            val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route")).timeout(Duration.ofSeconds(10)).GET().build()
-            check(http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == if (route == "/poc/error") 500 else 200)
-        }
-    }
-    var midnight = utcMidnight(System.currentTimeMillis())
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
-    var available = false
-    while (!available && System.nanoTime() < deadline) {
-        midnight = utcMidnight(System.currentTimeMillis())
-        available = counterHistoryReference(endpoint, password, objHash, "HeapUsed", midnight, System.currentTimeMillis() + 1).size >= 2
-        if (!available) Thread.sleep(200)
-    }
-    check(available) { "Stored counter samples did not arrive" }
+    generateCounterHistory(httpPort)
+    val midnight = awaitStoredSamples(endpoint, password, objHash)
     stopService()
     Thread.sleep(300)
     val to = minOf(System.currentTimeMillis() + 1, midnight + 86_400_000L)
@@ -122,15 +109,7 @@ internal fun verifyCounterHistory(
     val chunks = complete["chunks"]!!.jsonArray.map { it.jsonObject }
     check(chunks.size == 2)
     check(Files.readAllBytes(directory.resolve("chunk-000001.jsonl")).toList() == checkpoint.getValue("chunk-000001.jsonl"))
-    val captured = chunks.flatMap { chunk ->
-        val file = chunk["file"]!!.jsonObject
-        val content = Files.readAllBytes(directory.resolve(file["name"]!!.jsonPrimitive.content))
-        check(hash(content) == file["sha256"]!!.jsonPrimitive.content)
-        val rows = content.toString(Charsets.UTF_8).lineSequence().filter(String::isNotEmpty).map { json.parseToJsonElement(it).jsonObject }.toList()
-        check(rows.size == file["records"]!!.jsonPrimitive.int)
-        if (chunk["status"] == JsonPrimitive("available")) check(chunk["counter"]!!.jsonObject["unit"] == JsonPrimitive("MB"))
-        rows.map(::sampleRow)
-    }
+    val captured = chunks.flatMap { chunk -> readSamples(directory, chunk) }
     check(captured == reference)
     check(!Files.exists(directory.resolve("chunk-000002.jsonl.partial")))
     val finished = counterFiles(directory)
@@ -187,3 +166,35 @@ private fun counterFiles(directory: Path): Map<String, List<Byte>> = Files.list(
     paths.filter { it.fileName.toString() != ".lock" }.toList().associate { it.fileName.toString() to Files.readAllBytes(it).toList() }
 }
 private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+private fun generateCounterHistory(httpPort: Int) {
+    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
+        for (route in listOf("/poc/ok", "/poc/sql", "/poc/error", "/poc/slow")) {
+            val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route")).timeout(Duration.ofSeconds(10)).GET().build()
+            check(http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == if (route == "/poc/error") 500 else 200)
+        }
+    }
+}
+
+private fun awaitStoredSamples(endpoint: Endpoint, password: String, objHash: Int): Long {
+    var midnight = utcMidnight(System.currentTimeMillis())
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
+    var available = false
+    while (!available && System.nanoTime() < deadline) {
+        midnight = utcMidnight(System.currentTimeMillis())
+        available = counterHistoryReference(endpoint, password, objHash, "HeapUsed", midnight, System.currentTimeMillis() + 1).size >= 2
+        if (!available) Thread.sleep(200)
+    }
+    check(available) { "Stored counter samples did not arrive" }
+    return midnight
+}
+
+private fun readSamples(directory: Path, chunk: JsonObject): List<StoredCounterSample> {
+    val file = chunk["file"]!!.jsonObject
+    val content = Files.readAllBytes(directory.resolve(file["name"]!!.jsonPrimitive.content))
+    check(hash(content) == file["sha256"]!!.jsonPrimitive.content)
+    val rows = content.toString(Charsets.UTF_8).lineSequence().filter(String::isNotEmpty).map { json.parseToJsonElement(it).jsonObject }.toList()
+    check(rows.size == file["records"]!!.jsonPrimitive.int)
+    if (chunk["status"] == JsonPrimitive("available")) check(chunk["counter"]!!.jsonObject["unit"] == JsonPrimitive("MB"))
+    return rows.map(::sampleRow)
+}

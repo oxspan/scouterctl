@@ -6,6 +6,7 @@ import dev.scouterctl.adapters.serialization.XLogRecordDto
 import dev.scouterctl.adapters.serialization.json
 import dev.scouterctl.adapters.serialization.toModel
 import dev.scouterctl.core.ServiceSummary
+import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -35,46 +36,8 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
         check(summary.upstreamCoverage == "unknown" && summary.sampling == "unknown")
         check(summary.services.map { it.errors } == listOf(3, 3, 0, 0, 0, 0))
         check(summary.services.map { it.serviceName }.toSet() == counts.keys)
-        var details = 0
-        counts.forEach { (name, expected) ->
-            val hash = HashUtil.hash(name)
-            val actual = summary.services.single { it.serviceHash == hash }
-            val rows = online.filter { it.serviceHash == hash }
-            val errorCount = if (name == "/poc/app-error<GET>" || name == "/poc/sql-error<GET>") 3 else 0
-            check(actual.requests == expected && actual.errors == errorCount && !actual.nameConflict)
-            check(actual.errorRate == errorCount.toDouble() / expected)
-            check(actual.elapsedTotalMs == rows.sumOf { it.elapsed.toLong() })
-            check(actual.averageElapsedMs == rows.sumOf { it.elapsed.toLong() }.toDouble() / expected)
-            check(actual.maxElapsedMs == rows.maxOf { it.elapsed })
-            check(actual.slowest.txid in rows.filter { it.elapsed == actual.maxElapsedMs }.map { it.txid })
-            if (name == "/poc/slow-sql<GET>") check(actual.averageElapsedMs >= 300)
-            listOfNotNull(actual.slowest, actual.slowestError).forEach { representative ->
-                val result = runOfflineCli(
-                    work,
-                    listOf(
-                        "inspect",
-                        "--directory",
-                        directory.toString(),
-                        "--txid",
-                        representative.txid,
-                        "--include-text",
-                    ),
-                )
-                check(result.exit == 0 && result.stderr.isEmpty())
-                val inspection = json.decodeFromJsonElement<InspectionDto>(result.data()).toModel()
-                check(inspection.record.xlog.serviceHash == hash && inspection.record.profile != null)
-                details++
-            }
-        }
-        val latency = summarize("elapsed", listOf("--include-text"))
-        check(latency.services.map { it.maxElapsedMs } == summary.services.map { it.maxElapsedMs }.sortedDescending())
-        val volume = summarize("requests", listOf("--include-text"))
-        check(volume.services.first().serviceName == "/error" && volume.services.first().requests == 6)
-        val limited = summarize("errors", listOf("--limit", "1", "--include-text"))
-        check(limited.truncated && limited.capturedRecords == 21 && limited.capturedErrors == 6 && limited.totalServices == 6)
-        check(limited.services == summary.services.take(1))
-        val structural = summarize("errors", emptyList())
-        check(structural.services.all { it.serviceName == null } && !structural.textIncluded)
+        val details = counts.entries.sumOf { (name, expected) -> verifyService(name, expected, summary, online) }
+        verifyOrdering(summary)
         check(details == 8)
         Files.writeString(
             work.resolve("service-summary-checks.json"),
@@ -93,6 +56,50 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
             }.toString(),
         )
         println("PASS: 6 service aggregates match HTTP scenarios and online durations; 5 summaries and 8 representative inspections")
+    }
+
+    private fun verifyService(name: String, expected: Int, summary: ServiceSummary, online: List<XLogRecord>): Int {
+        val hash = HashUtil.hash(name)
+        val actual = summary.services.single { it.serviceHash == hash }
+        val rows = online.filter { it.serviceHash == hash }
+        val errorCount = if (name == "/poc/app-error<GET>" || name == "/poc/sql-error<GET>") 3 else 0
+        check(actual.requests == expected && actual.errors == errorCount && !actual.nameConflict)
+        check(actual.errorRate == errorCount.toDouble() / expected)
+        check(actual.elapsedTotalMs == rows.sumOf { it.elapsed.toLong() })
+        check(actual.averageElapsedMs == rows.sumOf { it.elapsed.toLong() }.toDouble() / expected)
+        check(actual.maxElapsedMs == rows.maxOf { it.elapsed })
+        check(actual.slowest.txid in rows.filter { it.elapsed == actual.maxElapsedMs }.map { it.txid })
+        if (name == "/poc/slow-sql<GET>") check(actual.averageElapsedMs >= 300)
+        val representatives = listOfNotNull(actual.slowest, actual.slowestError)
+        representatives.forEach { representative ->
+            val result = runOfflineCli(
+                work,
+                listOf(
+                    "inspect",
+                    "--directory",
+                    directory.toString(),
+                    "--txid",
+                    representative.txid,
+                    "--include-text",
+                ),
+            )
+            check(result.exit == 0 && result.stderr.isEmpty())
+            val inspection = json.decodeFromJsonElement<InspectionDto>(result.data()).toModel()
+            check(inspection.record.xlog.serviceHash == hash && inspection.record.profile != null)
+        }
+        return representatives.size
+    }
+
+    private fun verifyOrdering(summary: ServiceSummary) {
+        val latency = summarize("elapsed", listOf("--include-text"))
+        check(latency.services.map { it.maxElapsedMs } == summary.services.map { it.maxElapsedMs }.sortedDescending())
+        val volume = summarize("requests", listOf("--include-text"))
+        check(volume.services.first().serviceName == "/error" && volume.services.first().requests == 6)
+        val limited = summarize("errors", listOf("--limit", "1", "--include-text"))
+        check(limited.truncated && limited.capturedRecords == 21 && limited.capturedErrors == 6 && limited.totalServices == 6)
+        check(limited.services == summary.services.take(1))
+        val structural = summarize("errors", emptyList())
+        check(structural.services.all { it.serviceName == null } && !structural.textIncluded)
     }
 
     private fun summarize(sort: String, flags: List<String>): ServiceSummary {

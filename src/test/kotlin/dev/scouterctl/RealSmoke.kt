@@ -77,52 +77,7 @@ fun main(args: Array<String>) {
         val from = now / 1000 * 1000
         val to = from + 10_000
         val date = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
-        DatagramSocket().use { socket ->
-            fun send(pack: Pack) {
-                val bytes = DataOutputX().apply {
-                    write(NetCafe.CAFE)
-                    writePack(pack)
-                }.toByteArray()
-                socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udpPort))
-            }
-            send(
-                ObjectPack().apply {
-                    objHash = 42
-                    objName = "/scouterctl/poc"
-                    objType = "java"
-                    version = "synthetic"
-                },
-            )
-            WireFixture.ids.forEachIndexed { index, id ->
-                send(
-                    XLogProfilePack().apply {
-                        txid = id
-                        objHash = 42
-                        time = from + index
-                        service = 10
-                        profile = Step.toBytes(
-                            arrayOf(
-                                MessageStep().apply {
-                                    this.index = 1
-                                    message = "private marker"
-                                },
-                            ),
-                        )
-                    },
-                )
-                send(
-                    XLogPack().apply {
-                        txid = id
-                        gxid = Long.MIN_VALUE + 1
-                        caller = 9007199254740993L
-                        objHash = 42
-                        endTime = from + index
-                        service = 10
-                        elapsed = 30
-                    },
-                )
-            }
-        }
+        sendTelemetry(udpPort, from)
         val query = Query(date, from, to, "UTC", 42, 2)
         await("persisted telemetry", server) {
             CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
@@ -134,24 +89,7 @@ fun main(args: Array<String>) {
             "--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
             "--timezone", "UTC", "--object-hash", "42", "--page-size", "2",
         )
-        fun cli(label: String, arguments: List<String>, expected: Int): List<JsonObject> {
-            val out = work.resolve("$label.jsonl")
-            val err = work.resolve("$label.stderr")
-            val child = ProcessBuilder(
-                listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
-                    listOf("--port", port.toString(), "--user", "poc"),
-            ).apply {
-                environment()["SCOUTERCTL_PASSWORD"] = password
-            }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
-            try {
-                check(child.waitFor(15, TimeUnit.SECONDS)) { "$label timeout" }
-                check(child.exitValue() == expected) { "$label exit ${child.exitValue()}: ${Files.readString(out)}" }
-                check(Files.readString(err).isEmpty())
-                return Files.readAllLines(out).map { json.parseToJsonElement(it).jsonObject }
-            } finally {
-                child.destroyForcibly()
-            }
-        }
+        val cli = CollectorCli(work, java, port, password)
         cli("doctor", listOf("doctor"), 0)
         val objects = cli("objects", listOf("object", "list"), 0).single()["data"]!!.jsonArray
         check(objects.any { it.jsonObject["objName"]?.jsonPrimitive?.content == "/scouterctl/poc" })
@@ -167,25 +105,7 @@ fun main(args: Array<String>) {
         val capturedIds = manifest.pages.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
             .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
         check(capturedIds == ids)
-        val referenceOutput = work.resolve("reference.txt")
-        val probe = ProcessBuilder(
-            java,
-            "-cp",
-            System.getProperty("java.class.path"),
-            "dev.scouterctl.ReferenceProbe",
-            port.toString(),
-            date,
-            from.toString(),
-            to.toString(),
-        ).apply {
-            environment()["SCOUTERCTL_PASSWORD"] = password
-        }.redirectErrorStream(true).redirectOutput(referenceOutput.toFile()).start()
-        try {
-            check(probe.waitFor(15, TimeUnit.SECONDS) && probe.exitValue() == 0) { "Reference probe failed" }
-            check(Files.readAllLines(referenceOutput) == listOf("objects=42", "txids=" + ids.joinToString(","), "steps=1"))
-        } finally {
-            probe.destroyForcibly()
-        }
+        cli.verifyReference(query, ids)
         println("PASS: real Collector 2.21.3 login/object/3 XLogs/profile/capture-resume + independent Java probe")
         println("Evidence: $work")
     } finally {
@@ -208,4 +128,102 @@ private fun await(label: String, server: Process, check: () -> Boolean) {
         Thread.sleep(100)
     }
     error("Timed out waiting for $label (collector alive=${server.isAlive})")
+}
+
+private fun sendTelemetry(udpPort: Int, from: Long) {
+    DatagramSocket().use { socket ->
+        fun send(pack: Pack) {
+            val bytes = DataOutputX().apply {
+                write(NetCafe.CAFE)
+                writePack(pack)
+            }.toByteArray()
+            socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udpPort))
+        }
+        send(
+            ObjectPack().apply {
+                objHash = 42
+                objName = "/scouterctl/poc"
+                objType = "java"
+                version = "synthetic"
+            },
+        )
+        WireFixture.ids.forEachIndexed { index, id ->
+            send(
+                XLogProfilePack().apply {
+                    txid = id
+                    objHash = 42
+                    time = from + index
+                    service = 10
+                    profile = Step.toBytes(
+                        arrayOf(
+                            MessageStep().apply {
+                                this.index = 1
+                                message = "private marker"
+                            },
+                        ),
+                    )
+                },
+            )
+            send(
+                XLogPack().apply {
+                    txid = id
+                    gxid = Long.MIN_VALUE + 1
+                    caller = 9007199254740993L
+                    objHash = 42
+                    endTime = from + index
+                    service = 10
+                    elapsed = 30
+                },
+            )
+        }
+    }
+}
+
+private class CollectorCli(
+    private val work: Path,
+    private val java: String,
+    private val port: Int,
+    private val password: String,
+) {
+    operator fun invoke(label: String, arguments: List<String>, expected: Int): List<JsonObject> {
+        val out = work.resolve("$label.jsonl")
+        val err = work.resolve("$label.stderr")
+        val child = ProcessBuilder(
+            listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
+                listOf("--port", port.toString(), "--user", "poc"),
+        ).apply {
+            environment()["SCOUTERCTL_PASSWORD"] = password
+        }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
+        try {
+            check(child.waitFor(15, TimeUnit.SECONDS)) { "$label timeout" }
+            check(child.exitValue() == expected) { "$label exit ${child.exitValue()}: ${Files.readString(out)}" }
+            check(Files.readString(err).isEmpty())
+            return Files.readAllLines(out).map { json.parseToJsonElement(it).jsonObject }
+        } finally {
+            child.destroyForcibly()
+        }
+    }
+
+    fun verifyReference(query: Query, ids: List<String>) {
+        val referenceOutput = work.resolve("reference.txt")
+        val probe = ProcessBuilder(
+            java,
+            "-cp",
+            System.getProperty("java.class.path"),
+            "dev.scouterctl.ReferenceProbe",
+            port.toString(),
+            query.date,
+            query.from.toString(),
+            query.to.toString(),
+        ).apply {
+            environment()["SCOUTERCTL_PASSWORD"] = password
+        }.redirectErrorStream(true).redirectOutput(referenceOutput.toFile()).start()
+        try {
+            check(probe.waitFor(15, TimeUnit.SECONDS) && probe.exitValue() == 0) { "Reference probe failed" }
+            val expected = listOf("objects=42", "txids=" + ids.joinToString(","), "steps=1")
+            check(Files.readAllLines(referenceOutput) == expected)
+        } finally {
+            probe.destroyForcibly()
+        }
+    }
 }

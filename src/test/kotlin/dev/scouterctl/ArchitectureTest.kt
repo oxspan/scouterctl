@@ -93,21 +93,23 @@ private fun violation(edge: Dependency): String? {
     ) {
         return "${edge.from} -> ${edge.to}"
     }
-    val allowed = when (from) {
-        "core" -> setOf("core")
-        "application" -> setOf("core", "application")
-        "serialization" -> setOf("core", "serialization")
-        "files" -> setOf("core", "application", "serialization", "files")
-        "collector" -> setOf("core", "application", "collector")
-        "cli" -> setOf("core", "application", "serialization", "cli")
-        "bootstrap" -> setOf("core", "application", "serialization", "files", "collector", "cli", "bootstrap")
-        "entry" -> setOf("bootstrap", "entry")
-        else -> emptySet()
-    }
+    val allowed = allowedLayers(from)
     if (to != null) return if (to in allowed) null else "${edge.from} -> ${edge.to}"
     if (edge.to.startsWith("dev.scouterctl.")) return "${edge.from} -> ${edge.to}"
     if (from !in setOf("core", "application")) return null
     return if (isValueUtility(edge.to)) null else "${edge.from} -> ${edge.to}"
+}
+
+private fun allowedLayers(from: String): Set<String> = when (from) {
+    "core" -> setOf("core")
+    "application" -> setOf("core", "application")
+    "serialization" -> setOf("core", "serialization")
+    "files" -> setOf("core", "application", "serialization", "files")
+    "collector" -> setOf("core", "application", "collector")
+    "cli" -> setOf("core", "application", "serialization", "cli")
+    "bootstrap" -> setOf("core", "application", "serialization", "files", "collector", "cli", "bootstrap")
+    "entry" -> setOf("bootstrap", "entry")
+    else -> emptySet()
 }
 
 private fun isValueUtility(target: String): Boolean = when {
