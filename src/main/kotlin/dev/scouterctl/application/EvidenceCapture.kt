@@ -13,15 +13,15 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
     val reader = EvidenceReader(source, query.date, request.includeText)
     val ids = mutableSetOf<String>()
     var manifest = if (request.resume) store.load().also {
-        if (it.schemaVersion != "scouterctl.capture/v3") {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires a v3 profile capture; preserve this capture and start a new directory")
+        if (it.schemaVersion !in setOf("scouterctl.capture/v3", PROFILE_METRICS_SCHEMA)) {
+            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires a v3 or v5 profile capture; preserve this capture and start a new directory")
         }
         if (it.source != source.info || it.query != query || it.endpoint != request.endpoint || it.textIncluded != request.includeText) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source, query or text policy differs from manifest")
         }
         store.forEachRecord(it) { record -> ids.add(record.xlog.txid) }
     } else {
-        EvidenceManifest(source = source.info, endpoint = request.endpoint, query = query, textIncluded = request.includeText)
+        EvidenceManifest(schemaVersion = PROFILE_METRICS_SCHEMA, source = source.info, endpoint = request.endpoint, query = query, textIncluded = request.includeText)
             .also(store::save)
     }
     try {
@@ -51,7 +51,7 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
             val records = page.records.map { row ->
                 checkCancellation(request)
                 if (!ids.add(row.txid)) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate transaction in capture")
-                reader.fetch(row)
+                reader.fetch(if (manifest.schemaVersion == PROFILE_METRICS_SCHEMA) row else row.copy(metrics = null))
             }
             checkCancellation(request)
             val saved = store.writePage(manifest.pages.size, records)

@@ -14,7 +14,7 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
     override fun load(): CaptureManifest = fileOperation {
         requireCaptureDirectory(directory)
         val content = Files.readString(directory.resolve("manifest.json"))
-        requireCaptureSchema(content, "scouterctl.capture/v1")
+        requireCaptureSchema(content, "scouterctl.capture/v1", XLOG_METRICS_SCHEMA)
         json.decodeFromString<CaptureManifestDto>(content).toModel()
     }
     override fun save(manifest: CaptureManifest) = fileOperation(checkpointDirectory = directory) {

@@ -35,12 +35,12 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     @Option(names = ["--max-total-pages"], description = ["Profile capture: continue in one process up to this total page budget (maximum 10000)"]) var maxTotalPages: Int? = null
     @Option(names = ["--txid"]) var txid: Long? = null
     @Option(names = ["--directory"]) var directory: Path? = null
-    @Option(names = ["--before"], description = ["inspect compare: baseline v2/v3 capture directory"]) var before: Path? = null
-    @Option(names = ["--after"], description = ["inspect compare: candidate v2/v3 capture directory"]) var after: Path? = null
+    @Option(names = ["--before"], description = ["inspect compare: baseline v2/v3/v5 capture directory"]) var before: Path? = null
+    @Option(names = ["--after"], description = ["inspect compare: candidate v2/v3/v5 capture directory"]) var after: Path? = null
     @Option(names = ["--resume"]) var resume: Boolean = false
     @Option(names = ["--include-profiles"], description = [
-        "Capture profiles in a v3 bundle for offline inspect.",
-        "Default capture writes an XLog-only v1 bundle.",
+        "Capture profiles in a v5 bundle for offline inspect.",
+        "Default capture writes an XLog-only v4 bundle.",
     ]) var includeProfiles: Boolean = false
     @Option(names = ["--include-text"], description = ["Include potentially sensitive dictionary text in xlog search, profile get, profile capture or inspect"])
     var includeText: Boolean = false

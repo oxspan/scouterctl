@@ -314,6 +314,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                 val end = if (empty) start else minOf(start + request.getInt("pageCount"), ids.size)
                                 for (index in start until end) send(output, XLogPack().apply {
                                     this.txid = ids[index]; gxid = Long.MIN_VALUE + 1; caller = 9007199254740993L
+                                    sqlCount = 3; sqlTime = 13; apicallCount = 2; apicallTime = 17; cpu = if (index == 0) 7 else 0
                                     objHash = 42; endTime = baseTime + index; elapsed = 30; service = 10
                                     if (index == 0) error = xlogErrorHash
                                     text1 = "secret-token"; ipaddr = byteArrayOf(127, 0, 0, 1)

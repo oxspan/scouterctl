@@ -6,11 +6,15 @@ Capture format versions are independent of the CLI release version. The manifest
 
 | Format | Contents | Current reader | Current writer / resume |
 | --- | --- | --- | --- |
-| `scouterctl.capture/v1` | XLogs only | Validation when resuming; not accepted by offline `inspect` commands | Creates and resumes v1 |
+| `scouterctl.capture/v1` | XLogs only | Validation when resuming; not accepted by offline `inspect` commands | Resumes v1 without adding metrics |
 | `scouterctl.capture/v2` | XLogs and profiles from earlier releases | Offline inspect, search, summary and comparison | Read-only; resume returns exit 2 without changing files |
-| `scouterctl.capture/v3` | XLogs and profiles with explicit completeness metadata | Offline inspect, search, summary and comparison | Creates and resumes v3 with `--include-profiles` |
+| `scouterctl.capture/v3` | XLogs and profiles with explicit completeness metadata | Offline inspect, search, summary and comparison | Resumes v3 without adding metrics |
+| `scouterctl.capture/v4` | XLogs with numeric metrics | Validation on resume | Default for new transaction captures |
+| `scouterctl.capture/v5` | Profiles and XLogs with numeric metrics | All offline commands | Creates and resumes with `--include-profiles` |
 
-A comparison can read v2 and v3 together. Its statistics still describe captured XLogs, not exhaustive profile steps or all upstream traffic.
+Older readers reject v4 and v5. Resuming v1 or v3 keeps every page in its original format, including any rewritten profile pages. Start in another directory to collect metrics. Missing metrics in earlier captures stay absent.
+
+A comparison can read v2, v3 and v5 together. Its statistics still describe captured XLogs, not exhaustive profile steps or all upstream traffic.
 
 The v3 layout, checksums, limits, text policy and checkpoint rules retain the v2 design. Profile records add `completeness` (`unknown` or `truncated`). Earlier strict readers cannot safely consume that additional field. New bundles therefore declare v3, allowing old readers to reject them at the manifest rather than failing partway through their pages. A rejected version does not mean the capture is damaged.
 
@@ -18,7 +22,7 @@ The v3 layout, checksums, limits, text policy and checkpoint rules retain the v2
 
 Keep original v1/v2 directories. Reading a v2 bundle does not rewrite or upgrade it. Missing profile completeness is read as `unknown`; earlier captures did not retain enough control-step detail to reconstruct truncation reliably.
 
-To continue an incomplete v2 capture, use the CLI version that created it, or start a new v3 capture in a different directory with the intended query and `--include-profiles`. The current CLI refuses v2 resume before writing any page or manifest, even if the capture is already complete. It does not offer automatic migration, downgrade, or in-place conversion. New capture contents still depend on what the Collector retains when they are requested.
+To continue an incomplete v2 capture, use the CLI version that created it, or start a new v5 capture in a different directory with the intended query and `--include-profiles`. The current CLI refuses v2 resume before writing any page or manifest, even if the capture is already complete. It does not offer automatic migration, downgrade, or in-place conversion. New capture contents still depend on what the Collector retains when they are requested.
 
 ## Evolution rules
 

@@ -176,7 +176,8 @@ class CollectorSource private constructor(private val socket: Socket, private va
                 throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog outside requested scope")
             }
             XLogRecord(p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
-                p.objHash, p.service, p.elapsed, p.error)
+                p.objHash, p.service, p.elapsed, p.error,
+                XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu))
         }
         if (records.size > query.pageSize) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Page exceeds requested size")
         val next = Cursor(meta.getLong("lastXLogTime"), meta.getLong("lastTxid").toString())

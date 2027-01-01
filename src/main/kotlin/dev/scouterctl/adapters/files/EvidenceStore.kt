@@ -51,7 +51,7 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         requireCaptureDirectory(directory)
         val content = read("manifest.json", 8_388_608)
         if (writing) expectedManifest = content
-        requireCaptureSchema(content, "scouterctl.capture/v2", "scouterctl.capture/v3")
+        requireCaptureSchema(content, "scouterctl.capture/v2", "scouterctl.capture/v3", PROFILE_METRICS_SCHEMA)
         val manifest = json.decodeFromString<EvidenceManifestDto>(content).toModel()
         manifest.query.validate()
         if (manifest.query.pageSize > 100 || manifest.pages.size > 10000) damaged()
