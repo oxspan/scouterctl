@@ -13,21 +13,17 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
     val reader = EvidenceReader(source, query.date, request.includeText)
     val ids = mutableSetOf<String>()
     val storeText = request.includeText || request.serviceNamesOnly
-    val schema = if (request.serviceNamesOnly) SERVICE_NAMES_SCHEMA else PROFILE_METRICS_SCHEMA
+    val kind = if (request.serviceNamesOnly) CaptureKind.SERVICE_NAMES else CaptureKind.PROFILES
     var manifest = if (request.resume) {
         val existing = if (request.serviceNamesOnly) store.loadForSearch() else store.load()
-        if (request.serviceNamesOnly) {
-            if (existing.schemaVersion != schema) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires a service-name capture")
-        } else if (existing.schemaVersion !in setOf("scouterctl.capture/v3", PROFILE_METRICS_SCHEMA)) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires a v3 or v5 profile capture; preserve this capture and start a new directory")
-        }
+        existing.requireResumeAs(kind)
         if (existing.source != source.info || existing.query != query || existing.endpoint != request.endpoint || existing.textIncluded != storeText) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source, query or text policy differs from manifest")
         }
         store.forEachRecord(existing) { record -> ids.add(record.xlog.txid) }
         existing
     } else {
-        EvidenceManifest(schemaVersion = schema, source = source.info, endpoint = request.endpoint, query = query, textIncluded = storeText)
+        EvidenceManifest.create(kind, source.info, request.endpoint, query, storeText)
             .also(store::save)
     }
     try {
@@ -58,11 +54,12 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
             val names = if (request.serviceNamesOnly) {
                 source.serviceNames(query.date, page.records.map { it.serviceHash }).toMutableMap()
             } else null
-            val records = page.records.map { row ->
+            val records = page.records.map { incoming ->
                 checkCancellation(request)
+                val row = manifest.policy.forStorage(incoming)
                 if (!ids.add(row.txid)) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate transaction in capture")
                 if (names != null) EvidenceRecord(row, ProfileAvailability.NOT_REQUESTED, serviceName = names.remove(row.serviceHash))
-                else reader.fetch(if (manifest.schemaVersion == PROFILE_METRICS_SCHEMA) row else row.copy(metrics = null))
+                else reader.fetch(row)
             }
             checkCancellation(request)
             val saved = store.writePage(manifest.pages.size, records)

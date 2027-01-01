@@ -17,7 +17,7 @@ fun capture(source: ObservationSource, query: Query, request: CaptureOptions, st
     query.validate()
     var manifest = if (request.resume) {
         val loaded = store.load()
-        if (loaded.schemaVersion !in setOf("scouterctl.capture/v1", XLOG_METRICS_SCHEMA) || loaded.query != query ||
+        if (!loaded.policy.canResumeAs(CaptureKind.TRANSACTIONS) || loaded.query != query ||
             loaded.source != source.info || loaded.endpoint != request.endpoint) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source or query differs from manifest")
         }
@@ -25,12 +25,12 @@ fun capture(source: ObservationSource, query: Query, request: CaptureOptions, st
         loaded
     } else {
         store.create()
-        CaptureManifest(schemaVersion = XLOG_METRICS_SCHEMA, source = source.info, endpoint = request.endpoint, query = query).also(store::save)
+        CaptureManifest.create(source.info, request.endpoint, query).also(store::save)
     }
     if (manifest.executionComplete) return manifest
     repeat(request.maxPages) {
         val page = source.page(query, manifest.cursor)
-        val rows = if (manifest.schemaVersion == XLOG_METRICS_SCHEMA) page.records else page.records.map { it.copy(metrics = null) }
+        val rows = manifest.policy.forStorage(page.records)
         val saved = store.writePage(manifest.files.size, rows)
         manifest = manifest.copy(cursor = page.cursor, executionComplete = !page.hasMore,
             files = manifest.files + saved)

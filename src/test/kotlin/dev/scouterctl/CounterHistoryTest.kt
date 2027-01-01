@@ -15,6 +15,7 @@ class CounterHistoryTest : FunSpec({
         WireFixture(Fault.AGENT_OFFLINE).use { server ->
             val result = cli.run(server, historyArgs)
             result.exit shouldBe 0
+            result.events.drop(1).forEach { it.containsKey("schemaVersion") shouldBe false }
             val start = result.events.first()
             start["schemaVersion"] shouldBe JsonPrimitive("scouterctl.counter-stream/v1")
             start["target"]!!.jsonObject["objName"] shouldBe JsonPrimitive("/historical-fixture")

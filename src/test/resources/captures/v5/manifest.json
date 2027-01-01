@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "scouterctl.capture/v5",
+  "source": {
+    "serverId": "memory",
+    "version": "2.21.3",
+    "timezoneDisplayName": "UTC",
+    "group": "test",
+    "source": "collector-tcp",
+    "effectivePermission": "unknown",
+    "nativeTls": false
+  },
+  "endpoint": "memory",
+  "query": {
+    "date": "20260101",
+    "from": 1767225600000,
+    "to": 1767225660000,
+    "timezone": "UTC",
+    "objHash": 1,
+    "pageSize": 2
+  },
+  "cursor": {
+    "bucketTime": 1767225600001,
+    "txid": "1"
+  },
+  "executionComplete": false,
+  "upstreamCoverage": "unknown",
+  "sampling": "unknown",
+  "timezoneVerification": "operator-declared",
+  "textIncluded": false,
+  "pages": [
+    {
+      "name": "page-000001-08c8b6750edc500aa68c63b726c838382115e1e648f23513ec8c8d2b09494c97.jsonl",
+      "sha256": "08c8b6750edc500aa68c63b726c838382115e1e648f23513ec8c8d2b09494c97",
+      "records": 1,
+      "unavailableProfiles": 0
+    }
+  ],
+  "lastFailure": null
+}

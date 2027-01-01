@@ -11,6 +11,20 @@ Use `gradlew.bat` on Windows. The suite uses local protocol/file/process fixture
 
 The following integration tasks start isolated Collector/Agent/application processes. Use test installations and data, never production directories. Gradle still runs on JDK 21 even when a fixture uses Java 8. Each task prints its evidence directory, stops its child processes and removes its temporary Collector account. Preserve useful output and remove the temporary directory when finished.
 
+## Capture compatibility
+
+Run the CLI and storage contracts together before changing a capture DTO or reader.
+
+```sh
+./gradlew test --tests '*CliOutputContractTest' --tests '*CaptureFixtureTest' --tests '*CapturePolicyTest' --tests '*CaptureCompatibilityTest'
+```
+
+- `CliOutputContractTest` checks the public result fields for the three current writers against explicit expectations. Keep the CLI expectations independent of the saved manifest.
+- `CaptureFixtureTest` copies [synthetic v1–v6 bundles](../src/test/resources/captures) into temporary directories. Each contains one committed page and a cursor for the next request. The v2 profile omits completeness. The v6 row stores a service name without a profile. These examples exercise documented layouts and were hand-specified independently of production serializers.
+- `CapturePolicyTest` covers the reader and resume matrix. `CaptureCompatibilityTest` checks CLI rejection and preservation of existing evidence.
+
+Keep old fixtures unchanged when adding a writer. Add a separate example with a manifest and UTF-8 JSONL page ending in LF. Compute SHA-256 over the exact page bytes and check the page name against the [capture contract](capture-compatibility.md). Never regenerate expected data from the writer under test.
+
 ## Coverage
 
 Linux release-script tests also require Bash, `jq`, `unzip` and `sha256sum` on PATH. A missing utility is an environment failure; retain the failing output and fix PATH rather than weakening the release tests.

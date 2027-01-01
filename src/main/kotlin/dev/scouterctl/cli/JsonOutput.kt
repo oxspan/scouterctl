@@ -13,6 +13,13 @@ import java.time.format.DateTimeFormatter
 
 private const val STORAGE_DATE_UNVERIFIED = "unverified"
 
+private object OutputSchema {
+    const val RESULT = "scouterctl.result/v1"
+    const val ERROR = "scouterctl.error/v1"
+    const val XLOG_STREAM = "scouterctl.stream/v1"
+    const val COUNTER_STREAM = "scouterctl.counter-stream/v1"
+}
+
 class JsonOutput(private val stream: PrintStream) {
     fun run(operation: () -> Int): Int {
         try {
@@ -38,7 +45,7 @@ class JsonOutput(private val stream: PrintStream) {
     fun result(data: JsonElement, complete: Boolean = true, xlogCapture: Boolean = false,
         timezoneCheck: QueryTimezoneCheck? = null): Int {
         emit(buildJsonObject {
-            put("schemaVersion", "scouterctl.result/v1")
+            put("schemaVersion", OutputSchema.RESULT)
             put("ok", true)
             put("data", data)
             put("executionComplete", complete)
@@ -51,7 +58,7 @@ class JsonOutput(private val stream: PrintStream) {
     fun event(event: XLogEvent, timezoneCheck: QueryTimezoneCheck? = null) = when (event) {
         is XLogEvent.Start -> emit(buildJsonObject {
             put("type", "start")
-            put("schemaVersion", "scouterctl.stream/v1")
+            put("schemaVersion", OutputSchema.XLOG_STREAM)
             put("source", json.encodeToJsonElement(event.source.toDto()))
             put("query", json.encodeToJsonElement(event.query.toDto()))
             event.storageDate?.let { put("storageDate", it.format(DateTimeFormatter.BASIC_ISO_DATE)) }
@@ -82,7 +89,7 @@ class JsonOutput(private val stream: PrintStream) {
     fun counterHistoryEvent(event: CounterHistoryEvent, timezoneCheck: QueryTimezoneCheck? = null) = when (event) {
         is CounterHistoryEvent.Start -> emit(buildJsonObject {
             put("type", "start")
-            put("schemaVersion", "scouterctl.counter-stream/v1")
+            put("schemaVersion", OutputSchema.COUNTER_STREAM)
             put("source", json.encodeToJsonElement(event.source.toDto()))
             put("query", json.encodeToJsonElement(event.query.toDto()))
             put("target", json.encodeToJsonElement(event.target.toDto()))
@@ -121,7 +128,7 @@ class JsonOutput(private val stream: PrintStream) {
 
     fun failure(error: OperationFailure): Int {
         stream.println(buildJsonObject {
-            put("schemaVersion", "scouterctl.error/v1")
+            put("schemaVersion", OutputSchema.ERROR)
             put("type", "error")
             put("ok", false)
             putJsonObject("error") {

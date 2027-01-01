@@ -1,0 +1,1 @@
+{"xlog":{"txid":"1","gxid":"0","caller":"0","endTime":1767225600001,"objHash":1,"serviceHash":7,"elapsed":1,"errorHash":0,"sqlCount":3,"sqlTime":13,"apicallCount":2,"apicallTime":17,"cpu":0},"profileStatus":"available","profile":{"txid":"1","steps":[],"detail":"structural-only; free text and binds omitted","transaction":null,"completeness":"unknown"}}

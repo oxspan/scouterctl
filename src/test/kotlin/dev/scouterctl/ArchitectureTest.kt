@@ -23,6 +23,7 @@ class ArchitectureTest : FunSpec({
         check(classes.any { it.startsWith("dev.scouterctl.application.") })
         classes.filter { layer(it) == null } shouldBe emptyList()
         val edges = dependencies(roots)
+        edges.filter { layer(it.from) == "application" && it.to.startsWith("dev.scouterctl.core.CaptureFormat") } shouldBe emptyList()
         val violations = edges.mapNotNull(::violation)
         println("Architecture: ${classes.size} production classes, ${edges.size} dependency edges, ${violations.size} violations")
         violations shouldBe emptyList()

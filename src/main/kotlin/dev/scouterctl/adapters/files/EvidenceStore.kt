@@ -47,19 +47,17 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
 
     override fun create() = createCaptureDirectory(directory)
 
-    override fun load(): EvidenceManifest = loadManifest(false)
-    override fun loadForSearch(): EvidenceManifest = loadManifest(true)
+    override fun load(): EvidenceManifest = loadManifest(CaptureRead.PROFILES)
+    override fun loadForSearch(): EvidenceManifest = loadManifest(CaptureRead.SEARCH)
 
-    private fun loadManifest(allowServiceNames: Boolean): EvidenceManifest = fileOperation {
+    private fun loadManifest(readMode: CaptureRead): EvidenceManifest = fileOperation {
         requireCaptureDirectory(directory)
         val content = read("manifest.json", 8_388_608)
         if (writing) expectedManifest = content
-        val profiles = arrayOf("scouterctl.capture/v2", "scouterctl.capture/v3", PROFILE_METRICS_SCHEMA)
-        if (allowServiceNames) requireCaptureSchema(content, *profiles, SERVICE_NAMES_SCHEMA)
-        else requireCaptureSchema(content, *profiles)
+        requireCaptureSchema(content, readMode)
         val manifest = json.decodeFromString<EvidenceManifestDto>(content).toModel()
         manifest.query.validate()
-        if (manifest.schemaVersion == SERVICE_NAMES_SCHEMA) {
+        if (manifest.policy.kind == CaptureKind.SERVICE_NAMES) {
             if (!manifest.textIncluded || manifest.pages.any { it.unavailableProfiles != 0 }) damaged()
         } else if (manifest.query.pageSize > 100) damaged()
         if (manifest.pages.size > 10000) damaged()
@@ -103,7 +101,7 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
             val xlog = record.xlog
             if (xlog.txid.toLongOrNull() == null || xlog.objHash != manifest.query.objHash ||
                 xlog.endTime !in manifest.query.from until manifest.query.to) damaged()
-            val serviceOnly = manifest.schemaVersion == SERVICE_NAMES_SCHEMA
+            val serviceOnly = manifest.policy.kind == CaptureKind.SERVICE_NAMES
             if (serviceOnly != (record.profileStatus == ProfileAvailability.NOT_REQUESTED)) damaged()
             if (!serviceOnly && record.serviceName != null) damaged()
             when (record.profileStatus) {

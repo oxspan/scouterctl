@@ -1,12 +1,9 @@
 package dev.scouterctl.core
 
-const val XLOG_METRICS_SCHEMA = "scouterctl.capture/v4"
-const val PROFILE_METRICS_SCHEMA = "scouterctl.capture/v5"
-
 data class PageFile(val name: String, val sha256: String, val records: Int)
 
 data class CaptureManifest(
-    val schemaVersion: String = "scouterctl.capture/v1",
+    val schemaVersion: String = CaptureFormat.V1.id,
     val source: ServerInfo,
     val endpoint: String,
     val query: Query,
@@ -16,4 +13,11 @@ data class CaptureManifest(
     val sampling: String = "unknown",
     val timezoneVerification: String = "operator-declared",
     val files: List<PageFile> = emptyList(),
-)
+) {
+    val policy = CaptureFormat.fromId(schemaVersion).policy
+
+    companion object {
+        fun create(source: ServerInfo, endpoint: String, query: Query) =
+            CaptureManifest(CaptureFormat.forNewCapture(CaptureKind.TRANSACTIONS).id, source, endpoint, query)
+    }
+}

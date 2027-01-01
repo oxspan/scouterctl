@@ -10,7 +10,7 @@ data class PageFileDto(val name: String, val sha256: String, val records: Int)
 
 @Serializable
 data class CaptureManifestDto(
-    val schemaVersion: String = "scouterctl.capture/v1",
+    val schemaVersion: String = CaptureFormat.V1.id,
     val source: ServerInfoDto,
     val endpoint: String,
     val query: QueryDto,
@@ -51,6 +51,11 @@ fun CaptureManifestDto.toModel(): CaptureManifest = CaptureManifest(
     timezoneVerification,
     files.map { it.toModel() },
 )
+
+internal fun requireCaptureSchema(content: String, read: CaptureRead) {
+    val supported = CaptureFormat.entries.filter { it.policy.supports(read) }.map { it.id }
+    requireCaptureSchema(content, *supported.toTypedArray())
+}
 
 internal fun requireCaptureSchema(content: String, vararg supported: String) {
     val manifest = json.parseToJsonElement(content) as? JsonObject
