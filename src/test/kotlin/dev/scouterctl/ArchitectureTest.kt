@@ -77,9 +77,18 @@ private fun layer(name: String): String? = when {
     else -> null
 }
 
+private val storedDocuments = setOf(
+    "BundleDto", "BundleOptionsDto", "CheckpointDto", "CaptureManifestDto", "EvidenceManifestDto", "CounterCaptureManifestDto", "ContextConfigDto",
+    "PageFileDto", "EvidencePageDto", "CounterChunkDto", "CounterChunkFileDto", "CounterExportQueryDto", "SavedConnectionDto",
+)
+
 private fun violation(edge: Dependency): String? {
     val from = layer(edge.from) ?: return "${edge.from} -> ${edge.to}"
     val to = layer(edge.to)
+    if (from == "cli" && to == "serialization" &&
+        edge.to.substringAfterLast('.').substringBefore('$') in storedDocuments) {
+        return "${edge.from} -> ${edge.to}"
+    }
     val allowed = when (from) {
         "core" -> setOf("core")
         "application" -> setOf("core", "application")

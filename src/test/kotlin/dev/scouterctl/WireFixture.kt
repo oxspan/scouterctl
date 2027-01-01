@@ -31,8 +31,9 @@ enum class Fault {
     HISTORY_EMPTY, HISTORY_MALFORMED, HISTORY_TIME_TYPE, HISTORY_OUTSIDE, HISTORY_NAN, HISTORY_TARGET_DUPLICATE,
     COUNTER_MALFORMED, COUNTER_DUPLICATE, COUNTER_NAN, COUNTER_XML_DTD, COUNTER_EMPTY, COUNTER_CUSTOM,
     AGENT_OFFLINE, AGENT_NO_RESPONSE, AGENT_JVM_MALFORMED, AGENT_DUPLICATE,
+    EMPTY_XLOG, EMPTY_CONTINUATION_ONCE,
     NONE, STATUS_MALFORMED, CONFIG_MALFORMED, CONFIG_DUPLICATE, CONFIG_INVALID_VISIBLE, CONFIG_INVALID_AGENT_TEXT, VERSION, AUTH, SESSION, MISSING_META, INVALID_META, STALLED_CURSOR, DISCONNECT, EMPTY_OBJECTS,
-    STRUCTURAL_ONLY, MISSING_TEXT, EMPTY_TEXT, MANY_SQL, TEXT_WRONG_TYPE, TEXT_WRONG_HASH, TEXT_DUPLICATE,
+    SERVICE_ONLY, SERVICE_CONFLICT, SERVICE_DUPLICATE, STRUCTURAL_ONLY, MISSING_TEXT, EMPTY_TEXT, MANY_SQL, TEXT_WRONG_TYPE, TEXT_WRONG_HASH, TEXT_DUPLICATE,
     TEXT_PACK, TEXT_DISCONNECT, TEXT_SESSION, XLOG_MISSING, XLOG_WRONG_ID,
     PROFILE_NETWORK, PROFILE_TRUNCATED, PROFILE_OTHER_CONTROL, PROFILE_MANY_STEPS, PROFILE_REPEATED_SQL, PROFILE_MISSING, PROFILE_MISSING_ONCE, PROFILE_DISCONNECT, PROFILE_MALFORMED, TEXT_TIMEOUT,
 }
@@ -43,6 +44,8 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
     private val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
     val port: Int = server.localPort
     private val executor = Executors.newSingleThreadExecutor()
+    private var sentEmptyContinuation = false
+    private var serviceLookups = 0
     private var disconnected = false
     private var profileMissed = false
     private val releaseResponse = CountDownLatch(1)
@@ -197,6 +200,8 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                     if (fault != Fault.COUNTER_EMPTY) {
                                         keys.add("HeapUsed"); values.add(9007199254740993L)
                                         keys.add("ProcCpu"); values.add(scouter.lang.value.FloatValue(0f))
+                                        keys.add("objHash"); values.add(42L)
+                                        keys.add("time"); values.add(baseTime)
                                         keys.add("pluginCounter"); values.add(scouter.lang.value.DoubleValue(2.5))
                                         keys.add("pluginText"); values.add("private-counter-value")
                                         if (fault == Fault.COUNTER_DUPLICATE) { keys.add("HeapUsed"); values.add(7L) }
@@ -304,21 +309,26 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                     disconnected = true
                                     break
                                 }
-                                val end = minOf(start + request.getInt("pageCount"), ids.size)
+                                val empty = fault == Fault.EMPTY_XLOG ||
+                                    (fault == Fault.EMPTY_CONTINUATION_ONCE && start > 0 && !sentEmptyContinuation)
+                                if (empty && start > 0) sentEmptyContinuation = true
+                                val end = if (empty) start else minOf(start + request.getInt("pageCount"), ids.size)
                                 for (index in start until end) send(output, XLogPack().apply {
                                     this.txid = ids[index]; gxid = Long.MIN_VALUE + 1; caller = 9007199254740993L
+                                    sqlCount = 3; sqlTime = 13; apicallCount = 2; apicallTime = 17; cpu = if (index == 0) 7 else 0
                                     objHash = 42; endTime = baseTime + index; elapsed = 30; service = 10
                                     if (index == 0) error = xlogErrorHash
                                     text1 = "secret-token"; ipaddr = byteArrayOf(127, 0, 0, 1)
                                 })
                                 if (fault != Fault.MISSING_META) send(output, MapPack().apply {
-                                    put("hasMore", end < ids.size)
-                                    put("lastXLogTime", if (fault == Fault.STALLED_CURSOR) 0L else baseTime)
-                                    put("lastTxid", if (fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])
+                                    put("hasMore", !empty && end < ids.size)
+                                    put("lastXLogTime", if (empty || fault == Fault.STALLED_CURSOR) 0L else baseTime)
+                                    put("lastTxid", if (empty || fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])
                                     if (fault == Fault.INVALID_META) put("hasMore", "not-a-boolean")
                                 })
                             }
                             RequestCmd.TRANX_PROFILE -> {
+                                check(fault != Fault.SERVICE_ONLY)
                                 val request = input.readMapPack()
                                 if (fault == Fault.PROFILE_DISCONNECT && request.getLong("txid") == ids.last() && !disconnected) {
                                     disconnected = true
@@ -380,6 +390,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                 val request = input.readMapPack()
                                 check(request.getText("date") == expectedXLogStorageDate)
                                 val type = request.getText("type")
+                                if (fault == Fault.SERVICE_ONLY) check(type == "service")
                                 val hashes = request.getList("hash")
                                 check(hashes.size() in 1..100)
                                 if (fault == Fault.TEXT_TIMEOUT) {
@@ -401,7 +412,10 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                                 else -> error("Unexpected SQL hash")
                                             }
                                             "error" -> { check(hash == -789); "fixture duplicate key error" }
-                                            "service" -> { check(hash == 10); "/fixture<GET>" }
+                                            "service" -> {
+                                                check(hash == 10)
+                                                if (fault == Fault.SERVICE_CONFLICT && serviceLookups++ > 0) "/other" else "/fixture<GET>"
+                                            }
                                             else -> error("Unexpected dictionary type")
                                         }
                                         if (fault == Fault.EMPTY_TEXT ||
@@ -410,6 +424,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                             if (fault == Fault.TEXT_WRONG_HASH) -999 else hash, value)
                                         send(output, pack)
                                         if (fault == Fault.TEXT_DUPLICATE) send(output, pack)
+                                        if (fault == Fault.SERVICE_DUPLICATE) send(output, TextPack(type, hash, "/different"))
                                     }
                                 }
                             }

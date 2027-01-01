@@ -60,7 +60,7 @@ class ProfileCompletenessTest : FunSpec({
             Files.writeString(directory.resolve(name), content)
             page.copy(name = name, sha256 = hash)
         }
-        store.save(manifest.copy(schemaVersion = "scouterctl.capture/v2", pages = pages))
+        store.save(manifest.copy(legacyProfiles = dev.scouterctl.core.LegacyProfiles.READ_ONLY, pages = pages))
         val before = pages.associate { it.name to Files.readString(directory.resolve(it.name)) }
         val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.first().toString()))
         result.exit shouldBe 0

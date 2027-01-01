@@ -1,5 +1,7 @@
 package dev.scouterctl
 
+import dev.scouterctl.adapters.files.EvidenceStore
+
 import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
 
@@ -115,19 +117,20 @@ class CliContractTest : FunSpec({
             changed.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
                 "Resume source or query differs from manifest"
             cli.run(server, args + "--resume").exit shouldBe 0
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
-            val rows = manifest.files.flatMap { Files.readAllLines(directory.resolve(it.name)) }
-                .map { json.decodeFromString<XLogRecordDto>(it).toModel().txid }
+            val manifest = EvidenceStore(directory).loadTransactions()
+            val rows = manifest.pages.flatMap { Files.readAllLines(directory.resolve(it.name)) }
+                .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
             rows shouldContainExactly WireFixture.ids.map(Long::toString)
             manifest.executionComplete.shouldBeTrue()
             manifest.sampling shouldBe "unknown"
-            Files.writeString(directory.resolve(manifest.files.first().name), "corrupted")
+            Files.writeString(directory.resolve(manifest.pages.first().name), "corrupted")
             cli.run(server, args + "--resume").exit shouldBe 10
         }
     }
 
     mapOf(Fault.AUTH to 3, Fault.VERSION to 9, Fault.SESSION to 3,
-        Fault.MISSING_META to 6, Fault.INVALID_META to 6, Fault.STALLED_CURSOR to 6, Fault.DISCONNECT to 10)
+        Fault.MISSING_META to 6, Fault.INVALID_META to 6, Fault.STALLED_CURSOR to 6,
+        Fault.EMPTY_CONTINUATION_ONCE to 6, Fault.DISCONNECT to 10)
         .forEach { (fault, expectedExit) ->
             test("wire failure $fault returns exit $expectedExit without success completion") {
                 val cli = ContractCli(tempdir().toPath())
@@ -140,6 +143,38 @@ class CliContractTest : FunSpec({
             }
         }
 
+    test("empty first XLog page completes an empty capture") {
+        val work = tempdir().toPath()
+        val directory = work.resolve("empty")
+        WireFixture(Fault.EMPTY_XLOG).use { server ->
+            ContractCli(work).run(server, listOf("capture", "--directory", directory.toString()) + window).exit shouldBe 0
+            val manifest = EvidenceStore(directory).loadTransactions()
+            manifest.executionComplete shouldBe true
+            manifest.pages.sumOf { it.records } shouldBe 0
+        }
+    }
+
+    test("empty continuation on resume preserves the transaction checkpoint for another attempt") {
+        val work = tempdir().toPath()
+        val directory = work.resolve("capture")
+        val cli = ContractCli(work)
+        val args = listOf("capture", "--directory", directory.toString(), "--max-pages", "1") + window
+        val manifest = directory.resolve("manifest.json")
+        WireFixture(Fault.EMPTY_CONTINUATION_ONCE).use { server ->
+            cli.run(server, args).exit shouldBe 8
+            val checkpoint = Files.readString(manifest)
+            val failed = cli.run(server, args + "--resume")
+            failed.exit shouldBe 6
+            failed.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
+                "Collector ended XLog results unexpectedly after reporting more records"
+            Files.readString(manifest) shouldBe checkpoint
+            cli.run(server, args + "--resume").exit shouldBe 0
+            val resumed = EvidenceStore(directory).loadTransactions()
+            resumed.pages.map { it.records } shouldBe listOf(2, 1)
+            resumed.executionComplete shouldBe true
+        }
+    }
+
     test("interrupted capture retains checkpoint and resumes on new connection") {
         val temp = tempdir().toPath()
         val cli = ContractCli(temp)
@@ -147,12 +182,12 @@ class CliContractTest : FunSpec({
         WireFixture(Fault.DISCONNECT).use { server ->
             val args = listOf("capture", "--directory", directory.toString()) + window
             cli.run(server, args).exit shouldBe 10
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
+            val manifest = EvidenceStore(directory).loadTransactions()
             manifest.executionComplete.shouldBeFalse()
-            manifest.files.sumOf { it.records } shouldBe 2
+            manifest.pages.sumOf { it.records } shouldBe 2
             cli.run(server, args + "--resume").exit shouldBe 0
-            val resumed = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
-            resumed.files.sumOf { it.records } shouldBe 3
+            val resumed = EvidenceStore(directory).loadTransactions()
+            resumed.pages.sumOf { it.records } shouldBe 3
             resumed.executionComplete.shouldBeTrue()
         }
     }

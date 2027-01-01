@@ -47,19 +47,26 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
 
     override fun create() = createCaptureDirectory(directory)
 
-    override fun load(): EvidenceManifest = fileOperation {
+    override fun load() = loadManifest(setOf(CaptureMode.PROFILES))
+    override fun loadForSearch() = loadManifest(setOf(CaptureMode.PROFILES, CaptureMode.SERVICE_NAMES))
+    override fun loadTransactions() = loadManifest(setOf(CaptureMode.TRANSACTIONS))
+
+    private fun loadManifest(allowed: Set<CaptureMode>): EvidenceManifest = fileOperation {
         requireCaptureDirectory(directory)
         val content = read("manifest.json", 8_388_608)
         if (writing) expectedManifest = content
-        requireCaptureSchema(content, "scouterctl.capture/v2", "scouterctl.capture/v3")
-        val manifest = json.decodeFromString<EvidenceManifestDto>(content).toModel()
+        val manifest = decodeManifest(content)
+        if (manifest.mode !in allowed) unsupportedCapture()
         manifest.query.validate()
-        if (manifest.query.pageSize > 100 || manifest.pages.size > 10000) damaged()
+        if (manifest.mode == CaptureMode.PROFILES) {
+            if (manifest.query.pageSize > 100) damaged()
+        } else if (manifest.pages.any { it.unavailableProfiles != 0 }) damaged()
+        if (manifest.pages.size > 10000) damaged()
         if (manifest.cursor.txid.toLongOrNull() == null || manifest.cursor.bucketTime < 0) damaged()
         manifest
     }
 
-    override fun save(manifest: EvidenceManifest) = fileOperation {
+    override fun save(manifest: EvidenceManifest) = fileOperation(checkpointDirectory = directory) {
         if (writing) {
             val exists = Files.exists(directory.resolve("manifest.json"), NOFOLLOW_LINKS)
             if ((expectedManifest == null && exists) || (expectedManifest != null &&
@@ -67,12 +74,15 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
                 throw OperationFailure(ErrorCode.IO_ERROR, "Capture checkpoint changed during this invocation; stop other writers and validate before resuming")
             }
         }
-        val content = json.encodeToString(manifest.toDto())
+        val content = manifest.encodeManifest()
+        if (content.toByteArray(Charsets.UTF_8).size > 8_388_608) {
+            throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Capture checkpoint exceeds 8 MiB")
+        }
         write("manifest.json", content)
         if (writing) expectedManifest = content
     }
 
-    override fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage = fileOperation {
+    override fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage = fileOperation(checkpointDirectory = directory) {
         val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size > 16_777_216) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence page exceeds 16 MiB; use a smaller page-size")
@@ -95,7 +105,11 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
             val xlog = record.xlog
             if (xlog.txid.toLongOrNull() == null || xlog.objHash != manifest.query.objHash ||
                 xlog.endTime !in manifest.query.from until manifest.query.to) damaged()
+            val withoutProfiles = manifest.mode != CaptureMode.PROFILES
+            if (withoutProfiles != (record.profileStatus == ProfileAvailability.NOT_REQUESTED)) damaged()
+            if (manifest.mode != CaptureMode.SERVICE_NAMES && record.serviceName != null) damaged()
             when (record.profileStatus) {
+                ProfileAvailability.NOT_REQUESTED -> if (record.profile != null) damaged()
                 ProfileAvailability.AVAILABLE -> if (record.profile == null || record.profile.txid != xlog.txid) damaged()
                 ProfileAvailability.UNAVAILABLE -> if (record.profile != null) damaged()
             }

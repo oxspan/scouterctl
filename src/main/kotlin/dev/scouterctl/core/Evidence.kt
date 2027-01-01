@@ -1,14 +1,20 @@
 package dev.scouterctl.core
 
-enum class ProfileAvailability { AVAILABLE, UNAVAILABLE }
+enum class LegacyProfiles { READ_ONLY, RESUMABLE }
 
-data class EvidenceRecord(val xlog: XLogRecord, val profileStatus: ProfileAvailability, val profile: ProfileRecord? = null)
+enum class CaptureMode { TRANSACTIONS, PROFILES, SERVICE_NAMES }
+
+enum class ProfileAvailability { AVAILABLE, UNAVAILABLE, NOT_REQUESTED }
+
+data class EvidenceRecord(val xlog: XLogRecord, val profileStatus: ProfileAvailability, val profile: ProfileRecord? = null,
+    val serviceName: String? = null)
 
 data class EvidencePage(val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int)
 
 data class EvidenceManifest(
-    val schemaVersion: String = "scouterctl.capture/v3",
     val source: ServerInfo, val endpoint: String, val query: Query, val textIncluded: Boolean,
+    val mode: CaptureMode = CaptureMode.PROFILES,
+    val legacyProfiles: LegacyProfiles? = null,
     val cursor: Cursor = Cursor(), val executionComplete: Boolean = false,
     val pages: List<EvidencePage> = emptyList(), val lastFailure: ErrorCode? = null,
     val upstreamCoverage: String = "unknown", val sampling: String = "unknown",

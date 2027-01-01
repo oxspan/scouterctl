@@ -3,7 +3,6 @@ package dev.scouterctl.core
 data class PageFile(val name: String, val sha256: String, val records: Int)
 
 data class CaptureManifest(
-    val schemaVersion: String = "scouterctl.capture/v1",
     val source: ServerInfo,
     val endpoint: String,
     val query: Query,

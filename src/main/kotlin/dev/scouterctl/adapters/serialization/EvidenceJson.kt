@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
 @Serializable
-enum class ProfileAvailabilityDto { @SerialName("available") AVAILABLE, @SerialName("unavailable") UNAVAILABLE }
+enum class ProfileAvailabilityDto { @SerialName("available") AVAILABLE, @SerialName("unavailable") UNAVAILABLE,
+    @SerialName("not-requested") NOT_REQUESTED }
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
-data class EvidenceRecordDto(val xlog: XLogRecordDto, val profileStatus: ProfileAvailabilityDto, val profile: ProfileRecordDto? = null)
+data class EvidenceRecordDto(val xlog: XLogRecordDto, val profileStatus: ProfileAvailabilityDto, val profile: ProfileRecordDto? = null,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val serviceName: String? = null)
 
 @Serializable
 data class EvidencePageDto(val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int)
@@ -34,16 +37,20 @@ fun ProfileAvailability.toDto(): ProfileAvailabilityDto = ProfileAvailabilityDto
 
 fun ProfileAvailabilityDto.toModel(): ProfileAvailability = ProfileAvailability.valueOf(name)
 
-fun EvidenceRecord.toDto(): EvidenceRecordDto = EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto())
+fun EvidenceRecord.toDto(): EvidenceRecordDto = EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto(), serviceName)
 
-fun EvidenceRecordDto.toModel(): EvidenceRecord = EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel())
+fun EvidenceRecordDto.toModel(): EvidenceRecord = EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel(), serviceName)
 
 fun EvidencePage.toDto(): EvidencePageDto = EvidencePageDto(name, sha256, records, unavailableProfiles)
 
 fun EvidencePageDto.toModel(): EvidencePage = EvidencePage(name, sha256, records, unavailableProfiles)
 
-fun EvidenceManifest.toDto(): EvidenceManifestDto = EvidenceManifestDto(
-    schemaVersion,
+internal fun EvidenceManifest.toLegacyDto(): EvidenceManifestDto = EvidenceManifestDto(
+    when (legacyProfiles) {
+        LegacyProfiles.READ_ONLY -> "scouterctl.capture/v2"
+        LegacyProfiles.RESUMABLE -> "scouterctl.capture/v3"
+        null -> error("Current bundles must use the common manifest")
+    },
     source.toDto(),
     endpoint,
     query.toDto(),
@@ -58,11 +65,15 @@ fun EvidenceManifest.toDto(): EvidenceManifestDto = EvidenceManifestDto(
 )
 
 fun EvidenceManifestDto.toModel(): EvidenceManifest = EvidenceManifest(
-    schemaVersion,
     source.toModel(),
     endpoint,
     query.toModel(),
     textIncluded,
+    CaptureMode.PROFILES, when (schemaVersion) {
+        "scouterctl.capture/v2" -> LegacyProfiles.READ_ONLY
+        "scouterctl.capture/v3" -> LegacyProfiles.RESUMABLE
+        else -> unsupportedCapture()
+    },
     cursor.toModel(),
     executionComplete,
     pages.map { it.toModel() },

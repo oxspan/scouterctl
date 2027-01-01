@@ -7,7 +7,7 @@ import io.kotest.matchers.string.shouldNotContain
 import kotlinx.serialization.json.*
 
 class RealtimeCountersTest : FunSpec({
-    test("counter list distinguishes zero, missing, unknown-unit and unsupported values") {
+    test("counter list excludes response metadata and preserves defined and plugin counters") {
         val cli = ContractCli(tempdir().toPath())
         WireFixture().use { server ->
             val result = cli.run(server, listOf("counter", "list", "--object-hash", "42"))
@@ -47,6 +47,16 @@ class RealtimeCountersTest : FunSpec({
                 val counter = result.data()["counters"]!!.jsonArray.single().jsonObject
                 counter["value"] shouldBe JsonNull
                 counter["availability"] shouldBe JsonPrimitive("unavailable")
+            }
+        }
+    }
+    test("counter get does not expose realtime response metadata as counters") {
+        val cli = ContractCli(tempdir().toPath())
+        WireFixture().use { server ->
+            for (name in listOf("objHash", "time")) {
+                val result = cli.run(server, listOf("counter", "get", "--object-hash", "42", "--counter", name))
+                result.exit shouldBe 7
+                result.events.single()["error"]!!.jsonObject["code"] shouldBe JsonPrimitive("NOT_FOUND")
             }
         }
     }

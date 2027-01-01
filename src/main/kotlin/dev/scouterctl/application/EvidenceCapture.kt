@@ -4,7 +4,7 @@ import dev.scouterctl.core.*
 
 fun captureEvidence(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest {
     query.validate()
-    if (query.pageSize > 100) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Profile capture page-size must be 1..100")
+    if (request.mode == CaptureMode.PROFILES && query.pageSize > 100) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Profile capture page-size must be 1..100")
     request.pageBudget()
     return store.withWriter(request.resume) { captureSession(source, query, request, store) }
 }
@@ -12,16 +12,25 @@ fun captureEvidence(source: ObservationSource, query: Query, request: CaptureOpt
 private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest {
     val reader = EvidenceReader(source, query.date, request.includeText)
     val ids = mutableSetOf<String>()
-    var manifest = if (request.resume) store.load().also {
-        if (it.schemaVersion != "scouterctl.capture/v3") {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires a v3 profile capture; preserve this capture and start a new directory")
+    val storeText = request.includeText || request.mode == CaptureMode.SERVICE_NAMES
+    var manifest = if (request.resume) {
+        val existing = when (request.mode) {
+            CaptureMode.TRANSACTIONS -> store.loadTransactions()
+            CaptureMode.PROFILES -> store.load()
+            CaptureMode.SERVICE_NAMES -> store.loadForSearch()
         }
-        if (it.source != source.info || it.query != query || it.endpoint != request.endpoint || it.textIncluded != request.includeText) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source, query or text policy differs from manifest")
+        if (existing.mode != request.mode) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")
+        if (existing.legacyProfiles == LegacyProfiles.READ_ONLY) throw OperationFailure(ErrorCode.INVALID_ARGUMENT,
+            "This profile capture is read-only; preserve this capture and start a new directory")
+        if (existing.source != source.info || existing.query != query || existing.endpoint != request.endpoint || existing.textIncluded != storeText) {
+            val reason = if (request.mode == CaptureMode.TRANSACTIONS) "Resume source or query differs from manifest"
+                else "Resume source, query or text policy differs from manifest"
+            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, reason)
         }
-        store.forEachRecord(it) { record -> ids.add(record.xlog.txid) }
+        store.forEachRecord(existing) { record -> ids.add(record.xlog.txid) }
+        existing
     } else {
-        EvidenceManifest(source = source.info, endpoint = request.endpoint, query = query, textIncluded = request.includeText)
+        EvidenceManifest(mode = request.mode, source = source.info, endpoint = request.endpoint, query = query, textIncluded = storeText)
             .also(store::save)
     }
     try {
@@ -48,10 +57,15 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
             checkCancellation(request)
             if (manifest.pages.size >= 10000) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence capture limit of 10000 pages reached")
             val page = source.page(query, manifest.cursor)
+            // Store one dictionary entry per hash on its first row in each checksummed page.
+            val names = if (request.mode == CaptureMode.SERVICE_NAMES) {
+                source.serviceNames(query.date, page.records.map { it.serviceHash }).toMutableMap()
+            } else null
             val records = page.records.map { row ->
                 checkCancellation(request)
                 if (!ids.add(row.txid)) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate transaction in capture")
-                reader.fetch(row)
+                if (request.mode != CaptureMode.PROFILES) EvidenceRecord(row, ProfileAvailability.NOT_REQUESTED, serviceName = names?.remove(row.serviceHash))
+                else reader.fetch(if (manifest.legacyProfiles == null) row else row.copy(metrics = null))
             }
             checkCancellation(request)
             val saved = store.writePage(manifest.pages.size, records)
@@ -62,7 +76,7 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
         }
         return manifest
     } catch (error: OperationFailure) {
-        if (error !is UnexpectedFailure) store.save(manifest.copy(lastFailure = error.code))
+        if (request.mode != CaptureMode.TRANSACTIONS && error !is UnexpectedFailure) store.save(manifest.copy(lastFailure = error.code))
         throw error
 
     }
