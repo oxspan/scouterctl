@@ -224,33 +224,12 @@ class CollectorSource private constructor(private val socket: Socket, private va
             newList("objHash").add(query.objHash.toLong())
         }
         val packs = exchange(RequestCmd.TRANX_LOAD_TIME_GROUP_V2, request)
-        val meta = packs.lastOrNull() as? MapPack
-            ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog page metadata missing")
-        if (meta.get("hasMore") !is BooleanValue || meta.get("lastXLogTime") !is DecimalValue ||
-            meta.get("lastTxid") !is DecimalValue
-        ) {
-            throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid XLog page metadata")
-        }
-        val records = packs.dropLast(1).map {
-            val p = it as? XLogPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected XLog pack")
-            if (p.objHash != query.objHash || p.endTime !in query.from until query.to) {
-                throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog outside requested scope")
-            }
-            XLogRecord(
-                p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
-                p.objHash, p.service, p.elapsed, p.error,
-                XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu),
-            )
-        }
+        val meta = pageMetadata(packs)
+        val records = packs.dropLast(1).map { decodeXLog(it, query) }
         if (records.size > query.pageSize) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Page exceeds requested size")
         val next = Cursor(meta.getLong("lastXLogTime"), meta.getLong("lastTxid").toString())
         val more = meta.getBoolean("hasMore")
-        if (more && (records.isEmpty() || next.bucketTime == 0L || next.txid == "0" || next == cursor)) {
-            throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Non-advancing XLog cursor")
-        }
-        if (records.isEmpty() && cursor != Cursor() && next == Cursor()) {
-            throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Collector ended XLog results unexpectedly after reporting more records")
-        }
+        validateCursor(cursor, next, more, records.isEmpty())
         val text = if (includeText) {
             XLogPageText(
                 dictionary(partitionDate, TextTypes.SERVICE, records.map { it.serviceHash }),
@@ -374,5 +353,42 @@ class CollectorSource private constructor(private val socket: Socket, private va
 
     override fun close() = collectorOperation {
         socket.close()
+    }
+}
+
+private fun pageMetadata(packs: List<Pack>): MapPack {
+    val meta = packs.lastOrNull() as? MapPack
+        ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog page metadata missing")
+    if (meta.get("hasMore") !is BooleanValue || meta.get("lastXLogTime") !is DecimalValue ||
+        meta.get("lastTxid") !is DecimalValue
+    ) {
+        throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid XLog page metadata")
+    }
+    return meta
+}
+
+private fun decodeXLog(pack: Pack, query: Query): XLogRecord {
+    val p = pack as? XLogPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected XLog pack")
+    if (p.objHash != query.objHash || p.endTime !in query.from until query.to) {
+        throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog outside requested scope")
+    }
+    return XLogRecord(
+        p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
+        p.objHash, p.service, p.elapsed, p.error,
+        XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu),
+    )
+}
+
+private fun validateCursor(cursor: Cursor, next: Cursor, more: Boolean, empty: Boolean) {
+    val missingCursor = next.bucketTime == 0L || next.txid == "0"
+    val stalled = missingCursor || next == cursor
+    if (more && (empty || stalled)) {
+        throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Non-advancing XLog cursor")
+    }
+    if (empty && cursor != Cursor() && next == Cursor()) {
+        throw OperationFailure(
+            ErrorCode.PROTOCOL_ERROR,
+            "Collector ended XLog results unexpectedly after reporting more records",
+        )
     }
 }

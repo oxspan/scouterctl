@@ -115,6 +115,22 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         EvidencePage(name, hash, records.size, records.count { it.profileStatus == ProfileAvailability.UNAVAILABLE })
     }
 
+    private fun validateRecord(manifest: EvidenceManifest, record: EvidenceRecord) {
+        val xlog = record.xlog
+        if (xlog.txid.toLongOrNull() == null || xlog.objHash != manifest.query.objHash ||
+            xlog.endTime !in manifest.query.from until manifest.query.to
+        ) {
+            damaged()
+        }
+        val withoutProfiles = manifest.mode != CaptureMode.PROFILES
+        if (withoutProfiles != (record.profileStatus == ProfileAvailability.NOT_REQUESTED)) damaged()
+        if (manifest.mode != CaptureMode.SERVICE_NAMES && record.serviceName != null) damaged()
+        when (record.profileStatus) {
+            ProfileAvailability.AVAILABLE -> if (record.profile == null || record.profile.txid != xlog.txid) damaged()
+            ProfileAvailability.NOT_REQUESTED, ProfileAvailability.UNAVAILABLE -> if (record.profile != null) damaged()
+        }
+    }
+
     override fun readPage(manifest: EvidenceManifest, index: Int): List<EvidenceRecord> = fileOperation {
         val page = manifest.pages[index]
         if (!page.sha256.matches(Regex("[0-9a-f]{64}")) ||
@@ -130,22 +146,7 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         ) {
             damaged()
         }
-        records.forEach { record ->
-            val xlog = record.xlog
-            if (xlog.txid.toLongOrNull() == null || xlog.objHash != manifest.query.objHash ||
-                xlog.endTime !in manifest.query.from until manifest.query.to
-            ) {
-                damaged()
-            }
-            val withoutProfiles = manifest.mode != CaptureMode.PROFILES
-            if (withoutProfiles != (record.profileStatus == ProfileAvailability.NOT_REQUESTED)) damaged()
-            if (manifest.mode != CaptureMode.SERVICE_NAMES && record.serviceName != null) damaged()
-            when (record.profileStatus) {
-                ProfileAvailability.NOT_REQUESTED -> if (record.profile != null) damaged()
-                ProfileAvailability.AVAILABLE -> if (record.profile == null || record.profile.txid != xlog.txid) damaged()
-                ProfileAvailability.UNAVAILABLE -> if (record.profile != null) damaged()
-            }
-        }
+        records.forEach { validateRecord(manifest, it) }
         records
     }
 

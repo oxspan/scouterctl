@@ -2,38 +2,19 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ComplexCondition:AgentDiagnosticsDecoder.kt$id &lt; 0 || duration &lt; 0 || cpu &lt; -1 || state !in threadStates</ID>
-    <ID>ComplexCondition:CollectorSource.kt$CollectorSource$more &amp;&amp; (records.isEmpty() || next.bucketTime == 0L || next.txid == "0" || next == cursor)</ID>
     <ID>ComplexCondition:CollectorSource.kt$CollectorSource$p.xtype != type || p.hash !in batch || p.text == null || (!omitConflicts &amp;&amp; result.containsKey(p.hash))</ID>
-    <ID>ComplexCondition:CommandInterpreter.kt$command != "inspect search" &amp;&amp; (limit != null || minElapsedMs != null || errorsOnly || serviceHash != null || serviceName != null)</ID>
-    <ID>ComplexCondition:CommandInterpreter.kt$counter != null &amp;&amp; (counter.isBlank() || counter.length &gt; 256 || counter.any(Char::isISOControl))</ID>
-    <ID>ComplexCondition:CommandInterpreter.kt$includeServiceNames &amp;&amp; (command != "capture" || includeProfiles || includeText)</ID>
-    <ID>ComplexCondition:CommandInterpreter.kt$includeText &amp;&amp; command !in setOf("xlog search", "profile get", "inspect", "inspect search") &amp;&amp; !(command == "capture" &amp;&amp; includeProfiles)</ID>
     <ID>ComplexCondition:Contexts.kt$context == null &amp;&amp; host != null &amp;&amp; port != null &amp;&amp; user != null</ID>
     <ID>ComplexCondition:CounterCaptureJson.kt$resolution != "stored-realtime" || intervalMs != null || missingValues != "omitted" || metadataScope != "current-collector-definition" || timezoneVerification != "operator-declared" || upstreamCoverage != "unknown" || sampling != "unknown"</ID>
-    <ID>ComplexCondition:EvidenceCapture.kt$existing.source != source.info || existing.query != query || existing.endpoint != request.endpoint || existing.textIncluded != storeText</ID>
-    <ID>ComplexCondition:EvidenceSearch.kt$row.elapsed &gt;= filter.minElapsedMs &amp;&amp; (!filter.errorsOnly || row.errorHash != 0) &amp;&amp; (filter.serviceHash == null || row.serviceHash == filter.serviceHash) &amp;&amp; (filter.serviceName == null || service?.text == filter.serviceName)</ID>
     <ID>ComplexCondition:EvidenceStore.kt$EvidenceStore$(expectedManifest == null &amp;&amp; exists) || ( expectedManifest != null &amp;&amp; (!exists || read("manifest.json", 8_388_608) != expectedManifest) )</ID>
     <ID>ComplexCondition:WireFixture.kt$WireFixture$fault == Fault.EMPTY_TEXT || (fault == Fault.MISSING_TEXT &amp;&amp; type == "sql" &amp;&amp; hash == 456)</ID>
-    <ID>CyclomaticComplexMethod:AgentDiagnosticsDecoder.kt$internal fun decodeActiveRequests(agent: AgentIdentity, response: List&lt;Pack&gt;, includeText: Boolean): ActiveRequests</ID>
     <ID>CyclomaticComplexMethod:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>CyclomaticComplexMethod:ArchitectureTest.kt$private fun violation(edge: Dependency): String?</ID>
-    <ID>CyclomaticComplexMethod:CaptureComparison.kt$fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, options: ComparisonOptions): CaptureComparison</ID>
-    <ID>CyclomaticComplexMethod:CollectorSource.kt$CollectorSource$override fun page(query: Query, cursor: Cursor, includeText: Boolean, storageDate: LocalDate?): XLogPage</ID>
     <ID>CyclomaticComplexMethod:CommandInstallLifecycle.kt$@OptIn(ExperimentalPathApi::class) internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, version: String, libraries: Set&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:CommandInterpreter.kt$internal fun Cli.interpret(): CommandRequest</ID>
-    <ID>CyclomaticComplexMethod:CommandInterpreter.kt$private fun Cli.validateGeneralOptions(command: String)</ID>
-    <ID>CyclomaticComplexMethod:CounterCaptureStore.kt$CounterCaptureStore$override fun validate(manifest: CounterCaptureManifest): Unit</ID>
     <ID>CyclomaticComplexMethod:CounterHistoryCheck.kt$internal fun verifyCounterHistory( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
-    <ID>CyclomaticComplexMethod:EvidenceCapture.kt$private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest</ID>
-    <ID>CyclomaticComplexMethod:EvidenceSearch.kt$fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText: Boolean): EvidenceSearch</ID>
-    <ID>CyclomaticComplexMethod:EvidenceStore.kt$EvidenceStore$override fun readPage(manifest: EvidenceManifest, index: Int): List&lt;EvidenceRecord&gt;</ID>
     <ID>CyclomaticComplexMethod:HostCounterCheck.kt$internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int)</ID>
     <ID>CyclomaticComplexMethod:HostNativeCheck.kt$internal fun verifyHostNative(work: Path, endpoint: Endpoint, password: String, hostHash: Int, javaHash: Int)</ID>
-    <ID>CyclomaticComplexMethod:OnlineCommands.kt$OnlineCommands$fun execute(request: OnlineRequest, connection: ConnectionOptions): Int</ID>
     <ID>CyclomaticComplexMethod:RealSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>CyclomaticComplexMethod:RealtimeCountersCheck.kt$internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
-    <ID>CyclomaticComplexMethod:RuntimeSettingsDecoder.kt$internal fun decodeRuntimeSettings( response: List&lt;Pack&gt;, valueIsVisible: (String) -&gt; Boolean, textValueIsVisible: (String) -&gt; Boolean = { false }, ): List&lt;RuntimeSetting&gt;</ID>
     <ID>CyclomaticComplexMethod:ScaleCheck.kt$private fun measureScaleProcess(arguments: List&lt;String&gt;, prefix: Path): ScaleMeasurement</ID>
     <ID>CyclomaticComplexMethod:ScaleOracle.kt$internal fun verifyScaleOutput(scenario: ScaleScenario, output: String)</ID>
     <ID>CyclomaticComplexMethod:SpringSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
@@ -47,11 +28,8 @@
     <ID>LargeClass:WireFixture.kt$WireFixture : AutoCloseable</ID>
     <ID>LongMethod:AgentDiagnosticsCheck.kt$internal fun verifyAgentDiagnostics(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
     <ID>LongMethod:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>LongMethod:CaptureComparison.kt$fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, options: ComparisonOptions): CaptureComparison</ID>
     <ID>LongMethod:CaptureContinuationCheck.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>LongMethod:CommandInterpreter.kt$internal fun Cli.interpret(): CommandRequest</ID>
     <ID>LongMethod:CounterHistoryCheck.kt$internal fun verifyCounterHistory( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
-    <ID>LongMethod:EvidenceCapture.kt$private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest</ID>
     <ID>LongMethod:HostCounterCheck.kt$internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int)</ID>
     <ID>LongMethod:HostNativeCheck.kt$internal fun verifyHostNative(work: Path, endpoint: Endpoint, password: String, hostHash: Int, javaHash: Int)</ID>
     <ID>LongMethod:RealSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
@@ -71,7 +49,6 @@
     <ID>LoopWithTooManyJumpStatements:CounterDecoder.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ResumeReadMeasurement.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:WireFixture.kt$WireFixture$while</ID>
-    <ID>MagicNumber:AgentDiagnosticsDecoder.kt$10000</ID>
     <ID>MagicNumber:AgentDiagnosticsDecoder.kt$100000</ID>
     <ID>MagicNumber:AgentDiagnosticsDecoder.kt$8_388_608</ID>
     <ID>MagicNumber:AtomicReplacement.kt$5</ID>
@@ -90,13 +67,9 @@
     <ID>MagicNumber:CommandHelp.kt$18</ID>
     <ID>MagicNumber:CommandInterpreter.kt$100</ID>
     <ID>MagicNumber:CommandInterpreter.kt$1000</ID>
-    <ID>MagicNumber:CommandInterpreter.kt$10000</ID>
     <ID>MagicNumber:CommandInterpreter.kt$20</ID>
-    <ID>MagicNumber:CommandInterpreter.kt$24</ID>
     <ID>MagicNumber:CommandInterpreter.kt$25</ID>
-    <ID>MagicNumber:CommandInterpreter.kt$256</ID>
     <ID>MagicNumber:CommandInterpreter.kt$40</ID>
-    <ID>MagicNumber:CommandInterpreter.kt$60</ID>
     <ID>MagicNumber:CommandInterpreter.kt$6100</ID>
     <ID>MagicNumber:ConnectionOptions.kt$ConnectionOptions$5000</ID>
     <ID>MagicNumber:Context.kt$64</ID>
@@ -159,10 +132,7 @@
     <ID>MaxLineLength:AgentDiagnosticsCheck.kt$val before = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith { Files.readAllBytes(work.resolve(it)) }</ID>
     <ID>MaxLineLength:AgentDiagnosticsCheck.kt$val date = Instant.ofEpochMilli(started).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)</ID>
     <ID>MaxLineLength:AgentDiagnosticsCheck.kt$val structural = cli.run("active-structural", listOf("agent", "active-requests") + target).single()["data"]!!.jsonObject</ID>
-    <ID>MaxLineLength:AgentDiagnosticsDecoder.kt$if</ID>
-    <ID>MaxLineLength:AgentDiagnosticsDecoder.kt$if (id &lt; 0 || duration &lt; 0 || cpu &lt; -1 || state !in threadStates) invalidDiagnostics("Invalid active-request values")</ID>
     <ID>MaxLineLength:AgentDiagnosticsDecoder.kt$private fun unavailableDiagnostics(label: String): Nothing</ID>
-    <ID>MaxLineLength:AgentDiagnosticsDecoder.kt$return ActiveRequests(agent, requests.values.sortedWith(compareByDescending&lt;ActiveRequest&gt; { it.elapsedMs }.thenBy { it.txid }), complete, includeText)</ID>
     <ID>MaxLineLength:AgentDiagnosticsDecoder.kt$throw OperationFailure(ErrorCode.NOT_FOUND, "Agent could not produce a thread dump; check Agent JVM attachment support and logs")</ID>
     <ID>MaxLineLength:AgentDiagnosticsDecoderTest.kt$AgentDiagnosticsDecoderTest$shouldThrow&lt;OperationFailure&gt; { decodeActiveRequests(diagnosticAgent, emptyList(), false) }.code shouldBe ErrorCode.NOT_FOUND</ID>
     <ID>MaxLineLength:AgentDiagnosticsDecoderTest.kt$AgentDiagnosticsDecoderTest$shouldThrow&lt;OperationFailure&gt; { decodeActiveRequests(diagnosticAgent, response, false) }.code shouldBe ErrorCode.PROTOCOL_ERROR</ID>
@@ -221,8 +191,6 @@
     <ID>MaxLineLength:Capture.kt$fun</ID>
     <ID>MaxLineLength:CaptureComparison.kt$fun</ID>
     <ID>MaxLineLength:CaptureComparison.kt$if (includeText &amp;&amp; !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in both captures")</ID>
-    <ID>MaxLineLength:CaptureComparison.kt$if (left.query.from &lt; right.query.to &amp;&amp; right.query.from &lt; left.query.to) add(ComparisonWarning.OVERLAPPING_WINDOWS)</ID>
-    <ID>MaxLineLength:CaptureComparison.kt$if (left.unknownServiceNames &gt; 0 || right.unknownServiceNames &gt; 0) add(ComparisonWarning.UNRESOLVED_SERVICE_NAMES)</ID>
     <ID>MaxLineLength:CaptureComparison.kt$if (listOf(left, right).any { !it.captureExecutionComplete || it.lastFailure != null }) add(ComparisonWarning.INCOMPLETE_CAPTURE)</ID>
     <ID>MaxLineLength:CaptureComparison.kt$if (summary.truncated) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Comparison exceeds 1000 services per capture; use smaller captures")</ID>
     <ID>MaxLineLength:CaptureComparisonTest.kt$CaptureComparisonTest$comparison.warnings shouldBe listOf(ComparisonWarning.TRAFFIC_COVERAGE_UNVERIFIED, ComparisonWarning.OVERLAPPING_WINDOWS)</ID>
@@ -307,7 +275,6 @@
     <ID>MaxLineLength:CollectorSource.kt$CollectorSource$override fun activeRequests(objHash: Int, includeText: Boolean): ActiveRequests</ID>
     <ID>MaxLineLength:CollectorSource.kt$CollectorSource$private</ID>
     <ID>MaxLineLength:CollectorSource.kt$CollectorSource$private fun datedObjects(date: String): List&lt;CounterTarget&gt;</ID>
-    <ID>MaxLineLength:CollectorSource.kt$CollectorSource$throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Collector ended XLog results unexpectedly after reporting more records")</ID>
     <ID>MaxLineLength:CollectorSource.kt$CollectorSource$val p = it as? TextPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected dictionary text pack")</ID>
     <ID>MaxLineLength:CollectorTimezone.kt$"--timezone $declared differs from reported Collector time zone ${collector.id} in the requested interval"</ID>
     <ID>MaxLineLength:CollectorTimezone.kt$fun</ID>
@@ -348,12 +315,6 @@
     <ID>MaxLineLength:CommandInstallLifecycle.kt$zip.entries().asSequence().filter { !it.isDirectory &amp;&amp; "/lib/" in it.name }.map { it.name.substringAfter("/lib/") }.toSet()</ID>
     <ID>MaxLineLength:CommandInterpreter.kt$"context add" -&gt; ContextRequest.Add(name, connection.host ?: "127.0.0.1", connection.port ?: 6100, connection.user)</ID>
     <ID>MaxLineLength:CommandInterpreter.kt$"profile get" -&gt; OnlineRequest.Profile(required(date, "--date"), required(txid, "--txid"), includeText, groupSql)</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$if</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$if (counter != null &amp;&amp; (counter.isBlank() || counter.length &gt; 256 || counter.any(Char::isISOControl))) invalid("Invalid counter name")</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$it.longestName() in setOf("--limit", "--min-elapsed-ms", "--errors-only", "--service-hash", "--service-name")</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$return OfflineRequest.Compare(required(before, "--before"), required(after, "--after"), ComparisonOptions(limit ?: 20, includeText))</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$settingKey?.let { if (!it.matches(Regex("[A-Za-z_][A-Za-z0-9_.-]{0,255}"))) invalid("Use a setting name for --key") }</ID>
-    <ID>MaxLineLength:CommandInterpreter.kt$val supported = setOf("doctor", "auth login", "object list", "xlog search", "profile get", "capture", "inspect", "inspect search")</ID>
     <ID>MaxLineLength:CommandPackageCheck.kt$check(files.keys.filter { it.startsWith("lib/") }.map { it.removePrefix("lib/") }.toSet() == libraries) { "Unexpected runtime libraries" }</ID>
     <ID>MaxLineLength:CommandPackageCheck.kt$check(name in names &amp;&amp; seen.add(name) &amp;&amp; sha256(Files.readAllBytes(directory.resolve(name))) == hash) { "Checksum mismatch" }</ID>
     <ID>MaxLineLength:CommandPackageCheck.kt$check(name.isNotEmpty() &amp;&amp; files.put(name, zip.getInputStream(entry).use { it.readBytes() }) == null) { "Duplicate package entry" }</ID>
@@ -437,14 +398,11 @@
     <ID>MaxLineLength:EvidenceCapture.kt$EvidenceManifest(mode = request.mode, source = source.info, endpoint = request.endpoint, query = query, textIncluded = storeText)</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$EvidenceReader$private</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$fun</ID>
-    <ID>MaxLineLength:EvidenceCapture.kt$if</ID>
-    <ID>MaxLineLength:EvidenceCapture.kt$if (!ids.add(row.txid)) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate transaction in capture")</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$if (existing.mode != request.mode) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$if (manifest.pages.size &gt;= 10000) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence capture limit of 10000 pages reached")</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$if (request.cancelled()) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Capture cancelled; resume from the last committed checkpoint with --resume")</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$if (request.mode != CaptureMode.TRANSACTIONS &amp;&amp; error !is UnexpectedFailure) store.save(manifest.copy(lastFailure = error.code))</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$if (request.mode == CaptureMode.PROFILES &amp;&amp; query.pageSize &gt; 100) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Profile capture page-size must be 1..100")</ID>
-    <ID>MaxLineLength:EvidenceCapture.kt$manifest = manifest.copy(pages = manifest.pages.mapIndexed { i, page -&gt; if (i == index) updated else page }, lastFailure = null)</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$private</ID>
     <ID>MaxLineLength:EvidenceJson.kt$EvidenceRecordDto$@kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val serviceName: String? = null</ID>
     <ID>MaxLineLength:EvidenceJson.kt$fun EvidenceRecord.toDto(): EvidenceRecordDto</ID>
@@ -464,7 +422,6 @@
     <ID>MaxLineLength:EvidenceSearchTest.kt$EvidenceSearchTest$val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString()) + selection.flags)</ID>
     <ID>MaxLineLength:EvidenceSearchTest.kt$EvidenceSearchTest$val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--limit", "2"))</ID>
     <ID>MaxLineLength:EvidenceSearchTest.kt$EvidenceSearchTest$val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--service-hash", "10"))</ID>
-    <ID>MaxLineLength:EvidenceStore.kt$EvidenceStore$ProfileAvailability.AVAILABLE -&gt; if (record.profile == null || record.profile.txid != xlog.txid) damaged()</ID>
     <ID>MaxLineLength:EvidenceStore.kt$EvidenceStore$if (bytes.size &gt; 16_777_216) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence page exceeds 16 MiB; use a smaller page-size")</ID>
     <ID>MaxLineLength:EvidenceStore.kt$EvidenceStore$override</ID>
     <ID>MaxLineLength:EvidenceStore.kt$EvidenceStore$private fun damaged(): Nothing</ID>
@@ -761,7 +718,6 @@
     <ID>ReturnCount:Capture.kt$fun resumeLegacyCapture(source: ObservationSource, query: Query, request: CaptureOptions, store: CaptureRepository): CaptureManifest?</ID>
     <ID>ReturnCount:CaptureFixtureTest.kt$private fun expectedSecondRow(original: JsonObject): JsonObject</ID>
     <ID>ReturnCount:CollectorTimezoneDecoder.kt$internal fun decodeCollectorTimezone(environment: List&lt;Pack&gt;, clock: List&lt;Pack&gt;): CollectorTimezone?</ID>
-    <ID>ReturnCount:CommandInterpreter.kt$internal fun Cli.interpret(): CommandRequest</ID>
     <ID>ReturnCount:EvidenceCapture.kt$private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest</ID>
     <ID>ReturnCount:JsonOutput.kt$JsonOutput$fun run(operation: () -&gt; Int): Int</ID>
     <ID>SpreadOperator:Bootstrap.kt$(*args)</ID>
@@ -775,8 +731,6 @@
     <ID>ThrowsCount:CollectorSource.kt$CollectorSource$private fun exchange(command: String, request: MapPack? = null): List&lt;Pack&gt;</ID>
     <ID>ThrowsCount:CollectorTimezoneDecoder.kt$internal fun decodeCollectorTimezone(environment: List&lt;Pack&gt;, clock: List&lt;Pack&gt;): CollectorTimezone?</ID>
     <ID>ThrowsCount:CounterCaptureStore.kt$CounterCaptureStore$private fun lock()</ID>
-    <ID>ThrowsCount:EvidenceCapture.kt$private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest</ID>
-    <ID>ThrowsCount:EvidenceSearch.kt$fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText: Boolean): EvidenceSearch</ID>
     <ID>ThrowsCount:ExportCounters.kt$fun exportCounters( source: ObservationSource, query: CounterExportQuery, options: CounterExportOptions, store: CounterCaptureRepository, ): CounterCaptureManifest</ID>
     <ID>ThrowsCount:RuntimeSettingsDecoder.kt$internal fun decodeRuntimeSettings( response: List&lt;Pack&gt;, valueIsVisible: (String) -&gt; Boolean, textValueIsVisible: (String) -&gt; Boolean = { false }, ): List&lt;RuntimeSetting&gt;</ID>
     <ID>ThrowsCount:ServiceSummary.kt$fun summarizeCapture(store: EvidenceRepository, options: ServiceSummaryOptions): ServiceSummary</ID>

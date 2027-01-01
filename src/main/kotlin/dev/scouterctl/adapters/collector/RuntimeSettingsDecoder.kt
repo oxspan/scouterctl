@@ -27,27 +27,27 @@ internal fun decodeRuntimeSettings(
         throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Inconsistent runtime settings lists")
     }
     val seen = mutableSetOf<String>()
-    fun invalidValue(): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid operational setting value")
-    fun visibleValue(key: String, value: Value): String {
-        if (textValueIsVisible(key)) return (value as? TextValue)?.value ?: invalidValue()
-        return when (value) {
-            is DecimalValue -> value.value.toString()
-            is BooleanValue -> value.value.toString()
-            else -> invalidValue()
-        }
-    }
     return (0 until keys.size()).map { index ->
         val key = (keys.get(index) as? TextValue)?.value
             ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid runtime setting key")
         if (key.isEmpty() || key.length > 256 || !seen.add(key)) {
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid or duplicate runtime setting key")
         }
-        val visible = valueIsVisible(key)
-        RuntimeSetting(
-            key,
-            if (visible) visibleValue(key, values.get(index)) else null,
-            if (visible) visibleValue(key, defaults.get(index)) else null,
-            !visible,
-        )
+        if (valueIsVisible(key)) {
+            val text = textValueIsVisible(key)
+            RuntimeSetting(key, visibleValue(values.get(index), text), visibleValue(defaults.get(index), text), false)
+        } else {
+            RuntimeSetting(key, null, null, true)
+        }
+    }
+}
+
+private fun visibleValue(value: Value, text: Boolean): String {
+    fun invalidValue(): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid operational setting value")
+    if (text) return (value as? TextValue)?.value ?: invalidValue()
+    return when (value) {
+        is DecimalValue -> value.value.toString()
+        is BooleanValue -> value.value.toString()
+        else -> invalidValue()
     }
 }

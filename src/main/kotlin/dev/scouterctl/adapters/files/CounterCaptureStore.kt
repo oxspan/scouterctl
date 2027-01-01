@@ -59,6 +59,14 @@ class CounterCaptureStore(private val directory: Path) : CounterCaptureRepositor
         CounterChunkFile(name, digest(bytes), points.size)
     }
 
+    private fun validateValue(point: CounterPointDto) {
+        when (point.availability) {
+            "available" -> if (point.value == null || point.value.length > 256 || point.value.toBigDecimalOrNull() == null) damaged()
+            "unsupported" -> if (point.value != null) damaged()
+            else -> damaged()
+        }
+    }
+
     override fun validate(manifest: CounterCaptureManifest): Unit = fileOperation {
         manifest.validate()
         manifest.chunks.forEachIndexed { index, chunk ->
@@ -70,11 +78,7 @@ class CounterCaptureStore(private val directory: Path) : CounterCaptureRepositor
             if (points.size != file.records) damaged()
             points.forEach { point ->
                 if (point.time < chunk.query.from || point.time >= chunk.query.to) damaged()
-                when (point.availability) {
-                    "available" -> if (point.value == null || point.value.length > 256 || point.value.toBigDecimalOrNull() == null) damaged()
-                    "unsupported" -> if (point.value != null) damaged()
-                    else -> damaged()
-                }
+                validateValue(point)
             }
         }
     }
