@@ -17,7 +17,7 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
         requireCaptureSchema(content, "scouterctl.capture/v1")
         json.decodeFromString<CaptureManifestDto>(content).toModel()
     }
-    override fun save(manifest: CaptureManifest) = fileOperation {
+    override fun save(manifest: CaptureManifest) = fileOperation(checkpointDirectory = directory) {
         atomicWrite(directory.resolve("manifest.json"), json.encodeToString(manifest.toDto()))
     }
     override fun validate(manifest: CaptureManifest) = fileOperation {
@@ -28,7 +28,7 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
             }
         }
     }
-    override fun writePage(index: Int, records: List<XLogRecord>): PageFile = fileOperation {
+    override fun writePage(index: Int, records: List<XLogRecord>): PageFile = fileOperation(checkpointDirectory = directory) {
         val name = "page-%06d.jsonl".format(index + 1)
         val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
         atomicWrite(directory.resolve(name), content)
