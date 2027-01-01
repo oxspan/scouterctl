@@ -176,7 +176,8 @@ class CollectorSource private constructor(private val socket: Socket, private va
                 throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog outside requested scope")
             }
             XLogRecord(p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
-                p.objHash, p.service, p.elapsed, p.error)
+                p.objHash, p.service, p.elapsed, p.error,
+                XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu))
         }
         if (records.size > query.pageSize) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Page exceeds requested size")
         val next = Cursor(meta.getLong("lastXLogTime"), meta.getLong("lastTxid").toString())
@@ -243,7 +244,12 @@ class CollectorSource private constructor(private val socket: Socket, private va
         )
     }
 
-    private fun dictionary(date: String, type: String, hashes: List<Int>): Map<Int, String> {
+    override fun serviceNames(date: String, hashes: List<Int>): Map<Int, String> = collectorOperation {
+        dictionary(date, TextTypes.SERVICE, hashes, omitConflicts = true)
+    }
+
+    private fun dictionary(date: String, type: String, hashes: List<Int>, omitConflicts: Boolean = false): Map<Int, String> {
+        val conflicts = mutableSetOf<Int>()
         val result = mutableMapOf<Int, String>()
         hashes.distinct().chunked(100).forEach { batch ->
             val packs = exchange(RequestCmd.GET_TEXT_PACK, MapPack().apply {
@@ -253,12 +259,14 @@ class CollectorSource private constructor(private val socket: Socket, private va
             })
             packs.forEach {
                 val p = it as? TextPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected dictionary text pack")
-                if (p.xtype != type || p.hash !in batch || p.text == null || result.containsKey(p.hash)) {
+                if (p.xtype != type || p.hash !in batch || p.text == null || (!omitConflicts && result.containsKey(p.hash))) {
                     throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid dictionary response")
                 }
-                result[p.hash] = p.text
+                val previous = result.put(p.hash, p.text)
+                if (previous != null && previous != p.text) conflicts.add(p.hash)
             }
         }
+        conflicts.forEach(result::remove)
         return result
     }
 

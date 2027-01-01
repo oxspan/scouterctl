@@ -45,7 +45,7 @@ class SerializationContractTest : FunSpec({
         json.decodeFromString<EvidenceRecordDto>(page).toModel() shouldBe record
     }
     test("wire enum labels remain stable") {
-        json.encodeToString(ProfileAvailability.entries.map { it.toDto() }) shouldBe """["available","unavailable"]"""
+        json.encodeToString(ProfileAvailability.entries.map { it.toDto() }) shouldBe """["available","unavailable","not-requested"]"""
         json.encodeToString(ServiceSort.entries.map { it.toDto() }) shouldBe """["errors","elapsed","requests"]"""
         json.encodeToString(ServicePresence.entries.map { it.toDto() }) shouldBe """["both","before-only","after-only"]"""
         json.encodeToString(ComparisonWarning.entries.map { it.toDto() }) shouldBe """["traffic-coverage-unverified","different-server","different-collector-version","different-object","different-timezone","different-duration","overlapping-windows","incomplete-capture","unavailable-profiles","unresolved-service-names","service-identity-conflict"]"""

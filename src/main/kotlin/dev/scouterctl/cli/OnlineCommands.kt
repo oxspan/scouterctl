@@ -69,10 +69,10 @@ class OnlineCommands(
 
     private fun capture(source: ObservationSource, endpoint: Endpoint, request: OnlineRequest.Capture,
         timezoneCheck: QueryTimezoneCheck?): Int {
-        return if (request.includeProfiles) {
+        return if (request.includeProfiles || request.includeServiceNames) {
             val manifest = CaptureCancellation().use { cancellation ->
                 val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}",
-                    request.includeText, request.maxTotalPages, cancellation::cancelled)
+                    request.includeText, request.maxTotalPages, cancellation::cancelled, request.includeServiceNames)
                 captureEvidence(source, request.query, options, evidence(request.directory))
             }
             output.result(json.encodeToJsonElement(manifest.toDto()), manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)

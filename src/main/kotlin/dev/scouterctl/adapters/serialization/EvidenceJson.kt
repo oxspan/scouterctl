@@ -5,10 +5,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
 @Serializable
-enum class ProfileAvailabilityDto { @SerialName("available") AVAILABLE, @SerialName("unavailable") UNAVAILABLE }
+enum class ProfileAvailabilityDto { @SerialName("available") AVAILABLE, @SerialName("unavailable") UNAVAILABLE,
+    @SerialName("not-requested") NOT_REQUESTED }
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
-data class EvidenceRecordDto(val xlog: XLogRecordDto, val profileStatus: ProfileAvailabilityDto, val profile: ProfileRecordDto? = null)
+data class EvidenceRecordDto(val xlog: XLogRecordDto, val profileStatus: ProfileAvailabilityDto, val profile: ProfileRecordDto? = null,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val serviceName: String? = null)
 
 @Serializable
 data class EvidencePageDto(val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int)
@@ -34,9 +37,9 @@ fun ProfileAvailability.toDto(): ProfileAvailabilityDto = ProfileAvailabilityDto
 
 fun ProfileAvailabilityDto.toModel(): ProfileAvailability = ProfileAvailability.valueOf(name)
 
-fun EvidenceRecord.toDto(): EvidenceRecordDto = EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto())
+fun EvidenceRecord.toDto(): EvidenceRecordDto = EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto(), serviceName)
 
-fun EvidenceRecordDto.toModel(): EvidenceRecord = EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel())
+fun EvidenceRecordDto.toModel(): EvidenceRecord = EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel(), serviceName)
 
 fun EvidencePage.toDto(): EvidencePageDto = EvidencePageDto(name, sha256, records, unavailableProfiles)
 

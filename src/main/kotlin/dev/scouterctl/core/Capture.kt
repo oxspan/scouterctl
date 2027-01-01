@@ -1,5 +1,8 @@
 package dev.scouterctl.core
 
+const val XLOG_METRICS_SCHEMA = "scouterctl.capture/v4"
+const val PROFILE_METRICS_SCHEMA = "scouterctl.capture/v5"
+
 data class PageFile(val name: String, val sha256: String, val records: Int)
 
 data class CaptureManifest(
