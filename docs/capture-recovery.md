@@ -14,7 +14,7 @@ Replace the example query with the values used to create your capture and use th
 
 1. Restore access to the same Collector and its data directory. Check the connection with `doctor`.
 2. Rerun the capture command with `--resume`. Do not delete or modify the manifest or referenced page files.
-3. Check the exit code and completion fields. A v3 or v5 capture can finish reading XLogs while profiles remain unavailable; another resume retries those profiles.
+3. Check the exit code and completion fields. A profile capture can finish reading XLogs while profiles remain unavailable; another resume retries those profiles.
 
 A closed transport can report `IO_ERROR` (exit 10), whereas a refused connection or timeout reports `CONNECTION_FAILED` (exit 5). Exit 10 can also mean a local file or integrity failure: preserve the capture and inspect the error before retrying. A damaged referenced page must be rejected, not silently repaired. In profile captures, `lastFailure` records a handled capture failure and clears after successful resume.
 
@@ -34,6 +34,6 @@ Recovery preserves the records available in the fixed query window and the commi
 
 ## Supported formats and testing
 
-The current CLI resumes XLog-only v1/v4 and profile v3/v5 captures. Existing v2 captures remain readable but cannot be resumed; use the creating CLI version or start a new v5 capture. See [capture compatibility](capture-compatibility.md).
+All new XLog captures use the same options and checkpoint layout. Legacy v1 and v3 captures resume in place. Existing v2 captures remain readable but cannot be resumed; use the creating CLI version or start a new profile capture. See [capture compatibility](capture-compatibility.md).
 
 Contributors can reproduce actual Collector stop/restart with the [restart recovery task](testing.md#collector-restart-recovery).

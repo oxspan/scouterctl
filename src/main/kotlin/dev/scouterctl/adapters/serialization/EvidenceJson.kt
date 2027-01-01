@@ -45,8 +45,12 @@ fun EvidencePage.toDto(): EvidencePageDto = EvidencePageDto(name, sha256, record
 
 fun EvidencePageDto.toModel(): EvidencePage = EvidencePage(name, sha256, records, unavailableProfiles)
 
-fun EvidenceManifest.toDto(): EvidenceManifestDto = EvidenceManifestDto(
-    schemaVersion,
+internal fun EvidenceManifest.toLegacyDto(): EvidenceManifestDto = EvidenceManifestDto(
+    when (legacyProfiles) {
+        LegacyProfiles.READ_ONLY -> "scouterctl.capture/v2"
+        LegacyProfiles.RESUMABLE -> "scouterctl.capture/v3"
+        null -> error("Current bundles must use the common manifest")
+    },
     source.toDto(),
     endpoint,
     query.toDto(),
@@ -61,11 +65,15 @@ fun EvidenceManifest.toDto(): EvidenceManifestDto = EvidenceManifestDto(
 )
 
 fun EvidenceManifestDto.toModel(): EvidenceManifest = EvidenceManifest(
-    schemaVersion,
     source.toModel(),
     endpoint,
     query.toModel(),
     textIncluded,
+    CaptureMode.PROFILES, when (schemaVersion) {
+        "scouterctl.capture/v2" -> LegacyProfiles.READ_ONLY
+        "scouterctl.capture/v3" -> LegacyProfiles.RESUMABLE
+        else -> unsupportedCapture()
+    },
     cursor.toModel(),
     executionComplete,
     pages.map { it.toModel() },

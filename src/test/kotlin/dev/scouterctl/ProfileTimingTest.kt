@@ -56,7 +56,7 @@ class ProfileTimingTest : FunSpec({
             val args = listOf("capture", "--include-profiles", "--include-text", "--directory", directory.toString()) + evidenceWindow
             val capture = ContractCli(work).run(server, args)
             capture.exit shouldBe 0
-            capture.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.capture/v5")
+            capture.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.capture/v3")
             val page = capture.data()["pages"]!!.jsonArray.first().jsonObject["name"]!!.jsonPrimitive.content
             val record = Json.parseToJsonElement(Files.readAllLines(directory.resolve(page)).first()).jsonObject
             val steps = record["profile"]!!.jsonObject["steps"]!!.jsonArray

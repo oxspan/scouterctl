@@ -21,8 +21,7 @@ interface ObservationSource : AutoCloseable {
 }
 
 interface CaptureRepository {
-    fun create()
-    fun load(): CaptureManifest
+    fun loadLegacy(): CaptureManifest?
     fun save(manifest: CaptureManifest)
     fun writePage(index: Int, records: List<XLogRecord>): PageFile
     fun validate(manifest: CaptureManifest)
@@ -35,6 +34,7 @@ interface EvidenceRepository {
     }
     fun create()
     fun load(): EvidenceManifest
+    fun loadTransactions(): EvidenceManifest = load()
     fun loadForSearch(): EvidenceManifest = load()
     fun save(manifest: EvidenceManifest)
     fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage

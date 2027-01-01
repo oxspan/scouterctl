@@ -1,7 +1,6 @@
 package dev.scouterctl
 
 import dev.scouterctl.adapters.collector.CollectorSource
-import dev.scouterctl.adapters.files.CaptureStore
 import dev.scouterctl.adapters.files.EvidenceStore
 import dev.scouterctl.adapters.serialization.*
 import dev.scouterctl.bootstrap.BuildInfo
@@ -78,7 +77,7 @@ internal fun verifySpringRecovery(
                 cli.run("$label-repeat-resume", args + "--resume")
                 check(snapshotRecoveryFiles(directory) == completeBytes)
                 results += buildJsonObject {
-                    put("schema", if (withProfiles) EvidenceStore(directory).load().schemaVersion else CaptureStore(directory).load().schemaVersion)
+                    put("includeProfiles", withProfiles)
                     put("checkpointRecords", 2); put("recoveredRecords", completed.rows.size)
                     put("uniqueRecords", completed.rows.map { it.txid }.toSet().size)
                     put("checkpointUnchanged", true); put("completedResumeUnchanged", true)
@@ -98,20 +97,12 @@ internal fun verifySpringRecovery(
 
 internal data class RecoveryCapture(val rows: List<XLogRecord>, val complete: Boolean, val cursor: Cursor)
 
-internal fun readRecoveryCapture(directory: Path, withProfiles: Boolean): RecoveryCapture = if (withProfiles) {
+internal fun readRecoveryCapture(directory: Path, withProfiles: Boolean): RecoveryCapture {
     val store = EvidenceStore(directory)
-    val manifest = store.load()
+    val manifest = if (withProfiles) store.load() else store.loadTransactions()
     val rows = mutableListOf<XLogRecord>()
     store.forEachRecord(manifest) { rows += it.xlog }
-    RecoveryCapture(rows, manifest.executionComplete, manifest.cursor)
-} else {
-    val store = CaptureStore(directory)
-    val manifest = store.load()
-    store.validate(manifest)
-    val rows = manifest.files.flatMap { page ->
-        Files.readAllLines(directory.resolve(page.name)).map { json.decodeFromString<XLogRecordDto>(it).toModel() }
-    }
-    RecoveryCapture(rows, manifest.executionComplete, manifest.cursor)
+    return RecoveryCapture(rows, manifest.executionComplete, manifest.cursor)
 }
 
 internal fun snapshotRecoveryPages(directory: Path): Map<String, String> = Files.list(directory).use { files ->

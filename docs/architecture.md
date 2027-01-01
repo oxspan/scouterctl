@@ -30,9 +30,13 @@ The project uses one Gradle module with the `dev.scouterctl.MainKt` entrypoint. 
 
 Core and application use Kotlin/JDK value, time and collection utilities. They do not use filesystem/network APIs, process access, reflection-based lookup, Scouter classes, picocli or serialization. CLI handlers receive port factories; local and offline dispatch never resolves online credentials or connections. `Main.kt` delegates entry only. The flat command words and picocli option facade preserve command parsing and help layout.
 
-[Ports.kt](https://github.com/oxspan/scouterctl/blob/master/src/main/kotlin/dev/scouterctl/application/Ports.kt) declares `ObservationSource`, `CaptureRepository` (v1/v4), `EvidenceRepository` (v2/v3/v5), `CounterCaptureRepository` and `ContextRepository`. Repositories are bound to directories externally, so use cases receive records and manifests rather than paths or JSON. `ContextRepository.update` executes its read/modify/write callback while the file adapter holds the lock. An online handler owns the source's `use` lifetime, including when a streaming output callback fails.
+[Ports.kt](https://github.com/oxspan/scouterctl/blob/master/src/main/kotlin/dev/scouterctl/application/Ports.kt) declares `ObservationSource`, `CaptureRepository` (legacy transaction resume), `EvidenceRepository` (all new captures and legacy profiles), `CounterCaptureRepository` and `ContextRepository`. Repositories are bound to directories externally, so use cases receive records and manifests rather than paths or JSON. `ContextRepository.update` executes its read/modify/write callback while the file adapter holds the lock. An online handler owns the source's `use` lifetime, including when a streaming output callback fails.
 
 Capture writes each page before publishing its manifest checkpoint. Resume validates the stored source/query/text policy and all referenced pages before updating anything. Offline traversal continues through every page even after a search limit is filled. Search keeps a bounded priority queue; summary and comparison retain the existing service limits and full integrity checks. Atomic moves, profile-capture no-follow file access and per-page size limits remain in the file adapters.
+
+## CLI document responses
+
+[DocumentResponses.kt](../src/main/kotlin/dev/scouterctl/cli/DocumentResponses.kt) maps context settings, XLog captures and counter exports directly from core values to public response DTOs. Stored manifest and configuration DTOs belong to the file boundary. The CLI preserves the 1.x payload identifiers and fields independently. Shared value types such as server information, queries and cursors still need compatibility review for both uses.
 
 ## Wire formats and failures
 
@@ -56,7 +60,7 @@ See [testing](testing.md) for the full suite and opt-in Collector/Agent checks.
 
 Named connections store host, port and account plus the selected context. They do not store passwords, password hashes or sessions. An online invocation obtains its password from `SCOUTERCTL_PASSWORD` or explicit terminal input and disconnects after the operation.
 
-A new profile capture uses `scouterctl.capture/v5`: a manifest records the source, query, cursor, completion and page checksums; JSONL pages contain XLogs, profile availability and profiles. Dictionary text is optional and may contain sensitive application data. Offline analysis accepts v2, v3 and v5; it does not silently migrate transaction-only v1 captures. The current writer resumes v3 and v5. See [Capture compatibility](capture-compatibility.md) for the format policy.
+All new XLog modes use [BundleJson.kt](../src/main/kotlin/dev/scouterctl/adapters/serialization/BundleJson.kt). Required options distinguish transactions, profiles and service names independently of the rows. A checkpoint records the cursor, completion and last failure. A separate legacy path reads released identifiers and preserves their layout on resume. See [Capture compatibility](capture-compatibility.md).
 
 Checksums detect changed page contents, not authenticity. The manifest is unsigned. Capture completion describes the extraction, not total traffic coverage: sampling and upstream coverage remain explicit metadata. Service statistics and comparisons use captured XLogs rather than incoming HTTP request counts. Known service-name conflicts are reported, but numeric service hashes cannot distinguish every collision.
 

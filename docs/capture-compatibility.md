@@ -1,40 +1,45 @@
 # Capture compatibility
 
-Capture format versions are independent of the CLI release version. The manifest's required `schemaVersion` identifies the format of the whole bundle, including its JSONL pages. Do not rename the version to make an incompatible bundle appear readable.
+New XLog captures share one layout. Neither the manifest nor its JSONL rows carry a version field. Use the same CLI or a compatible newer reader to open them. **CLI 1.2.0 and earlier cannot read new bundles.** Preserve original directories when moving between releases. Counter exports and [command responses](cli-contract.md) have separate contracts.
 
-## Supported formats
+## New captures
 
-| Format | Contents | Current reader | Current writer / resume |
-| --- | --- | --- | --- |
-| `scouterctl.capture/v1` | XLogs only | Validation when resuming; not accepted by offline `inspect` commands | Resumes v1 without adding metrics |
-| `scouterctl.capture/v2` | XLogs and profiles from earlier releases | Offline inspect, search, summary and comparison | Read-only; resume returns exit 2 without changing files |
-| `scouterctl.capture/v3` | XLogs and profiles with explicit completeness metadata | Offline inspect, search, summary and comparison | Resumes v3 without adding metrics |
-| `scouterctl.capture/v4` | XLogs with numeric metrics | Validation on resume | Default for new transaction captures |
-| `scouterctl.capture/v5` | Profiles and XLogs with numeric metrics | All offline commands | Creates and resumes with `--include-profiles` |
-| `scouterctl.capture/v6` | XLog metrics and service names without profiles | Offline `inspect search` | Creates and resumes with `--include-service-names` |
+`manifest.json` contains the source, endpoint, query, options, checkpoint, page list, upstream coverage, sampling and timezone verification. A transaction checkpoint starts with these sections:
 
-Older readers reject v4 and v5. Resuming v1 or v3 keeps every page in its original format, including any rewritten profile pages. Start in another directory to collect metrics. Missing metrics in earlier captures stay absent.
+```json
+{
+  "options": {"includeProfiles": false, "includeServiceNames": false, "includeText": false},
+  "checkpoint": {"cursor": {"bucketTime": 0, "txid": "0"}, "executionComplete": false, "lastFailure": null},
+  "pages": []
+}
+```
 
-A comparison can read v2, v3 and v5 together. Its statistics still describe captured XLogs, not exhaustive profile steps or all upstream traffic.
+All three options are required, including false values. The options describe what was requested even for an empty capture. Do not infer the mode from a sample row.
 
-The v3 layout, checksums, limits, text policy and checkpoint rules retain the v2 design. Profile records add `completeness` (`unknown` or `truncated`). Earlier strict readers cannot safely consume that additional field. New bundles therefore declare v3, allowing old readers to reject them at the manifest rather than failing partway through their pages. A rejected version does not mean the capture is damaged.
+| Capture flags | Profile status | Offline commands |
+| --- | --- | --- |
+| None | not-requested | Resume validation only |
+| `--include-profiles`, optionally `--include-text` | available or unavailable | inspect, search, summary and comparison |
+| `--include-service-names` alone | not-requested | inspect search |
 
-## Existing captures
+Pages contain one JSON object per line with `xlog`, `profileStatus`, `profile` and an optional `serviceName`. Metrics belong to the XLog. Missing values do not indicate measured zeros. A service-name capture stores a resolved name on the first row for each hash per page. Missing or conflicting mappings remain unresolved in search. Displaying stored text requires explicit permission through `--include-text`.
 
-Keep original v1/v2 directories. Reading a v2 bundle does not rewrite or upgrade it. Missing profile completeness is read as `unknown`; earlier captures did not retain enough control-step detail to reconstruct truncation reliably.
+All new modes use a single writer lock, checksummed pages and atomic checkpoint replacement. Limits are 8 MiB per manifest, 16 MiB per page and 10,000 pages per bundle. The maximum page size is 100 for profiles and 5,000 otherwise. Resume with the original source, endpoint, query and options. The reader checks referenced pages before continuing. SHA-256 detects byte changes but does not authenticate the creator.
 
-To continue an incomplete v2 capture, use the CLI version that created it, or start a new v5 capture in a different directory with the intended query and `--include-profiles`. The current CLI refuses v2 resume before writing any page or manifest, even if the capture is already complete. It does not offer automatic migration, downgrade, or in-place conversion. New capture contents still depend on what the Collector retains when they are requested.
+## Released files
 
-## Evolution rules
+Only legacy files use `schemaVersion`. The reader accepts the following released XLog identifiers.
 
-- Require an explicit, recognized string `schemaVersion` before decoding version-specific manifest fields or reading pages. Missing, incorrectly typed and unsupported versions return exit 2; never guess the latest version.
-- Keep existing field names, types, enum meanings, default behavior and page layout stable within a format version. Current capture readers are strict about unknown JSON fields; even an optional new stored field requires a new format version when older readers would reject it.
-- Support older formats through explicit read paths. Do not silently discard unknown completeness values or reinterpret them as complete.
-- Validate the original page bytes against their recorded checksums. Reading must not regenerate JSON or update hashes. Checksums detect changes; they do not authenticate who created a capture.
-- Announce unsupported formats and migration paths in release notes before removing a documented read capability. This initial compatibility policy covers the formats above; it is not an unlimited future support promise.
+| Identifier | Operations |
+| --- | --- |
+| `scouterctl.capture/v1` | Resume transactions with the original files list and plain XLog rows |
+| `scouterctl.capture/v2` | Read-only profile inspection, search, summary and comparison |
+| `scouterctl.capture/v3` | Same offline commands as v2 plus profile resume |
 
-These rules cover capture files. [Command output and exit codes](cli-contract.md) have separate versioning rules. See [Profile completeness](profile-completeness.md) for truncation and exit behavior.
+Reading never upgrades an existing bundle. Resuming v1 or v3 retains the original layout without adding metrics. Missing profile completeness reads as `unknown`. Compare current and legacy profile captures together. For an incomplete v2 capture, use its creating CLI or start a fresh directory with the intended query and `--include-profiles`. New results depend on Collector retention.
 
-## Service-name captures
+Unknown identifiers, mixed legacy and new headers, missing required sections and unsupported option combinations are rejected. Development-only identifiers were never released and have no migration path here. Keep those originals with the build that wrote them. Removing an identifier or editing a checkpoint by hand is unsafe.
 
-v6 uses checksummed pages and a writer lock. Each page stores a service name on the first row for its hash when available. A hash must resolve consistently on every page where it occurs. No profile is stored. Earlier readers reject v6. Keep the same name policy on resume. Profile inspection, summary and comparison require a profile capture.
+## Evolution
+
+Keep existing field meanings, types and units stable. Readers currently reject unknown stored fields. Review new options and fields against both reading and resume, including page rewrites. Document incompatible changes and a migration path before dropping released behavior. See [capture recovery](capture-recovery.md) and [profile completeness](profile-completeness.md).

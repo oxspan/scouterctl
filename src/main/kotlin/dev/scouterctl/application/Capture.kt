@@ -4,7 +4,7 @@ import dev.scouterctl.core.*
 
 data class CaptureOptions(val resume: Boolean, val maxPages: Int, val endpoint: String,
     val includeText: Boolean = false, val maxTotalPages: Int? = null,
-    val cancelled: () -> Boolean = { false }, val serviceNamesOnly: Boolean = false) {
+    val cancelled: () -> Boolean = { false }, val mode: CaptureMode = CaptureMode.PROFILES) {
     fun pageBudget(): Int {
         if (maxTotalPages != null && maxTotalPages !in maxPages..10000) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use max-total-pages between max-pages and 10000")
@@ -13,24 +13,17 @@ data class CaptureOptions(val resume: Boolean, val maxPages: Int, val endpoint: 
     }
 }
 
-fun capture(source: ObservationSource, query: Query, request: CaptureOptions, store: CaptureRepository): CaptureManifest {
+fun resumeLegacyCapture(source: ObservationSource, query: Query, request: CaptureOptions, store: CaptureRepository): CaptureManifest? {
     query.validate()
-    var manifest = if (request.resume) {
-        val loaded = store.load()
-        if (loaded.schemaVersion !in setOf("scouterctl.capture/v1", XLOG_METRICS_SCHEMA) || loaded.query != query ||
-            loaded.source != source.info || loaded.endpoint != request.endpoint) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source or query differs from manifest")
-        }
-        store.validate(loaded)
-        loaded
-    } else {
-        store.create()
-        CaptureManifest(schemaVersion = XLOG_METRICS_SCHEMA, source = source.info, endpoint = request.endpoint, query = query).also(store::save)
+    var manifest = store.loadLegacy() ?: return null
+    if (manifest.query != query || manifest.source != source.info || manifest.endpoint != request.endpoint) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source or query differs from manifest")
     }
+    store.validate(manifest)
     if (manifest.executionComplete) return manifest
     repeat(request.maxPages) {
         val page = source.page(query, manifest.cursor)
-        val rows = if (manifest.schemaVersion == XLOG_METRICS_SCHEMA) page.records else page.records.map { it.copy(metrics = null) }
+        val rows = page.records.map { it.copy(metrics = null) }
         val saved = store.writePage(manifest.files.size, rows)
         manifest = manifest.copy(cursor = page.cursor, executionComplete = !page.hasMore,
             files = manifest.files + saved)

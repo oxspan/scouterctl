@@ -62,13 +62,13 @@ class OfflineIntegrityTest : FunSpec({
         }
     }
 
-    test("transaction capture uses v4 and inspect rejects unsupported format explicitly") {
+    test("transaction capture uses the common bundle and inspect rejects unsupported format explicitly") {
         val work = tempdir().toPath()
         val directory = work.resolve("legacy")
         WireFixture().use { server ->
             ContractCli(work).run(server, listOf("capture", "--directory", directory.toString()) + evidenceWindow).exit shouldBe 0
         }
-        json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel().schemaVersion shouldBe "scouterctl.capture/v4"
+        EvidenceStore(directory).loadTransactions().mode shouldBe CaptureMode.TRANSACTIONS
         val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.first().toString()))
         result.exit shouldBe 2
         result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "INVALID_ARGUMENT"

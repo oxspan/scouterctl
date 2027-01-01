@@ -1,6 +1,7 @@
 package dev.scouterctl.adapters.files
 
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonObject
 import dev.scouterctl.core.*
 
 import dev.scouterctl.application.CaptureRepository
@@ -10,11 +11,14 @@ import java.nio.file.Path
 import java.security.MessageDigest
 
 class CaptureStore(private val directory: Path) : CaptureRepository {
-    override fun create() = createCaptureDirectory(directory)
-    override fun load(): CaptureManifest = fileOperation {
+    fun create() = createCaptureDirectory(directory)
+    override fun loadLegacy(): CaptureManifest? = fileOperation {
         requireCaptureDirectory(directory)
-        val content = Files.readString(directory.resolve("manifest.json"))
-        requireCaptureSchema(content, "scouterctl.capture/v1", XLOG_METRICS_SCHEMA)
+        val path = directory.resolve("manifest.json")
+        val content = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
+        val root = json.parseToJsonElement(content) as? JsonObject ?: unsupportedCapture()
+        if ("schemaVersion" !in root) return@fileOperation null
+        requireCaptureSchema(content, "scouterctl.capture/v1")
         json.decodeFromString<CaptureManifestDto>(content).toModel()
     }
     override fun save(manifest: CaptureManifest) = fileOperation(checkpointDirectory = directory) {

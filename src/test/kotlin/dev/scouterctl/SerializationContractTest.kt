@@ -15,7 +15,8 @@ class SerializationContractTest : FunSpec({
         json.encodeToString(DictionaryText(7, "SELECT 1").toDto()) shouldBe """{"hash":7,"text":"SELECT 1","status":"resolved"}"""
         val source = ServerInfo("1", "2.21.3", "UTC", "test")
         val query = Query("20260101", 1767225600000, 1767225601000, "UTC", 1, 25)
-        json.encodeToString(EvidenceManifest(source = source, endpoint = "localhost:6100", query = query, textIncluded = false).toDto()) shouldBe
+        json.encodeToString(EvidenceManifest(source = source, endpoint = "localhost:6100", query = query,
+            textIncluded = false, legacyProfiles = LegacyProfiles.RESUMABLE).toLegacyDto()) shouldBe
             """{"schemaVersion":"scouterctl.capture/v3","source":{"serverId":"1","version":"2.21.3","timezoneDisplayName":"UTC","group":"test","source":"collector-tcp","effectivePermission":"unknown","nativeTls":false},"endpoint":"localhost:6100","query":{"date":"20260101","from":1767225600000,"to":1767225601000,"timezone":"UTC","objHash":1,"pageSize":25},"textIncluded":false,"cursor":{"bucketTime":0,"txid":"0"},"executionComplete":false,"pages":[],"lastFailure":null,"upstreamCoverage":"unknown","sampling":"unknown","timezoneVerification":"operator-declared"}"""
     }
     test("v1 defaults and signed transaction identifiers retain their wire bytes") {
