@@ -33,13 +33,23 @@ internal fun verifyAgentInspection(work: Path, endpoint: Endpoint, password: Str
         val text = Files.readString(work.resolve("$label.jsonl"))
         check(!text.contains(password) && !text.contains(work.toString()))
     }
-    Files.writeString(work.resolve("inspection-summary.json"), buildJsonObject {
-        put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
-        put("agentVersion", status["agent"]!!.jsonObject["version"]!!)
-        put("agentJvm", javaVersion); put("status", true); put("settings", settings.size)
-        put("portMatchesRuntime", true); put("hiddenValueAndDefault", true)
-        put("missingSettingExit", 7); put("missingTargetExit", 7); put("invalidCredentialsExit", 3)
-        put("collectorConfigUnchanged", true); put("accountUnchanged", true); put("agentConfigUnchanged", true)
-    }.toString())
+    Files.writeString(
+        work.resolve("inspection-summary.json"),
+        buildJsonObject {
+            put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
+            put("agentVersion", status["agent"]!!.jsonObject["version"]!!)
+            put("agentJvm", javaVersion)
+            put("status", true)
+            put("settings", settings.size)
+            put("portMatchesRuntime", true)
+            put("hiddenValueAndDefault", true)
+            put("missingSettingExit", 7)
+            put("missingTargetExit", 7)
+            put("invalidCredentialsExit", 3)
+            put("collectorConfigUnchanged", true)
+            put("accountUnchanged", true)
+            put("agentConfigUnchanged", true)
+        }.toString(),
+    )
     println("PASS: Agent JVM, runtime settings, redaction, missing key/target, authentication and unchanged files")
 }

@@ -1,9 +1,8 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.files.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.nio.file.Files
@@ -12,10 +11,18 @@ import java.security.MessageDigest
 
 @Serializable
 internal data class ScaleScenario(
-    val name: String, val records: Int, val services: Int,
-    val afterOffset: Int = 0, val oversizedSide: String? = null, val corruptLastPage: Boolean = false,
+    val name: String,
+    val records: Int,
+    val services: Int,
+    val afterOffset: Int = 0,
+    val oversizedSide: String? = null,
+    val corruptLastPage: Boolean = false,
 ) {
-    val expectedExit: Int get() = when { corruptLastPage -> 10; oversizedSide != null -> 8; else -> 0 }
+    val expectedExit: Int get() = when {
+        corruptLastPage -> 10
+        oversizedSide != null -> 8
+        else -> 0
+    }
 }
 
 internal val scaleScenarios = listOf(
@@ -45,17 +52,39 @@ internal fun generateScaleInputs(root: Path) {
                     val occurrence = index / count
                     val txid = (index + 1L).toString()
                     val error = if (occurrence % 10 < if (after) 3 else 1) 7 else 0
-                    EvidenceRecord(XLogRecord(txid, "0", "0", start + index, 42, service, if (after) 150 else 100, error),
-                        ProfileAvailability.AVAILABLE, ProfileRecord(txid,
-                            listOf(ProfileStep("sql", 0, SqlProfile(9, 10, 0,
-                                statement = DictionaryText(9, "select name from sample where id = ?")))),
-                            transaction = ProfileTransaction("available", DictionaryText(service, "/scale/service-$service"))))
+                    EvidenceRecord(
+                        XLogRecord(txid, "0", "0", start + index, 42, service, if (after) 150 else 100, error),
+                        ProfileAvailability.AVAILABLE,
+                        ProfileRecord(
+                            txid,
+                            listOf(
+                                ProfileStep(
+                                    "sql",
+                                    0,
+                                    SqlProfile(
+                                        9,
+                                        10,
+                                        0,
+                                        statement = DictionaryText(9, "select name from sample where id = ?"),
+                                    ),
+                                ),
+                            ),
+                            transaction = ProfileTransaction("available", DictionaryText(service, "/scale/service-$service")),
+                        ),
+                    )
                 }
                 store.writePage(page, rows)
             }
-            store.save(EvidenceManifest(source = ServerInfo("scale-fixture", "2.21.3", "UTC", "guest"),
-                endpoint = "synthetic-offline", query = Query("20261101", start, start + 3600000, "UTC", 42, 100),
-                textIncluded = true, executionComplete = true, pages = pages))
+            store.save(
+                EvidenceManifest(
+                    source = ServerInfo("scale-fixture", "2.21.3", "UTC", "guest"),
+                    endpoint = "synthetic-offline",
+                    query = Query("20261101", start, start + 3600000, "UTC", 42, 100),
+                    textIncluded = true,
+                    executionComplete = true,
+                    pages = pages,
+                ),
+            )
             if (scenario.corruptLastPage && after) Files.writeString(directory.resolve(side).resolve(pages.last().name), "corrupt\n")
         }
     }

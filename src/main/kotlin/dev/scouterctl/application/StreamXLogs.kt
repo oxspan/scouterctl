@@ -10,8 +10,14 @@ sealed interface XLogEvent {
     data object Complete : XLogEvent
 }
 
-fun streamXLogs(source: ObservationSource, query: Query, maxPages: Int, includeText: Boolean,
-    storageDate: LocalDate? = null, consume: (XLogEvent) -> Unit) {
+fun streamXLogs(
+    source: ObservationSource,
+    query: Query,
+    maxPages: Int,
+    includeText: Boolean,
+    storageDate: LocalDate? = null,
+    consume: (XLogEvent) -> Unit,
+) {
     consume(XLogEvent.Start(source.info, query, storageDate))
     var cursor = Cursor()
     repeat(maxPages) {
@@ -31,7 +37,10 @@ fun streamXLogs(source: ObservationSource, query: Query, maxPages: Int, includeT
             return
         }
     }
-    val hint = if (storageDate == null) "use capture for resumable extraction"
-        else "narrow the search window or adjust --page-size and --max-pages"
+    val hint = if (storageDate == null) {
+        "use capture for resumable extraction"
+    } else {
+        "narrow the search window or adjust --page-size and --max-pages"
+    }
     throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Page budget reached; $hint")
 }

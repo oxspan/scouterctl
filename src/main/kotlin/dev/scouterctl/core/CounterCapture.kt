@@ -6,8 +6,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 data class CounterExportQuery(
-    val from: Long, val to: Long, val timezone: String, val objHash: Int,
-    val counter: String, val chunkMinutes: Int = 60,
+    val from: Long,
+    val to: Long,
+    val timezone: String,
+    val objHash: Int,
+    val counter: String,
+    val chunkMinutes: Int = 60,
 ) {
     fun windows(): List<CounterHistoryQuery> {
         try {
@@ -23,8 +27,14 @@ data class CounterExportQuery(
                 require(result.size < 10000)
                 val day = cursor.atZone(zone).toLocalDate()
                 val end = minOf(finish, cursor.plusSeconds(chunkMinutes * 60L), day.plusDays(1).atStartOfDay(zone).toInstant())
-                result += CounterHistoryQuery(day.format(DateTimeFormatter.BASIC_ISO_DATE), cursor.toEpochMilli(),
-                    end.toEpochMilli(), timezone, objHash, counter).also { it.validate() }
+                result += CounterHistoryQuery(
+                    day.format(DateTimeFormatter.BASIC_ISO_DATE),
+                    cursor.toEpochMilli(),
+                    end.toEpochMilli(),
+                    timezone,
+                    objHash,
+                    counter,
+                ).also { it.validate() }
                 cursor = end
             }
             return result
@@ -39,18 +49,27 @@ data class CounterExportQuery(
 enum class CounterChunkStatus { AVAILABLE, OBJECT_UNAVAILABLE }
 data class CounterChunkFile(val name: String, val sha256: String, val records: Int)
 data class CounterChunk(
-    val query: CounterHistoryQuery, val target: CounterTarget?, val counter: CounterDefinition?,
-    val status: CounterChunkStatus, val file: CounterChunkFile,
+    val query: CounterHistoryQuery,
+    val target: CounterTarget?,
+    val counter: CounterDefinition?,
+    val status: CounterChunkStatus,
+    val file: CounterChunkFile,
 )
 data class CounterCaptureManifest(
     val schemaVersion: String = "scouterctl.counter-capture/v1",
-    val source: ServerInfo, val endpoint: String, val query: CounterExportQuery,
-    val chunks: List<CounterChunk> = emptyList(), val executionComplete: Boolean = false,
+    val source: ServerInfo,
+    val endpoint: String,
+    val query: CounterExportQuery,
+    val chunks: List<CounterChunk> = emptyList(),
+    val executionComplete: Boolean = false,
 ) {
     fun validate() {
         val windows = query.windows()
         if (schemaVersion != "scouterctl.counter-capture/v1" || chunks.size > windows.size ||
-            executionComplete != (chunks.size == windows.size)) damaged()
+            executionComplete != (chunks.size == windows.size)
+        ) {
+            damaged()
+        }
         chunks.forEachIndexed { index, chunk ->
             if (chunk.query != windows[index] || chunk.file.records !in 0..100000) damaged()
             when (chunk.status) {

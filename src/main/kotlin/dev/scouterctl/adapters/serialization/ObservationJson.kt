@@ -3,14 +3,18 @@ package dev.scouterctl.adapters.serialization
 import dev.scouterctl.core.*
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class ServerInfoDto(
-    val serverId: String, val version: String, val timezoneDisplayName: String,
-    val group: String, val source: String = "collector-tcp",
-    val effectivePermission: String = "unknown", val nativeTls: Boolean = false,
+    val serverId: String,
+    val version: String,
+    val timezoneDisplayName: String,
+    val group: String,
+    val source: String = "collector-tcp",
+    val effectivePermission: String = "unknown",
+    val nativeTls: Boolean = false,
 )
 
 @Serializable
@@ -19,8 +23,14 @@ data class ObjectRecordDto(val serverId: String, val objHash: Int, val objName: 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class XLogRecordDto(
-    val txid: String, val gxid: String, val caller: String, val endTime: Long,
-    val objHash: Int, val serviceHash: Int, val elapsed: Int, val errorHash: Int,
+    val txid: String,
+    val gxid: String,
+    val caller: String,
+    val endTime: Long,
+    val objHash: Int,
+    val serviceHash: Int,
+    val elapsed: Int,
+    val errorHash: Int,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sqlCount: Int? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sqlTime: Int? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val apicallCount: Int? = null,
@@ -30,8 +40,12 @@ data class XLogRecordDto(
 
 @Serializable
 data class SqlProfileDto(
-    val hash: Int, val elapsedMs: Int, val errorHash: Int, val updated: Int? = null,
-    val statement: DictionaryTextDto? = null, val error: DictionaryTextDto? = null,
+    val hash: Int,
+    val elapsedMs: Int,
+    val errorHash: Int,
+    val updated: Int? = null,
+    val statement: DictionaryTextDto? = null,
+    val error: DictionaryTextDto? = null,
 )
 
 @Serializable
@@ -42,18 +56,27 @@ data class DictionaryTextDto(val hash: Int, val text: String? = null) {
 
 @Serializable
 data class ProfileTransactionDto(
-    val status: String, val service: DictionaryTextDto? = null, val error: DictionaryTextDto? = null,
+    val status: String,
+    val service: DictionaryTextDto? = null,
+    val error: DictionaryTextDto? = null,
 )
 
 @Serializable
 data class ProfileStepDto(val type: String, val order: Int, val sql: SqlProfileDto? = null)
 
 @Serializable
-enum class ProfileCompletenessDto { @SerialName("unknown") UNKNOWN, @SerialName("truncated") TRUNCATED }
+enum class ProfileCompletenessDto {
+    @SerialName("unknown")
+    UNKNOWN,
+
+    @SerialName("truncated")
+    TRUNCATED,
+}
 
 @Serializable
 data class ProfileRecordDto(
-    val txid: String, val steps: List<ProfileStepDto>,
+    val txid: String,
+    val steps: List<ProfileStepDto>,
     val detail: String = "structural-only; free text and binds omitted",
     val transaction: ProfileTransactionDto? = null,
     val completeness: ProfileCompletenessDto = ProfileCompletenessDto.UNKNOWN,
@@ -73,14 +96,18 @@ fun ObjectRecord.toDto(): ObjectRecordDto = ObjectRecordDto(serverId, objHash, o
 
 fun ObjectRecordDto.toModel(): ObjectRecord = ObjectRecord(serverId, objHash, objName, objType, alive)
 
-fun XLogRecord.toDto(): XLogRecordDto = XLogRecordDto(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash,
-    metrics?.sqlCount, metrics?.sqlTime, metrics?.apicallCount, metrics?.apicallTime, metrics?.cpu)
+fun XLogRecord.toDto(): XLogRecordDto = XLogRecordDto(
+    txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash,
+    metrics?.sqlCount, metrics?.sqlTime, metrics?.apicallCount, metrics?.apicallTime, metrics?.cpu,
+)
 
 fun XLogRecordDto.toModel(): XLogRecord {
     val metrics = when {
         sqlCount == null && sqlTime == null && apicallCount == null && apicallTime == null && cpu == null -> null
+
         sqlCount != null && sqlTime != null && apicallCount != null && apicallTime != null && cpu != null ->
             XLogMetrics(sqlCount, sqlTime, apicallCount, apicallTime, cpu)
+
         else -> throw OperationFailure(ErrorCode.IO_ERROR, "Incomplete XLog metrics")
     }
     return XLogRecord(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash, metrics)
@@ -102,11 +129,27 @@ fun ProfileStep.toDto(): ProfileStepDto = ProfileStepDto(type, order, sql?.toDto
 
 fun ProfileStepDto.toModel(): ProfileStep = ProfileStep(type, order, sql?.toModel())
 
-fun ProfileRecord.toDto(): ProfileRecordDto = ProfileRecordDto(txid, steps.map { it.toDto() }, detail, transaction?.toDto(),
-    when (completeness) { ProfileCompleteness.UNKNOWN -> ProfileCompletenessDto.UNKNOWN; ProfileCompleteness.TRUNCATED -> ProfileCompletenessDto.TRUNCATED })
+fun ProfileRecord.toDto(): ProfileRecordDto = ProfileRecordDto(
+    txid,
+    steps.map { it.toDto() },
+    detail,
+    transaction?.toDto(),
+    when (completeness) {
+        ProfileCompleteness.UNKNOWN -> ProfileCompletenessDto.UNKNOWN
+        ProfileCompleteness.TRUNCATED -> ProfileCompletenessDto.TRUNCATED
+    },
+)
 
-fun ProfileRecordDto.toModel(): ProfileRecord = ProfileRecord(txid, steps.map { it.toModel() }, detail, transaction?.toModel(),
-    when (completeness) { ProfileCompletenessDto.UNKNOWN -> ProfileCompleteness.UNKNOWN; ProfileCompletenessDto.TRUNCATED -> ProfileCompleteness.TRUNCATED })
+fun ProfileRecordDto.toModel(): ProfileRecord = ProfileRecord(
+    txid,
+    steps.map { it.toModel() },
+    detail,
+    transaction?.toModel(),
+    when (completeness) {
+        ProfileCompletenessDto.UNKNOWN -> ProfileCompleteness.UNKNOWN
+        ProfileCompletenessDto.TRUNCATED -> ProfileCompleteness.TRUNCATED
+    },
+)
 
 fun Cursor.toDto(): CursorDto = CursorDto(bucketTime, txid)
 

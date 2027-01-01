@@ -1,9 +1,8 @@
 package dev.scouterctl.cli
 
-import dev.scouterctl.core.*
-import dev.scouterctl.application.*
-
 import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.application.*
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.encodeToJsonElement
 import java.nio.file.Path
 
@@ -17,8 +16,14 @@ class OnlineCommands(
     private val output: JsonOutput,
 ) {
     fun execute(request: OnlineRequest, connection: ConnectionOptions): Int {
-        val endpoint = resolveEndpoint({ Contexts(contexts()) }, connection.host, connection.port,
-            connection.user, connection.context, connection.timeoutMs)
+        val endpoint = resolveEndpoint(
+            { Contexts(contexts()) },
+            connection.host,
+            connection.port,
+            connection.user,
+            connection.context,
+            connection.timeoutMs,
+        )
         val secret = password.read(connection.interactive, connection.noInput, request is OnlineRequest.Doctor && request.login)
         return source(endpoint, secret).use { observation ->
             val timezoneCheck = when (request) {
@@ -30,33 +35,50 @@ class OnlineCommands(
             }
             when (request) {
                 is OnlineRequest.Doctor -> output.result(observation.info.toLiveJson(observation.timezone()))
+
                 OnlineRequest.CollectorStatus -> output.result(observation.status().toLiveJson(observation.info, observation.timezone()))
+
                 is OnlineRequest.CollectorConfig -> output.result(json.encodeToJsonElement(collectorSettings(observation, request.key).toSettingsDto(observation.info)))
+
                 is OnlineRequest.AgentStatus -> output.result(json.encodeToJsonElement(observation.agentStatus(request.objHash).toDto(observation.info)))
+
                 is OnlineRequest.AgentConfig -> output.result(json.encodeToJsonElement(agentSettings(observation, request.objHash, request.key).toDto(observation.info)))
+
                 is OnlineRequest.AgentActiveRequests -> {
                     val snapshot = observation.activeRequests(request.objHash, request.includeText)
                     output.result(json.encodeToJsonElement(snapshot.toDto(observation.info)), snapshot.complete)
                 }
+
                 is OnlineRequest.AgentThreadDump -> output.result(json.encodeToJsonElement(observation.threadDump(request.objHash).toDto(observation.info)))
+
                 is OnlineRequest.CounterExport -> counterCaptures(request.directory).use { store ->
-                    val manifest = exportCounters(observation, request.query,
-                        CounterExportOptions(request.resume, request.maxChunks, "${endpoint.host}:${endpoint.port}"), store)
+                    val manifest = exportCounters(
+                        observation,
+                        request.query,
+                        CounterExportOptions(request.resume, request.maxChunks, "${endpoint.host}:${endpoint.port}"),
+                        store,
+                    )
                     output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.executionComplete, timezoneCheck = timezoneCheck)
                 }
+
                 is OnlineRequest.CounterHistory -> {
                     streamCounterHistory(observation, request.query) { output.counterHistoryEvent(it, timezoneCheck) }
                     0
                 }
+
                 is OnlineRequest.Counters -> output.result(json.encodeToJsonElement(realtimeCounters(observation, request.objHash, request.name).toDto(observation.info)))
+
                 is OnlineRequest.Objects -> output.result(json.encodeToJsonElement(observation.objects(request.date).map { it.toDto() }))
+
                 is OnlineRequest.Profile -> profile(observation, request)
+
                 is OnlineRequest.Search -> {
                     streamXLogs(observation, request.query, request.maxPages, request.includeText, request.storageDate) {
                         output.event(it, timezoneCheck)
                     }
                     0
                 }
+
                 is OnlineRequest.Capture -> capture(observation, endpoint, request, timezoneCheck)
             }
         }
@@ -67,26 +89,44 @@ class OnlineCommands(
         return output.result(data, profile.completeness != ProfileCompleteness.TRUNCATED)
     }
 
-    private fun capture(source: ObservationSource, endpoint: Endpoint, request: OnlineRequest.Capture,
-        timezoneCheck: QueryTimezoneCheck?): Int {
+    private fun capture(
+        source: ObservationSource,
+        endpoint: Endpoint,
+        request: OnlineRequest.Capture,
+        timezoneCheck: QueryTimezoneCheck?,
+    ): Int {
         val mode = when {
             request.includeProfiles -> CaptureMode.PROFILES
             request.includeServiceNames -> CaptureMode.SERVICE_NAMES
             else -> CaptureMode.TRANSACTIONS
         }
         val manifest = CaptureCancellation().use { cancellation ->
-            val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}",
-                request.includeText, request.maxTotalPages, cancellation::cancelled, mode)
+            val options = CaptureOptions(
+                request.resume,
+                request.maxPages,
+                "${endpoint.host}:${endpoint.port}",
+                request.includeText,
+                request.maxTotalPages,
+                cancellation::cancelled,
+                mode,
+            )
             if (request.resume && mode == CaptureMode.TRANSACTIONS) {
                 resumeLegacyCapture(source, request.query, options, captures(request.directory))?.let { legacy ->
-                    return output.result(json.encodeToJsonElement(legacy.toResponse()), legacy.executionComplete,
-                        xlogCapture = true, timezoneCheck = timezoneCheck)
+                    return output.result(
+                        json.encodeToJsonElement(legacy.toResponse()),
+                        legacy.executionComplete,
+                        xlogCapture = true,
+                        timezoneCheck = timezoneCheck,
+                    )
                 }
             }
             captureEvidence(source, request.query, options, evidence(request.directory))
         }
-        val data = if (mode == CaptureMode.TRANSACTIONS) json.encodeToJsonElement(manifest.toTransactionResponse())
-            else json.encodeToJsonElement(manifest.toResponse())
+        val data = if (mode == CaptureMode.TRANSACTIONS) {
+            json.encodeToJsonElement(manifest.toTransactionResponse())
+        } else {
+            json.encodeToJsonElement(manifest.toResponse())
+        }
         return output.result(data, manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
     }
 }

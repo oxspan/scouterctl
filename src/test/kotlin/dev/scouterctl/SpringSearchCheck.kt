@@ -1,8 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 import java.nio.file.Files
 import java.nio.file.Path
@@ -37,11 +36,18 @@ internal class SpringSearchCheck(private val work: Path, private val directory: 
         check(allTop.records.map { it.xlog.elapsed } == online.map { it.elapsed }.sortedDescending().take(3))
         val service = search("service", listOf("--service-name", "/poc/sql<GET>", "--include-text"))
         check(service.records.map { it.xlog.txid }.toSet() == ids("/poc/sql"))
-        Files.writeString(work.resolve("search-summary.json"), buildJsonObject {
-            put("collectorStoppedBeforeSearch", true); put("credentialsProvided", false)
-            put("searches", 4); put("slowSqlFound", 3); put("errorRequestsFound", 6)
-            put("searchToInspectChecks", 9); put("topMatchesOnlineDurations", true)
-        }.toString())
+        Files.writeString(
+            work.resolve("search-summary.json"),
+            buildJsonObject {
+                put("collectorStoppedBeforeSearch", true)
+                put("credentialsProvided", false)
+                put("searches", 4)
+                put("slowSqlFound", 3)
+                put("errorRequestsFound", 6)
+                put("searchToInspectChecks", 9)
+                put("topMatchesOnlineDurations", true)
+            }.toString(),
+        )
         println("PASS: offline search finds 3 slow SQL requests and 6 errors; 9 search-to-inspect detail checks")
     }
 

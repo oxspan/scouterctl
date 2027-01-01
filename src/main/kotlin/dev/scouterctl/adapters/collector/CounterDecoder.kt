@@ -1,13 +1,13 @@
 package dev.scouterctl.adapters.collector
 
 import dev.scouterctl.core.*
+import org.xml.sax.SAXException
+import org.xml.sax.SAXParseException
+import org.xml.sax.helpers.DefaultHandler
 import scouter.lang.counters.CounterEngine
 import scouter.lang.pack.MapPack
 import scouter.lang.pack.Pack
 import scouter.lang.value.*
-import org.xml.sax.SAXException
-import org.xml.sax.SAXParseException
-import org.xml.sax.helpers.DefaultHandler
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -17,19 +17,26 @@ internal fun decodeCounters(agent: AgentIdentity, metadata: List<Pack>, response
     // Realtime samples include object identity and sample time alongside plugin counters.
     val names = engine.getCounterSet(agent.objType) + (values.keys - setOf("objHash", "time"))
     if (names.size > 5000) invalidCounters()
-    return RealtimeCounters(agent, names.map { name ->
-        if (name.isBlank() || name.length > 256 || name.any(Char::isISOControl)) invalidCounters()
-        val raw = values[name]
-        val number = decodeCounterNumber(raw)
-        val known = engine.isCounterOf(name, agent.objType)
-        CounterReading(name, if (known) engine.getCounterDisplayName(agent.objType, name) else null,
-            if (known) engine.getCounterUnit(agent.objType, name) else null, number,
-            when {
-                raw == null -> CounterAvailability.UNAVAILABLE
-                number != null -> CounterAvailability.AVAILABLE
-                else -> CounterAvailability.UNSUPPORTED
-            })
-    })
+    return RealtimeCounters(
+        agent,
+        names.map { name ->
+            if (name.isBlank() || name.length > 256 || name.any(Char::isISOControl)) invalidCounters()
+            val raw = values[name]
+            val number = decodeCounterNumber(raw)
+            val known = engine.isCounterOf(name, agent.objType)
+            CounterReading(
+                name,
+                if (known) engine.getCounterDisplayName(agent.objType, name) else null,
+                if (known) engine.getCounterUnit(agent.objType, name) else null,
+                number,
+                when {
+                    raw == null -> CounterAvailability.UNAVAILABLE
+                    number != null -> CounterAvailability.AVAILABLE
+                    else -> CounterAvailability.UNSUPPORTED
+                },
+            )
+        },
+    )
 }
 
 internal fun decodeCounterEngine(metadata: List<Pack>): CounterEngine {
@@ -83,8 +90,11 @@ private fun validateCounterXml(bytes: ByteArray) {
             override fun fatalError(error: SAXParseException): Nothing = throw error
         })
     }
-    val document = try { bytes.inputStream().use { builder.parse(it) } }
-        catch (_: SAXException) { invalidCounters() }
+    val document = try {
+        bytes.inputStream().use { builder.parse(it) }
+    } catch (_: SAXException) {
+        invalidCounters()
+    }
     if (document.documentElement.tagName != "Counters") invalidCounters()
 }
 

@@ -1,9 +1,8 @@
 package dev.scouterctl.cli
 
+import dev.scouterctl.adapters.serialization.json
 import dev.scouterctl.application.*
 import dev.scouterctl.core.*
-
-import dev.scouterctl.adapters.serialization.json
 import kotlinx.serialization.json.encodeToJsonElement
 
 class ContextCommands(private val repository: () -> ContextRepository, private val output: JsonOutput) {
@@ -11,10 +10,12 @@ class ContextCommands(private val repository: () -> ContextRepository, private v
         val contexts = Contexts(repository())
         val config = when (request) {
             ContextRequest.ListContexts -> contexts.read()
+
             is ContextRequest.Add -> contexts.add(
                 required(request.name, "--name"),
                 SavedConnection(request.host, request.port, required(request.user, "--user")),
             )
+
             is ContextRequest.Use -> contexts.use(required(request.name, "--name"))
         }
         return output.result(json.encodeToJsonElement(config.toResponse()))

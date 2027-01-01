@@ -13,16 +13,29 @@ import java.security.MessageDigest
 
 @Serializable
 private data class ResumeReadSample(
-    val pageSize: Int, val invocation: Int, val existingPages: Int, val existingRecords: Int,
-    val existingPageBytes: Long, val existingReadBytes: Long, val scanCounts: Map<String, Int>,
-    val preparationNanos: Long?, val captureNanos: Long, val addedPages: Int, val profileRequests: Int,
+    val pageSize: Int,
+    val invocation: Int,
+    val existingPages: Int,
+    val existingRecords: Int,
+    val existingPageBytes: Long,
+    val existingReadBytes: Long,
+    val scanCounts: Map<String, Int>,
+    val preparationNanos: Long?,
+    val captureNanos: Long,
+    val addedPages: Int,
+    val profileRequests: Int,
     val executionComplete: Boolean,
 )
 
 @Serializable
 private data class ResumeReadReport(
-    val os: String, val architecture: String, val javaVersion: String, val processors: Int,
-    val maximumHeapBytes: Long, val classSha256: Map<String, String>, val samples: List<ResumeReadSample>,
+    val os: String,
+    val architecture: String,
+    val javaVersion: String,
+    val processors: Int,
+    val maximumHeapBytes: Long,
+    val classSha256: Map<String, String>,
+    val samples: List<ResumeReadSample>,
 )
 
 fun main(args: Array<String>) {
@@ -56,9 +69,11 @@ fun main(args: Array<String>) {
             check(result.pages.size == minOf((index + 1) * 40, 120))
             check(result.pages.sumOf { it.records } == result.pages.size * pageSize)
             check(result.executionComplete == (index >= 2))
-            samples += ResumeReadSample(pageSize, index + 1, pages.size, pages.sumOf { it.records },
+            samples += ResumeReadSample(
+                pageSize, index + 1, pages.size, pages.sumOf { it.records },
                 sizes.values.sum(), sizes.keys.sumOf { measurement.bytes[it] ?: 0 }, reads,
-                fixture.firstPageNanos?.minus(started), measurement.elapsedNanos, added, profiles, result.executionComplete)
+                fixture.firstPageNanos?.minus(started), measurement.elapsedNanos, added, profiles, result.executionComplete,
+            )
             Files.move(directory.resolve("reads.jfr"), root.resolve("reads-$pageSize-${index + 1}.jfr"))
             previous = result
         }
@@ -70,9 +85,15 @@ fun main(args: Array<String>) {
             .use { it.readAllBytes() }
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
-    val report = ResumeReadReport(System.getProperty("os.name") + " " + System.getProperty("os.version"),
-        System.getProperty("os.arch"), System.getProperty("java.runtime.version"), Runtime.getRuntime().availableProcessors(),
-        Runtime.getRuntime().maxMemory(), classes, samples)
+    val report = ResumeReadReport(
+        System.getProperty("os.name") + " " + System.getProperty("os.version"),
+        System.getProperty("os.arch"),
+        System.getProperty("java.runtime.version"),
+        Runtime.getRuntime().availableProcessors(),
+        Runtime.getRuntime().maxMemory(),
+        classes,
+        samples,
+    )
     Files.writeString(root.resolve("report.json"), json.encodeToString(report))
     println("Recorded ${samples.size} capture invocations in ${root.resolve("report.json")}")
 }

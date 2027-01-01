@@ -1,12 +1,10 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.files.EvidenceStore
-
-import dev.scouterctl.core.*
-import dev.scouterctl.bootstrap.BuildInfo
 import dev.scouterctl.adapters.collector.CollectorSource
+import dev.scouterctl.adapters.files.EvidenceStore
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.bootstrap.BuildInfo
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 import scouter.io.DataOutputX
 import scouter.lang.pack.ObjectPack
@@ -37,9 +35,13 @@ fun main(args: Array<String>) {
     val port = ServerSocket(0).use { it.localPort }
     val udpPort = DatagramSocket(0).use { it.localPort }
     val password = UUID.randomUUID().toString()
-    Files.writeString(work.resolve("conf/account.xml"),
-        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>")
-    Files.writeString(work.resolve("conf/scouter.conf"), """
+    Files.writeString(
+        work.resolve("conf/account.xml"),
+        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>",
+    )
+    Files.writeString(
+        work.resolve("conf/scouter.conf"),
+        """
         net_tcp_listen_ip=127.0.0.1
         net_tcp_listen_port=$port
         net_udp_listen_ip=127.0.0.1
@@ -50,11 +52,14 @@ fun main(args: Array<String>) {
         db_dir=${work.resolve("database")}
         log_dir=${work.resolve("logs")}
         mgr_purge_enabled=false
-    """.trimIndent())
+        """.trimIndent(),
+    )
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
-    val classpath = listOf(upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
+    val classpath = listOf(
+        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
         upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*")).joinToString(":")
+        upstream.resolve("scouter.server/target/lib/*"),
+    ).joinToString(":")
     val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
     val server = ProcessBuilder(collectorJava, "-Xmx256m", "-Duser.timezone=UTC", "-cp", classpath, "scouter.server.Main")
         .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
@@ -67,19 +72,48 @@ fun main(args: Array<String>) {
         val date = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
         DatagramSocket().use { socket ->
             fun send(pack: Pack) {
-                val bytes = DataOutputX().apply { write(NetCafe.CAFE); writePack(pack) }.toByteArray()
+                val bytes = DataOutputX().apply {
+                    write(NetCafe.CAFE)
+                    writePack(pack)
+                }.toByteArray()
                 socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udpPort))
             }
-            send(ObjectPack().apply { objHash = 42; objName = "/scouterctl/poc"; objType = "java"; version = "synthetic" })
+            send(
+                ObjectPack().apply {
+                    objHash = 42
+                    objName = "/scouterctl/poc"
+                    objType = "java"
+                    version = "synthetic"
+                },
+            )
             WireFixture.ids.forEachIndexed { index, id ->
-                send(XLogProfilePack().apply {
-                    txid = id; objHash = 42; time = from + index; service = 10
-                    profile = Step.toBytes(arrayOf(MessageStep().apply { this.index = 1; message = "private marker" }))
-                })
-                send(XLogPack().apply {
-                    txid = id; gxid = Long.MIN_VALUE + 1; caller = 9007199254740993L
-                    objHash = 42; endTime = from + index; service = 10; elapsed = 30
-                })
+                send(
+                    XLogProfilePack().apply {
+                        txid = id
+                        objHash = 42
+                        time = from + index
+                        service = 10
+                        profile = Step.toBytes(
+                            arrayOf(
+                                MessageStep().apply {
+                                    this.index = 1
+                                    message = "private marker"
+                                },
+                            ),
+                        )
+                    },
+                )
+                send(
+                    XLogPack().apply {
+                        txid = id
+                        gxid = Long.MIN_VALUE + 1
+                        caller = 9007199254740993L
+                        objHash = 42
+                        endTime = from + index
+                        service = 10
+                        elapsed = 30
+                    },
+                )
             }
         }
         val query = Query(date, from, to, "UTC", 42, 2)
@@ -89,13 +123,17 @@ fun main(args: Array<String>) {
                     WireFixture.ids.all { source.profile(date, it).steps.size == 1 }
             }
         }
-        val window = listOf("--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
-            "--timezone", "UTC", "--object-hash", "42", "--page-size", "2")
+        val window = listOf(
+            "--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
+            "--timezone", "UTC", "--object-hash", "42", "--page-size", "2",
+        )
         fun cli(label: String, arguments: List<String>, expected: Int): List<JsonObject> {
             val out = work.resolve("$label.jsonl")
             val err = work.resolve("$label.stderr")
-            val child = ProcessBuilder(listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
-                listOf("--port", port.toString(), "--user", "poc")).apply {
+            val child = ProcessBuilder(
+                listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
+                    listOf("--port", port.toString(), "--user", "poc"),
+            ).apply {
                 environment()["SCOUTERCTL_PASSWORD"] = password
             }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
             try {
@@ -103,7 +141,9 @@ fun main(args: Array<String>) {
                 check(child.exitValue() == expected) { "$label exit ${child.exitValue()}: ${Files.readString(out)}" }
                 check(Files.readString(err).isEmpty())
                 return Files.readAllLines(out).map { json.parseToJsonElement(it).jsonObject }
-            } finally { child.destroyForcibly() }
+            } finally {
+                child.destroyForcibly()
+            }
         }
         cli("doctor", listOf("doctor"), 0)
         val objects = cli("objects", listOf("object", "list"), 0).single()["data"]!!.jsonArray
@@ -121,19 +161,32 @@ fun main(args: Array<String>) {
             .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
         check(capturedIds == ids)
         val referenceOutput = work.resolve("reference.txt")
-        val probe = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), "dev.scouterctl.ReferenceProbe",
-            port.toString(), date, from.toString(), to.toString()).apply {
+        val probe = ProcessBuilder(
+            java,
+            "-cp",
+            System.getProperty("java.class.path"),
+            "dev.scouterctl.ReferenceProbe",
+            port.toString(),
+            date,
+            from.toString(),
+            to.toString(),
+        ).apply {
             environment()["SCOUTERCTL_PASSWORD"] = password
         }.redirectErrorStream(true).redirectOutput(referenceOutput.toFile()).start()
         try {
             check(probe.waitFor(15, TimeUnit.SECONDS) && probe.exitValue() == 0) { "Reference probe failed" }
             check(Files.readAllLines(referenceOutput) == listOf("objects=42", "txids=" + ids.joinToString(","), "steps=1"))
-        } finally { probe.destroyForcibly() }
+        } finally {
+            probe.destroyForcibly()
+        }
         println("PASS: real Collector 2.21.3 login/object/3 XLogs/profile/capture-resume + independent Java probe")
         println("Evidence: $work")
     } finally {
         server.destroy()
-        if (!server.waitFor(10, TimeUnit.SECONDS)) { server.destroyForcibly(); server.waitFor(5, TimeUnit.SECONDS) }
+        if (!server.waitFor(10, TimeUnit.SECONDS)) {
+            server.destroyForcibly()
+            server.waitFor(5, TimeUnit.SECONDS)
+        }
         Files.deleteIfExists(work.resolve("conf/account.xml"))
         println("Collector process stopped: ${!server.isAlive}")
     }
@@ -142,7 +195,9 @@ fun main(args: Array<String>) {
 private fun await(label: String, server: Process, check: () -> Boolean) {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
     while (System.nanoTime() < deadline && server.isAlive) {
-        try { if (check()) return } catch (_: Exception) { /* External collector readiness is eventually observable. */ }
+        try {
+            if (check()) return
+        } catch (_: Exception) { /* External collector readiness is eventually observable. */ }
         Thread.sleep(100)
     }
     error("Timed out waiting for $label (collector alive=${server.isAlive})")

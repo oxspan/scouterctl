@@ -37,7 +37,11 @@ internal fun decodeRuntimeSettings(
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid or duplicate runtime setting key")
         }
         val visible = valueIsVisible(key)
-        RuntimeSetting(key, if (visible) visibleValue(key, values.get(index)) else null,
-            if (visible) visibleValue(key, defaults.get(index)) else null, !visible)
+        RuntimeSetting(
+            key,
+            if (visible) visibleValue(key, values.get(index)) else null,
+            if (visible) visibleValue(key, defaults.get(index)) else null,
+            !visible,
+        )
     }
 }

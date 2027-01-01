@@ -1,13 +1,12 @@
 package dev.scouterctl.bootstrap
 
-import dev.scouterctl.core.*
-
 import dev.scouterctl.adapters.collector.CollectorSource
 import dev.scouterctl.adapters.files.*
 import dev.scouterctl.cli.*
+import dev.scouterctl.core.*
+import picocli.CommandLine
 import java.io.PrintStream
 import java.nio.file.Path
-import picocli.CommandLine
 import kotlin.system.exitProcess
 
 fun runCli(args: Array<String>) {
@@ -16,8 +15,15 @@ fun runCli(args: Array<String>) {
     val dispatcher = CommandDispatcher(
         ContextCommands(contexts, output),
         OfflineCommands(::EvidenceStore, output),
-        OnlineCommands(contexts, { endpoint, password -> CollectorSource.connect(endpoint, password, BuildInfo.version) },
-            ::CaptureStore, ::EvidenceStore, ::CounterCaptureStore, TerminalPasswordInput(), output),
+        OnlineCommands(
+            contexts,
+            { endpoint, password -> CollectorSource.connect(endpoint, password, BuildInfo.version) },
+            ::CaptureStore,
+            ::EvidenceStore,
+            ::CounterCaptureStore,
+            TerminalPasswordInput(),
+            output,
+        ),
     )
     val cli = Cli(dispatcher, output)
     val command = CommandLine(cli)

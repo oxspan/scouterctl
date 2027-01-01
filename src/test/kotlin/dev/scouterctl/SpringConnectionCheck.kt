@@ -1,8 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import java.net.ServerSocket
@@ -19,7 +18,9 @@ fun verifyInitialConnection(work: Path, endpoint: Endpoint, password: String) {
         check(outcome.stderr.isEmpty()) { "$label wrote stderr" }
         check(!outcome.output.contains(password)) { "$label exposed the password" }
         checks += buildJsonObject {
-            put("case", label); put("exit", outcome.exit); put("response", outcome.events.single())
+            put("case", label)
+            put("exit", outcome.exit)
+            put("response", outcome.events.single())
         }
     }
     record("missing-password", cli.run(listOf("doctor") + flags, null), 2)
@@ -69,6 +70,8 @@ fun verifyInitialConnection(work: Path, endpoint: Endpoint, password: String) {
         check(events.size == 2 && events.all { it["ok"]!!.jsonPrimitive.boolean })
         check(events.first()["data"]!!.jsonObject["serverId"]!!.jsonPrimitive.content == "scouterctl-spring-smoke")
         check(events.last()["data"]!!.jsonArray.isEmpty())
-    } finally { process.destroyForcibly() }
+    } finally {
+        process.destroyForcibly()
+    }
     println("PASS: 12 initial/saved connection cases and Bash quick start before Agent discovery")
 }

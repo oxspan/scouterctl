@@ -36,11 +36,19 @@ internal fun verifyCollectorInspection(work: Path, endpoint: Endpoint, password:
         val text = Files.readString(work.resolve("$label.jsonl"))
         check(!text.contains(password) && !text.contains(work.toString()))
     }
-    Files.writeString(work.resolve("inspection-summary.json"), buildJsonObject {
-        put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
-        put("status", true); put("settings", settings.size); put("portMatchesRuntime", true)
-        put("hiddenValueAndDefault", true); put("missingSettingExit", 7); put("invalidCredentialsExit", 3)
-        put("configUnchanged", true); put("accountUnchanged", true)
-    }.toString())
+    Files.writeString(
+        work.resolve("inspection-summary.json"),
+        buildJsonObject {
+            put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
+            put("status", true)
+            put("settings", settings.size)
+            put("portMatchesRuntime", true)
+            put("hiddenValueAndDefault", true)
+            put("missingSettingExit", 7)
+            put("invalidCredentialsExit", 3)
+            put("configUnchanged", true)
+            put("accountUnchanged", true)
+        }.toString(),
+    )
     println("PASS: Collector status, runtime/default settings, redaction, missing key, authentication and unchanged files")
 }

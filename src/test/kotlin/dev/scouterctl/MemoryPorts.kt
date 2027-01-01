@@ -13,7 +13,9 @@ internal class MemoryEvidence : EvidenceRepository {
     var rejectSave = false
     var brokenPage: Int? = null
 
-    override fun create() { check(manifest == null) }
+    override fun create() {
+        check(manifest == null)
+    }
     override fun load(): EvidenceManifest = checkNotNull(manifest)
     override fun save(manifest: EvidenceManifest) {
         check(!rejectSave) { "Unexpected checkpoint write" }
@@ -53,7 +55,9 @@ internal class MemorySource(
     override fun page(query: Query, cursor: Cursor, includeText: Boolean, storageDate: java.time.LocalDate?) = fetch(cursor)
     override fun serviceNames(date: String, hashes: List<Int>): Map<Int, String> = error("Unexpected name lookup")
     override fun profile(date: String, txid: Long, includeText: Boolean, includeStepDetails: Boolean) = profile(txid)
-    override fun close() { closed = true }
+    override fun close() {
+        closed = true
+    }
 }
 
 internal class MemoryContexts(var config: ContextConfig = ContextConfig()) : ContextRepository {

@@ -28,12 +28,17 @@ class Contexts(private val repository: ContextRepository) {
             config.copy(current = name)
         }
     }
-
 }
 
 fun resolveEndpoint(contexts: () -> Contexts, host: String?, port: Int?, user: String?, context: String?, timeoutMs: Int): Endpoint {
     val saved = if (context == null && host != null && port != null && user != null) null else contexts().selected(context)
-    return Endpoint(host ?: saved?.host ?: "127.0.0.1", port ?: saved?.port ?: 6100,
-        user ?: saved?.user ?: throw OperationFailure(ErrorCode.INVALID_ARGUMENT,
-            "Missing --user; select a context or provide a Collector account"), timeoutMs)
+    return Endpoint(
+        host ?: saved?.host ?: "127.0.0.1",
+        port ?: saved?.port ?: 6100,
+        user ?: saved?.user ?: throw OperationFailure(
+            ErrorCode.INVALID_ARGUMENT,
+            "Missing --user; select a context or provide a Collector account",
+        ),
+        timeoutMs,
+    )
 }

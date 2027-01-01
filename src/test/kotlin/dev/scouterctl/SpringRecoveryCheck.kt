@@ -18,8 +18,14 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 internal fun verifySpringRecovery(
-    work: Path, port: Int, password: String, httpPort: Int, window: List<String>, expected: List<XLogRecord>,
-    stopCollector: () -> Unit, restartCollector: () -> Unit,
+    work: Path,
+    port: Int,
+    password: String,
+    httpPort: Int,
+    window: List<String>,
+    expected: List<XLogRecord>,
+    stopCollector: () -> Unit,
+    restartCollector: () -> Unit,
 ) {
     val query = window.toMutableList().apply { set(indexOf("--page-size") + 1, "2") }
     val date = query[query.indexOf("--date") + 1]
@@ -78,11 +84,15 @@ internal fun verifySpringRecovery(
                 check(snapshotRecoveryFiles(directory) == completeBytes)
                 results += buildJsonObject {
                     put("includeProfiles", withProfiles)
-                    put("checkpointRecords", 2); put("recoveredRecords", completed.rows.size)
+                    put("checkpointRecords", 2)
+                    put("recoveredRecords", completed.rows.size)
                     put("uniqueRecords", completed.rows.map { it.txid }.toSet().size)
-                    put("checkpointUnchanged", true); put("completedResumeUnchanged", true)
-                    put("profilesMatchBeforeRestart", withProfiles); put("transportFailures", proxy.transportFailures)
-                    put("requestsDuringOutage", 2); put("outageTrafficCoverage", "unknown")
+                    put("checkpointUnchanged", true)
+                    put("completedResumeUnchanged", true)
+                    put("profilesMatchBeforeRestart", withProfiles)
+                    put("transportFailures", proxy.transportFailures)
+                    put("requestsDuringOutage", 2)
+                    put("outageTrafficCoverage", "unknown")
                 }
             } finally {
                 proxy.release()

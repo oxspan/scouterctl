@@ -16,8 +16,11 @@ private fun helpSpec(root: CommandSpec, name: String): CommandSpec {
     val help = CommandSpec.create().name(if (guide == null) "scouterctl" else "scouterctl $name")
     val usage = help.usageMessage().optionListHeading("Options:%n").sortOptions(false)
     if (guide != null) {
-        val footer = listOf("  scouterctl ${guide.example}") + if (children.isEmpty()) emptyList() else
+        val footer = listOf("  scouterctl ${guide.example}") + if (children.isEmpty()) {
+            emptyList()
+        } else {
             listOf("", "Subcommands:") + children.map { "  ${it.name.padEnd(18)} ${it.description}" }
+        }
         usage.description(guide.description, *guide.notes.toTypedArray())
             .footerHeading("%nExample:%n").footer(*footer.toTypedArray())
         root.options().filter { it.usageHelp() || it.versionHelp() || it.longestName() in guide.allowed }.forEach { option ->
@@ -28,8 +31,11 @@ private fun helpSpec(root: CommandSpec, name: String): CommandSpec {
         if (entries.isEmpty()) return root
         usage.customSynopsis("scouterctl ${if (name.isEmpty()) "COMMAND" else "$name COMMAND"} [OPTIONS]")
             .description(*(if (name.isEmpty()) root.usageMessage().description() else arrayOf("Scouter $name commands.")))
-            .footerHeading("%nCommands:%n").footer(*entries.map { "  ${it.name.padEnd(18)} ${it.description}" }.toTypedArray(),
-                "", "Use scouterctl COMMAND --help for required options, accepted options and an example.")
+            .footerHeading("%nCommands:%n").footer(
+                *entries.map { "  ${it.name.padEnd(18)} ${it.description}" }.toTypedArray(),
+                "",
+                "Use scouterctl COMMAND --help for required options, accepted options and an example.",
+            )
         root.options().filter { it.usageHelp() || it.versionHelp() }.forEach { help.addOption(it.toBuilder().build()) }
     }
     return help

@@ -1,13 +1,12 @@
 package dev.scouterctl.adapters.collector
 
-import dev.scouterctl.core.*
 import dev.scouterctl.application.ObservationSource
 import dev.scouterctl.application.collectorSettingValueIsVisible
-
+import dev.scouterctl.core.*
 import scouter.io.DataInputX
 import scouter.io.DataOutputX
-import scouter.lang.pack.*
 import scouter.lang.TextTypes
+import scouter.lang.pack.*
 import scouter.lang.step.Step
 import scouter.lang.step.StepControl
 import scouter.lang.value.BooleanValue
@@ -27,7 +26,11 @@ class CollectorSource private constructor(private val socket: Socket, private va
     private val input = object : DataInputX(BufferedInputStream(socket.getInputStream())) {
         override fun readBlob(): ByteArray {
             val marker = readUnsignedByte()
-            val length = when (marker) { 255 -> readUnsignedShort(); 254 -> readInt(); else -> marker }
+            val length = when (marker) {
+                255 -> readUnsignedShort()
+                254 -> readInt()
+                else -> marker
+            }
             if (length !in 0..8_388_608) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Blob exceeds 8 MiB limit")
             return read(length)
         }
@@ -58,25 +61,34 @@ class CollectorSource private constructor(private val socket: Socket, private va
                 socket.close()
                 throw error
             }
-
         }
     }
 
     private fun login(user: String, password: String) {
         val request = MapPack().apply {
-            put("id", user); put("pass", CipherUtil.sha256(password))
-            put("version", "scouterctl/$clientVersion"); put("hostname", "scouterctl")
+            put("id", user)
+            put("pass", CipherUtil.sha256(password))
+            put("version", "scouterctl/$clientVersion")
+            put("hostname", "scouterctl")
             put("ip", socket.localAddress.hostAddress)
         }
         val reply = exchange(RequestCmd.LOGIN, request).singleOrNull() as? MapPack
             ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected one login response")
         session = reply.getLong("session")
-        if (session == 0L) throw OperationFailure(ErrorCode.AUTH_FAILED,
-            "Collector authentication failed; check --user and SCOUTERCTL_PASSWORD with the Collector administrator")
+        if (session == 0L) {
+            throw OperationFailure(
+                ErrorCode.AUTH_FAILED,
+                "Collector authentication failed; check --user and SCOUTERCTL_PASSWORD with the Collector administrator",
+            )
+        }
         val version = reply.getText("version") ?: "unknown"
         requireSupportedCollector(version)
-        info = ServerInfo(reply.getText("server_id") ?: "unknown", version,
-            reply.getText("timezone") ?: "unknown", reply.getText("type") ?: "unknown")
+        info = ServerInfo(
+            reply.getText("server_id") ?: "unknown",
+            version,
+            reply.getText("timezone") ?: "unknown",
+            reply.getText("type") ?: "unknown",
+        )
     }
 
     // Only typed read builders below may reach this private transport boundary.
@@ -92,8 +104,11 @@ class CollectorSource private constructor(private val socket: Socket, private va
                     if (result.size >= 10001) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Response pack limit exceeded")
                     result.add(input.readPack() ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Missing pack"))
                 }
+
                 TcpFlag.NoNEXT -> return result
+
                 TcpFlag.INVALID_SESSION -> throw OperationFailure(ErrorCode.AUTH_FAILED, "Collector session expired")
+
                 else -> throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Unexpected response flag")
             }
         }
@@ -119,35 +134,46 @@ class CollectorSource private constructor(private val socket: Socket, private va
 
     override fun agentSettings(objHash: Int): AgentConfiguration = collectorOperation { agents.settings(objHash) }
 
-    override fun activeRequests(objHash: Int, includeText: Boolean): ActiveRequests =
-        collectorOperation { agents.activeRequests(objHash, includeText) }
+    override fun activeRequests(objHash: Int, includeText: Boolean): ActiveRequests = collectorOperation { agents.activeRequests(objHash, includeText) }
 
     override fun threadDump(objHash: Int): AgentThreadDump = collectorOperation { agents.threadDump(objHash) }
 
     override fun counterHistory(query: CounterHistoryQuery): CounterHistory = collectorOperation {
         val target = decodeCounterTarget(query.objHash, datedObjects(query.date))
         val metadata = exchange(RequestCmd.GET_XML_COUNTER)
-        val response = exchange(RequestCmd.COUNTER_PAST_TIME, MapPack().apply {
-            put("objHash", query.objHash.toLong()); put("counter", query.counter)
-            put("stime", query.from); put("etime", query.to - 1)
-        })
+        val response = exchange(
+            RequestCmd.COUNTER_PAST_TIME,
+            MapPack().apply {
+                put("objHash", query.objHash.toLong())
+                put("counter", query.counter)
+                put("stime", query.from)
+                put("etime", query.to - 1)
+            },
+        )
         decodeCounterHistory(query, target, metadata, response)
     }
 
     override fun realtimeCounters(objHash: Int): RealtimeCounters = collectorOperation {
         val agent = agents.identity(objHash)
         val metadata = exchange(RequestCmd.GET_XML_COUNTER)
-        val values = if (agent.alive) exchange(RequestCmd.COUNTER_REAL_TIME_OBJECT_ALL,
-            MapPack().apply { put("objHash", objHash.toLong()) }) else emptyList()
+        val values = if (agent.alive) {
+            exchange(
+                RequestCmd.COUNTER_REAL_TIME_OBJECT_ALL,
+                MapPack().apply { put("objHash", objHash.toLong()) },
+            )
+        } else {
+            emptyList()
+        }
         decodeCounters(agent, metadata, values)
     }
 
-    private fun datedObjects(date: String): List<CounterTarget> =
-        decodeDatedObjects(exchange(RequestCmd.OBJECT_LIST_LOAD_DATE, MapPack().apply { put("date", date) }))
+    private fun datedObjects(date: String): List<CounterTarget> = decodeDatedObjects(exchange(RequestCmd.OBJECT_LIST_LOAD_DATE, MapPack().apply { put("date", date) }))
 
     override fun objects(date: String?): List<ObjectRecord> = collectorOperation {
-        if (date != null) return@collectorOperation datedObjects(date).map {
-            ObjectRecord(info.serverId, it.objHash, it.objName, it.objType, alive = false)
+        if (date != null) {
+            return@collectorOperation datedObjects(date).map {
+                ObjectRecord(info.serverId, it.objHash, it.objName, it.objType, alive = false)
+            }
         }
         exchange(RequestCmd.OBJECT_LIST_REAL_TIME).map {
             val p = it as? ObjectPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected object pack")
@@ -159,15 +185,20 @@ class CollectorSource private constructor(private val socket: Socket, private va
         query.validate()
         val partitionDate = storageDate?.format(DateTimeFormatter.BASIC_ISO_DATE) ?: query.date
         val request = MapPack().apply {
-            put("date", partitionDate); put("stime", query.from); put("etime", query.to - 1)
-            put("pageCount", query.pageSize.toLong()); put("lastBucketTime", cursor.bucketTime)
-            put("txid", cursor.txid.toLong()); newList("objHash").add(query.objHash.toLong())
+            put("date", partitionDate)
+            put("stime", query.from)
+            put("etime", query.to - 1)
+            put("pageCount", query.pageSize.toLong())
+            put("lastBucketTime", cursor.bucketTime)
+            put("txid", cursor.txid.toLong())
+            newList("objHash").add(query.objHash.toLong())
         }
         val packs = exchange(RequestCmd.TRANX_LOAD_TIME_GROUP_V2, request)
         val meta = packs.lastOrNull() as? MapPack
             ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog page metadata missing")
         if (meta.get("hasMore") !is BooleanValue || meta.get("lastXLogTime") !is DecimalValue ||
-            meta.get("lastTxid") !is DecimalValue) {
+            meta.get("lastTxid") !is DecimalValue
+        ) {
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid XLog page metadata")
         }
         val records = packs.dropLast(1).map {
@@ -175,9 +206,11 @@ class CollectorSource private constructor(private val socket: Socket, private va
             if (p.objHash != query.objHash || p.endTime !in query.from until query.to) {
                 throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "XLog outside requested scope")
             }
-            XLogRecord(p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
+            XLogRecord(
+                p.txid.toString(), p.gxid.toString(), p.caller.toString(), p.endTime,
                 p.objHash, p.service, p.elapsed, p.error,
-                XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu))
+                XLogMetrics(p.sqlCount, p.sqlTime, p.apicallCount, p.apicallTime, p.cpu),
+            )
         }
         if (records.size > query.pageSize) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Page exceeds requested size")
         val next = Cursor(meta.getLong("lastXLogTime"), meta.getLong("lastTxid").toString())
@@ -188,15 +221,23 @@ class CollectorSource private constructor(private val socket: Socket, private va
         if (records.isEmpty() && cursor != Cursor() && next == Cursor()) {
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Collector ended XLog results unexpectedly after reporting more records")
         }
-        val text = if (includeText) XLogPageText(
-            dictionary(partitionDate, TextTypes.SERVICE, records.map { it.serviceHash }),
-            dictionary(partitionDate, TextTypes.ERROR, records.map { it.errorHash }.filter { it != 0 }),
-        ) else null
+        val text = if (includeText) {
+            XLogPageText(
+                dictionary(partitionDate, TextTypes.SERVICE, records.map { it.serviceHash }),
+                dictionary(partitionDate, TextTypes.ERROR, records.map { it.errorHash }.filter { it != 0 }),
+            )
+        } else {
+            null
+        }
         XLogPage(records, next, more, text)
     }
 
     override fun profile(date: String, txid: Long, includeText: Boolean, includeStepDetails: Boolean): ProfileRecord = collectorOperation {
-        val request = MapPack().apply { put("date", date); put("txid", txid); put("max", 1000) }
+        val request = MapPack().apply {
+            put("date", date)
+            put("txid", txid)
+            put("max", 1000)
+        }
         val packs = exchange(RequestCmd.TRANX_PROFILE, request)
         if (packs.isEmpty()) throw OperationFailure(ErrorCode.NOT_FOUND, "Profile unavailable")
         var truncated = false
@@ -207,16 +248,26 @@ class CollectorSource private constructor(private val socket: Socket, private va
                 step.toProfileStep(includeStepDetails = includeStepDetails, includeText = includeText)
             }
         }
-        val profile = ProfileRecord(txid.toString(), steps, completeness =
-            if (truncated) ProfileCompleteness.TRUNCATED else ProfileCompleteness.UNKNOWN)
+        val profile = ProfileRecord(
+            txid.toString(),
+            steps,
+            completeness =
+            if (truncated) ProfileCompleteness.TRUNCATED else ProfileCompleteness.UNKNOWN,
+        )
         if (includeText) resolveText(date, profile) else profile
     }
 
     private fun resolveText(date: String, profile: ProfileRecord): ProfileRecord {
-        val packs = exchange(RequestCmd.XLOG_READ_BY_TXID, MapPack().apply {
-            put("date", date); put("txid", profile.txid.toLong())
-        })
-        val transaction = if (packs.isEmpty()) null else {
+        val packs = exchange(
+            RequestCmd.XLOG_READ_BY_TXID,
+            MapPack().apply {
+                put("date", date)
+                put("txid", profile.txid.toLong())
+            },
+        )
+        val transaction = if (packs.isEmpty()) {
+            null
+        } else {
             val p = packs.singleOrNull() as? XLogPack
                 ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected one transaction pack")
             if (p.txid.toString() != profile.txid) {
@@ -226,20 +277,37 @@ class CollectorSource private constructor(private val socket: Socket, private va
         }
         val sql = profile.steps.mapNotNull { it.sql }
         val statements = dictionary(date, TextTypes.SQL, sql.map { it.hash })
-        val errors = dictionary(date, TextTypes.ERROR,
-            (sql.map { it.errorHash } + listOfNotNull(transaction?.error)).filter { it != 0 })
+        val errors = dictionary(
+            date,
+            TextTypes.ERROR,
+            (sql.map { it.errorHash } + listOfNotNull(transaction?.error)).filter { it != 0 },
+        )
         val service = transaction?.let { dictionary(date, TextTypes.SERVICE, listOf(it.service)) }
-        val targetNotice = if (profile.steps.any { it.details?.target != null })
+        val targetNotice = if (profile.steps.any { it.details?.target != null }) {
             " Socket and API call targets are included when recorded and may contain sensitive addresses."
-            else ""
+        } else {
+            ""
+        }
         return profile.copy(
-            steps = profile.steps.map { step -> step.copy(sql = step.sql?.let {
-                it.copy(statement = DictionaryText(it.hash, statements[it.hash]),
-                    error = if (it.errorHash == 0) null else DictionaryText(it.errorHash, errors[it.errorHash]))
-            }) },
-            transaction = if (transaction == null) ProfileTransaction("unavailable") else ProfileTransaction(
-                "available", DictionaryText(transaction.service, service?.get(transaction.service)),
-                if (transaction.error == 0) null else DictionaryText(transaction.error, errors[transaction.error])),
+            steps = profile.steps.map { step ->
+                step.copy(
+                    sql = step.sql?.let {
+                        it.copy(
+                            statement = DictionaryText(it.hash, statements[it.hash]),
+                            error = if (it.errorHash == 0) null else DictionaryText(it.errorHash, errors[it.errorHash]),
+                        )
+                    },
+                )
+            },
+            transaction = if (transaction == null) {
+                ProfileTransaction("unavailable")
+            } else {
+                ProfileTransaction(
+                    "available",
+                    DictionaryText(transaction.service, service?.get(transaction.service)),
+                    if (transaction.error == 0) null else DictionaryText(transaction.error, errors[transaction.error]),
+                )
+            },
             detail = "Service, SQL and error dictionary text included.$targetNotice Bind fields and other free text omitted. Dictionary text may contain sensitive values. Error text can include bound values or stored row values.",
         )
     }
@@ -252,11 +320,15 @@ class CollectorSource private constructor(private val socket: Socket, private va
         val conflicts = mutableSetOf<Int>()
         val result = mutableMapOf<Int, String>()
         hashes.distinct().chunked(100).forEach { batch ->
-            val packs = exchange(RequestCmd.GET_TEXT_PACK, MapPack().apply {
-                put("date", date); put("type", type)
-                val requested = newList("hash")
-                batch.forEach { requested.add(it.toLong()) }
-            })
+            val packs = exchange(
+                RequestCmd.GET_TEXT_PACK,
+                MapPack().apply {
+                    put("date", date)
+                    put("type", type)
+                    val requested = newList("hash")
+                    batch.forEach { requested.add(it.toLong()) }
+                },
+            )
             packs.forEach {
                 val p = it as? TextPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected dictionary text pack")
                 if (p.xtype != type || p.hash !in batch || p.text == null || (!omitConflicts && result.containsKey(p.hash))) {

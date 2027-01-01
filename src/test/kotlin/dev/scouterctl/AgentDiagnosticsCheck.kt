@@ -57,10 +57,17 @@ internal fun verifyAgentDiagnostics(work: Path, endpoint: Endpoint, password: St
                 CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
                     val currentQuery = query.copy(to = System.currentTimeMillis() + 1)
                     stored = source.page(currentQuery, Cursor()).records.singleOrNull { it.txid == txid }
-                    Files.writeString(work.resolve("diagnostics-xlog-query.json"), buildJsonObject {
-                        put("from", started); put("httpCompletedToExclusive", ended); put("queryToExclusive", currentQuery.to)
-                        put("expectedTxid", txid); put("storedTxid", stored?.txid); put("storedEndTime", stored?.endTime)
-                    }.toString())
+                    Files.writeString(
+                        work.resolve("diagnostics-xlog-query.json"),
+                        buildJsonObject {
+                            put("from", started)
+                            put("httpCompletedToExclusive", ended)
+                            put("queryToExclusive", currentQuery.to)
+                            put("expectedTxid", txid)
+                            put("storedTxid", stored?.txid)
+                            put("storedEndTime", stored?.endTime)
+                        }.toString(),
+                    )
                     stored != null
                 }
             }
@@ -69,18 +76,28 @@ internal fun verifyAgentDiagnostics(work: Path, endpoint: Endpoint, password: St
             cli.run("diagnostics-missing", listOf("agent", "thread-dump", "--object-hash", Int.MIN_VALUE.toString()), 7)
             AgentCli(work, endpoint.port, "wrong-$password").run("diagnostics-auth", listOf("agent", "active-requests") + target, 3)
             for ((file, bytes) in before) check(Files.readAllBytes(work.resolve(file)).contentEquals(bytes))
-            Files.writeString(work.resolve("diagnostics-summary.json"), buildJsonObject {
-                put("collectorVersion", structural["collector"]!!.jsonObject["version"]!!)
-                put("agentVersion", structural["agent"]!!.jsonObject["version"]!!)
-                put("agentJvm", Files.readString(work.resolve("http-port.java-version")))
-                put("txid", txid); put("activeRequestMatchedStoredXLog", true)
-                put("storedEndTime", checkNotNull(stored).endTime)
-                put("activeBefore", 0); put("activeDuring", 1); put("activeAfter", 0)
-                put("structuralNamesHidden", true); put("explicitNamesReturned", true)
-                put("threadDumpContainsHeldRequest", true); put("threadDumpLines", lines.size)
-                put("threadDumpCompleteness", "unknown"); put("configurationUnchanged", true)
-                put("missingTargetExit", 7); put("invalidCredentialsExit", 3)
-            }.toString())
+            Files.writeString(
+                work.resolve("diagnostics-summary.json"),
+                buildJsonObject {
+                    put("collectorVersion", structural["collector"]!!.jsonObject["version"]!!)
+                    put("agentVersion", structural["agent"]!!.jsonObject["version"]!!)
+                    put("agentJvm", Files.readString(work.resolve("http-port.java-version")))
+                    put("txid", txid)
+                    put("activeRequestMatchedStoredXLog", true)
+                    put("storedEndTime", checkNotNull(stored).endTime)
+                    put("activeBefore", 0)
+                    put("activeDuring", 1)
+                    put("activeAfter", 0)
+                    put("structuralNamesHidden", true)
+                    put("explicitNamesReturned", true)
+                    put("threadDumpContainsHeldRequest", true)
+                    put("threadDumpLines", lines.size)
+                    put("threadDumpCompleteness", "unknown")
+                    put("configurationUnchanged", true)
+                    put("missingTargetExit", 7)
+                    put("invalidCredentialsExit", 3)
+                }.toString(),
+            )
             println("PASS: live active request, stable transaction ID through stored XLog, held-request thread dump, empty snapshots and unchanged configuration")
         } finally {
             http.send(request("/diagnostics/release"), HttpResponse.BodyHandlers.discarding())

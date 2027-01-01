@@ -6,7 +6,11 @@ import java.time.Instant
 import java.time.ZoneId
 
 fun describeCollectorTimezone(id: String, referenceTimeEpochMs: Long): CollectorTimezone? {
-    val zone = try { ZoneId.of(id, ZoneId.SHORT_IDS) } catch (_: DateTimeException) { return null }
+    val zone = try {
+        ZoneId.of(id, ZoneId.SHORT_IDS)
+    } catch (_: DateTimeException) {
+        return null
+    }
     val offset = zone.rules.getOffset(Instant.ofEpochMilli(referenceTimeEpochMs))
     return CollectorTimezone(zone.id, offset.totalSeconds, referenceTimeEpochMs)
 }
@@ -19,8 +23,10 @@ fun validateCollectorTimezone(declared: String, from: Long, to: Long, collector:
     val end = Instant.ofEpochMilli(to)
     fun check(instant: Instant) {
         if (requested.getOffset(instant) != reported.getOffset(instant)) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT,
-                "--timezone $declared differs from reported Collector time zone ${collector.id} in the requested interval")
+            throw OperationFailure(
+                ErrorCode.INVALID_ARGUMENT,
+                "--timezone $declared differs from reported Collector time zone ${collector.id} in the requested interval",
+            )
         }
     }
     check(start)

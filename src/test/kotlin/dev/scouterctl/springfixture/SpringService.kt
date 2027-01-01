@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -51,11 +51,13 @@ object SlowQuery {
 }
 
 fun main(args: Array<String>) {
-    val context = SpringApplication.run(SpringService::class.java,
+    val context = SpringApplication.run(
+        SpringService::class.java,
         "--server.address=127.0.0.1", "--server.port=0", "--spring.main.banner-mode=off",
         "--spring.datasource.url=jdbc:h2:mem:servletfixture;DB_CLOSE_DELAY=-1",
         "--spring.datasource.username=sa", "--spring.datasource.password=",
-        "--server.error.include-message=never", "--server.error.include-stacktrace=never")
+        "--server.error.include-message=never", "--server.error.include-stacktrace=never",
+    )
     val jdbc = context.getBean(JdbcTemplate::class.java)
     jdbc.execute("create alias fixture_delay for 'dev.scouterctl.springfixture.SlowQuery.delay'")
     jdbc.execute("create table fixture_rows(id integer primary key, marker varchar(100))")

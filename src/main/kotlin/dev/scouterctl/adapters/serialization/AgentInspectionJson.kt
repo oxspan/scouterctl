@@ -8,8 +8,13 @@ data class AgentIdentityDto(val objHash: Int, val objName: String, val objType: 
 
 @Serializable
 data class AgentJvmDto(
-    val javaVersion: String, val runtimeVersion: String?, val vmName: String?, val vmVersion: String?,
-    val vendor: String?, val osName: String?, val osArch: String?,
+    val javaVersion: String,
+    val runtimeVersion: String?,
+    val vmName: String?,
+    val vmVersion: String?,
+    val vendor: String?,
+    val osName: String?,
+    val osArch: String?,
 )
 
 @Serializable
@@ -20,9 +25,21 @@ data class AgentConfigurationDto(val collector: ServerInfoDto, val agent: AgentI
 
 fun AgentIdentity.toDto(): AgentIdentityDto = AgentIdentityDto(objHash, objName, objType, alive, version)
 
-fun AgentStatus.toDto(source: ServerInfo): AgentStatusDto = AgentStatusDto(source.toDto(), agent.toDto(),
-    jvmAvailability.name.lowercase(), jvm?.let { AgentJvmDto(it.javaVersion, it.runtimeVersion, it.vmName,
-        it.vmVersion, it.vendor, it.osName, it.osArch) })
+fun AgentStatus.toDto(source: ServerInfo): AgentStatusDto = AgentStatusDto(
+    source.toDto(),
+    agent.toDto(),
+    jvmAvailability.name.lowercase(),
+    jvm?.let {
+        AgentJvmDto(
+            it.javaVersion,
+            it.runtimeVersion,
+            it.vmName,
+            it.vmVersion,
+            it.vendor,
+            it.osName,
+            it.osArch,
+        )
+    },
+)
 
-fun AgentConfiguration.toDto(source: ServerInfo): AgentConfigurationDto =
-    AgentConfigurationDto(source.toDto(), agent.toDto(), settings.map { it.toDto() })
+fun AgentConfiguration.toDto(source: ServerInfo): AgentConfigurationDto = AgentConfigurationDto(source.toDto(), agent.toDto(), settings.map { it.toDto() })

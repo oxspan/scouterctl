@@ -26,10 +26,13 @@ fun main(args: Array<String>) {
             val linux = readCommandArchive(directory.resolve("$prefix-linux-x64.zip"), version, libraries)
             check(linux.files.keys.none { it.endsWith(".bat") || it.endsWith(".exe") })
             check(common(base) == common(linux)) { "Linux payload differs from canonical distribution" }
-            if (!System.getProperty("os.name").startsWith("Windows")) withInstalled(linux) { install, work ->
-                verifyInstalled(install.resolve("bin/scouterctl"), work, version)
+            if (!System.getProperty("os.name").startsWith("Windows")) {
+                withInstalled(linux) { install, work ->
+                    verifyInstalled(install.resolve("bin/scouterctl"), work, version)
+                }
             }
         }
+
         "bundle" -> {
             verifySums(directory, setOf("$prefix-linux-x64.zip", "$prefix-windows-x64.zip"))
             val linux = readCommandArchive(directory.resolve("$prefix-linux-x64.zip"), version, libraries)
@@ -45,7 +48,9 @@ fun main(args: Array<String>) {
                 verifyInstalled(install.resolve(if (selected === windows) "bin/scouterctl.exe" else "bin/scouterctl"), work, version)
             }
         }
+
         "lifecycle" -> verifyInstallLifecycle(directory, Path.of(args[3]).toAbsolutePath(), version, libraries)
+
         else -> error("Unknown command-package check")
     }
     println("PASS: command package $mode / $version on ${System.getProperty("os.name")}")
@@ -63,9 +68,11 @@ internal fun readCommandArchive(file: Path, version: String, libraries: Set<Stri
     val prefix = "scouterctl-$version/"
     val files = linkedMapOf<String, ByteArray>()
     for (entry in zip.entries().asSequence()) {
-        check(entry.name.startsWith(prefix) && '\\' !in entry.name && ':' !in entry.name &&
-            !entry.name.removePrefix(prefix).startsWith('/') &&
-            entry.name.split('/').none { it == ".." || it == "." }) { "Unsafe package entry" }
+        check(
+            entry.name.startsWith(prefix) && '\\' !in entry.name && ':' !in entry.name &&
+                !entry.name.removePrefix(prefix).startsWith('/') &&
+                entry.name.split('/').none { it == ".." || it == "." },
+        ) { "Unsafe package entry" }
         if (entry.isDirectory) continue
         val name = entry.name.removePrefix(prefix)
         check(name.isNotEmpty() && files.put(name, zip.getInputStream(entry).use { it.readBytes() }) == null) { "Duplicate package entry" }
@@ -100,6 +107,7 @@ private fun verifySums(directory: Path, names: Set<String>) {
     }
     check(seen == names)
 }
+
 @OptIn(ExperimentalPathApi::class)
 internal fun <T> withInstalled(archive: CommandArchive, block: (Path, Path) -> T): T {
     val work = Files.createTempDirectory("scouterctl-command-check-")
@@ -112,15 +120,20 @@ internal fun <T> withInstalled(archive: CommandArchive, block: (Path, Path) -> T
         } else {
             val process = ProcessBuilder("unzip", "-q", archive.source.toString(), "-d", destination.toString())
                 .redirectErrorStream(true).redirectOutput(work.resolve("extract.log").toFile()).start()
-            try { check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) { "ZIP extraction failed" } }
-            finally { process.destroyForcibly() }
+            try {
+                check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) { "ZIP extraction failed" }
+            } finally {
+                process.destroyForcibly()
+            }
             val path = Files.list(destination).use { it.toList().single() }
             check(path.fileName.toString() == "scouterctl-${archive.version}") { "Unexpected package directory" }
             check(Files.isExecutable(path.resolve("bin/scouterctl"))) { "ZIP lost launcher execution permission" }
             path
         }
         return block(install, work)
-    } finally { work.deleteRecursively() }
+    } finally {
+        work.deleteRecursively()
+    }
 }
 internal fun command(executable: Path, work: Path, arguments: List<String>, config: Path = work.resolve("연결 설정.json")): String {
     val stdout = work.resolve("command.stdout")
@@ -134,7 +147,9 @@ internal fun command(executable: Path, work: Path, arguments: List<String>, conf
         check(process.waitFor(30, TimeUnit.SECONDS)) { "Installed command timed out" }
         check(process.exitValue() == 0 && Files.readString(stderr).isEmpty()) { "Installed command failed: ${Files.readString(stderr)}" }
         return Files.readString(stdout)
-    } finally { process.destroyForcibly() }
+    } finally {
+        process.destroyForcibly()
+    }
 }
 private fun verifyInstalled(executable: Path, work: Path, version: String) {
     check(command(executable, work, listOf("--version")).trim() == "scouterctl $version")

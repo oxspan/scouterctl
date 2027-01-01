@@ -1,14 +1,19 @@
 package dev.scouterctl.adapters.serialization
 
 import dev.scouterctl.core.*
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 @Serializable
 enum class ServiceSortDto(val option: String) {
-    @SerialName("errors") ERRORS("errors"),
-    @SerialName("elapsed") ELAPSED("elapsed"),
-    @SerialName("requests") REQUESTS("requests")
+    @SerialName("errors")
+    ERRORS("errors"),
+
+    @SerialName("elapsed")
+    ELAPSED("elapsed"),
+
+    @SerialName("requests")
+    REQUESTS("requests"),
 }
 
 @Serializable
@@ -16,22 +21,40 @@ data class RepresentativeRequestDto(val txid: String, val endTime: Long, val ela
 
 @Serializable
 data class ServiceAggregateDto(
-    val serviceHash: Int, val serviceName: String?, val nameConflict: Boolean,
-    val requests: Int, val errors: Int, val errorRate: Double,
-    val elapsedTotalMs: Long, val averageElapsedMs: Double, val maxElapsedMs: Int,
-    val unavailableProfiles: Int, val unknownServiceNames: Int,
-    val slowest: RepresentativeRequestDto, val slowestError: RepresentativeRequestDto?,
+    val serviceHash: Int,
+    val serviceName: String?,
+    val nameConflict: Boolean,
+    val requests: Int,
+    val errors: Int,
+    val errorRate: Double,
+    val elapsedTotalMs: Long,
+    val averageElapsedMs: Double,
+    val maxElapsedMs: Int,
+    val unavailableProfiles: Int,
+    val unknownServiceNames: Int,
+    val slowest: RepresentativeRequestDto,
+    val slowestError: RepresentativeRequestDto?,
 )
 
 @Serializable
 data class ServiceSummaryDto(
-    val source: ServerInfoDto, val query: QueryDto,
-    val captureExecutionComplete: Boolean, val lastFailure: ErrorCodeDto?,
-    val textStored: Boolean, val textIncluded: Boolean,
-    val upstreamCoverage: String, val sampling: String,
-    val capturedRecords: Int, val capturedErrors: Int, val unavailableProfiles: Int, val unknownServiceNames: Int,
-    val totalServices: Int, val limit: Int, val sort: ServiceSortDto,
-    val services: List<ServiceAggregateDto>, val truncated: Boolean,
+    val source: ServerInfoDto,
+    val query: QueryDto,
+    val captureExecutionComplete: Boolean,
+    val lastFailure: ErrorCodeDto?,
+    val textStored: Boolean,
+    val textIncluded: Boolean,
+    val upstreamCoverage: String,
+    val sampling: String,
+    val capturedRecords: Int,
+    val capturedErrors: Int,
+    val unavailableProfiles: Int,
+    val unknownServiceNames: Int,
+    val totalServices: Int,
+    val limit: Int,
+    val sort: ServiceSortDto,
+    val services: List<ServiceAggregateDto>,
+    val truncated: Boolean,
     val basis: String = "captured-xlogs",
 )
 

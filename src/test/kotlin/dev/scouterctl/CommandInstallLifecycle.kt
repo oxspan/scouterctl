@@ -41,15 +41,20 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         fun selectedVersion(path: Path): String {
             val out = root.resolve("path.stdout")
             val err = root.resolve("path.stderr")
-            val shell = if (windows) listOf("cmd.exe", "/d", "/c", "scouterctl.exe --version")
-                else listOf("/bin/sh", "-c", "exec scouterctl --version")
+            val shell = if (windows) {
+                listOf("cmd.exe", "/d", "/c", "scouterctl.exe --version")
+            } else {
+                listOf("/bin/sh", "-c", "exec scouterctl --version")
+            }
             val process = ProcessBuilder(shell).directory(user.toFile()).apply {
                 environment()["PATH"] = path.resolve("bin").toString() + java.io.File.pathSeparator + environment()["PATH"]
             }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
             try {
                 check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0 && Files.readString(err).isEmpty()) { "PATH command failed" }
                 return Files.readString(out).trim()
-            } finally { process.destroyForcibly() }
+            } finally {
+                process.destroyForcibly()
+            }
         }
         check(selectedVersion(old) == "scouterctl $previousVersion")
         command(executable(old), user, listOf("context", "add", "--name", "운영_서울", "--user", "관측 사용자🚀"), config)
@@ -67,5 +72,7 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         old.deleteRecursively()
         check(Files.readAllBytes(config).toList() == configBytes && Files.readAllBytes(sentinel).toList() == dataBytes)
         println("PASS: install $previousVersion -> $version -> rollback -> remove, PATH/config/data retained")
-    } finally { root.deleteRecursively() }
+    } finally {
+        root.deleteRecursively()
+    }
 }

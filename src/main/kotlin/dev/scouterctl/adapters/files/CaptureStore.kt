@@ -1,11 +1,10 @@
 package dev.scouterctl.adapters.files
 
+import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.application.CaptureRepository
+import dev.scouterctl.core.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
-import dev.scouterctl.core.*
-
-import dev.scouterctl.application.CaptureRepository
-import dev.scouterctl.adapters.serialization.*
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -27,7 +26,8 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
     override fun validate(manifest: CaptureManifest) = fileOperation {
         manifest.files.forEachIndexed { index, entry ->
             if (entry.name != "page-%06d.jsonl".format(index + 1) ||
-                digest(Files.readAllBytes(directory.resolve(entry.name))) != entry.sha256) {
+                digest(Files.readAllBytes(directory.resolve(entry.name))) != entry.sha256
+            ) {
                 throw OperationFailure(ErrorCode.IO_ERROR, "Capture file integrity check failed")
             }
         }

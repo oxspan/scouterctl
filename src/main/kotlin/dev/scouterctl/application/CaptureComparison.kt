@@ -18,14 +18,26 @@ fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, optio
             right == null -> ServicePresence.BEFORE_ONLY
             else -> ServicePresence.BOTH
         }
-        val delta = if (left == null || right == null || conflict) null else ServiceDelta(
-            right.requests - left.requests, right.errors - left.errors,
-            (right.errorRate - left.errorRate) * 100.0,
-            right.elapsedTotalMs - left.elapsedTotalMs, right.averageElapsedMs - left.averageElapsedMs,
-            right.maxElapsedMs.toLong() - left.maxElapsedMs.toLong(),
+        val delta = if (left == null || right == null || conflict) {
+            null
+        } else {
+            ServiceDelta(
+                right.requests - left.requests,
+                right.errors - left.errors,
+                (right.errorRate - left.errorRate) * 100.0,
+                right.elapsedTotalMs - left.elapsedTotalMs,
+                right.averageElapsedMs - left.averageElapsedMs,
+                right.maxElapsedMs.toLong() - left.maxElapsedMs.toLong(),
+            )
+        }
+        ComparedService(
+            hash,
+            presence,
+            conflict,
+            left?.visible(options.includeText),
+            right?.visible(options.includeText),
+            delta,
         )
-        ComparedService(hash, presence, conflict,
-            left?.visible(options.includeText), right?.visible(options.includeText), delta)
     }
     val left = baseline.snapshot()
     val right = candidate.snapshot()
@@ -42,8 +54,16 @@ fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, optio
         if (left.unknownServiceNames > 0 || right.unknownServiceNames > 0) add(ComparisonWarning.UNRESOLVED_SERVICE_NAMES)
         if (services.any { it.identityConflict }) add(ComparisonWarning.SERVICE_IDENTITY_CONFLICT)
     }
-    return CaptureComparison(left, right, warnings, options.includeText,
-        services.size, options.limit, services.size > options.limit, services.take(options.limit))
+    return CaptureComparison(
+        left,
+        right,
+        warnings,
+        options.includeText,
+        services.size,
+        options.limit,
+        services.size > options.limit,
+        services.take(options.limit),
+    )
 }
 
 private fun comparisonSummary(store: EvidenceRepository, includeText: Boolean): ServiceSummary {
@@ -57,6 +77,8 @@ private fun comparisonSummary(store: EvidenceRepository, includeText: Boolean): 
 
 private fun ServiceAggregate.visible(includeText: Boolean) = if (includeText) this else copy(serviceName = null)
 
-private fun ServiceSummary.snapshot() = ComparisonCapture(source, query, query.to - query.from,
+private fun ServiceSummary.snapshot() = ComparisonCapture(
+    source, query, query.to - query.from,
     captureExecutionComplete, lastFailure, textStored, upstreamCoverage, sampling,
-    capturedRecords, capturedErrors, unavailableProfiles, unknownServiceNames, totalServices)
+    capturedRecords, capturedErrors, unavailableProfiles, unknownServiceNames, totalServices,
+)
