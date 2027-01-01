@@ -38,7 +38,9 @@ class CaptureRecoveryTest :
                 if (id == 4L && fail) throw OperationFailure(ErrorCode.CONNECTION_FAILED, "Collector stopped")
                 ProfileRecord(id.toString(), emptyList())
             })
-            shouldThrow<OperationFailure> { captureEvidence(source, portQuery, CaptureOptions(false, 10, "memory"), store) }
+            shouldThrow<OperationFailure> {
+                captureEvidence(source, portQuery, CaptureOptions(false, 10, "memory"), store)
+            }
                 .code shouldBe ErrorCode.CONNECTION_FAILED
             store.load().cursor shouldBe checkpoint
             store.records.keys shouldBe setOf(0)

@@ -54,7 +54,9 @@ class CommandArchiveSafetyTest :
                         output.write("unexpected outside file".toByteArray())
                         output.closeEntry()
                     }
-                    entries.filter { !it.isDirectory && "/lib/" in it.name }.map { it.name.substringAfter("/lib/") }.toSet()
+                    entries.filter {
+                        !it.isDirectory && "/lib/" in it.name
+                    }.map { it.name.substringAfter("/lib/") }.toSet()
                 }
 
                 shouldThrow<IllegalStateException> {

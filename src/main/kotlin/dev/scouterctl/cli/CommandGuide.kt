@@ -11,14 +11,16 @@ internal data class CommandGuide(
     val allowed: Set<String> get() = required + optional
 }
 
-private val connectionOptions = setOf("--host", "--port", "--user", "--context", "--timeout-ms", "--interactive", "--no-input")
+private val connectionOptions =
+    setOf("--host", "--port", "--user", "--context", "--timeout-ms", "--interactive", "--no-input")
 private val windowOptions = setOf("--from", "--to", "--timezone", "--object-hash")
 private val xlogOptions = windowOptions + "--date"
 private val pagingOptions = setOf("--page-size", "--max-pages")
 private val offlineOptions = setOf("--include-text", "--no-input")
 private val connectionNotes = listOf(
     "Connection options override a saved context; otherwise host/port default to 127.0.0.1:6100.",
-    "Provide an account with --user or a saved context. Use SCOUTERCTL_PASSWORD, or --interactive for hidden terminal input.",
+    "Provide an account with --user or a saved context. Use " +
+        "SCOUTERCTL_PASSWORD, or --interactive for hidden terminal input.",
 )
 private const val WINDOW_EXAMPLE =
     "--date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42"
@@ -47,8 +49,20 @@ internal val commandGuides = listOf(
         setOf("--host", "--port", "--no-input"),
         "context add --name local --host localhost --user reader",
     ),
-    CommandGuide("context list", "List saved connections and the selected context.", emptySet(), setOf("--no-input"), "context list"),
-    CommandGuide("context use", "Select a saved connection.", setOf("--name"), setOf("--no-input"), "context use --name local"),
+    CommandGuide(
+        "context list",
+        "List saved connections and the selected context.",
+        emptySet(),
+        setOf("--no-input"),
+        "context list",
+    ),
+    CommandGuide(
+        "context use",
+        "Select a saved connection.",
+        setOf("--name"),
+        setOf("--no-input"),
+        "context use --name local",
+    ),
     CommandGuide(
         "collector status",
         "Read Collector status.",
@@ -87,7 +101,8 @@ internal val commandGuides = listOf(
         setOf("--object-hash"),
         connectionOptions + "--include-text",
         "agent active-requests --object-hash 42 --user reader --no-input",
-        connectionNotes + "--include-text reveals service and thread names; SQL, client IP and login values are excluded.",
+        connectionNotes +
+            "--include-text reveals service and thread names; SQL, client IP and login values are excluded.",
     ),
     CommandGuide(
         "agent thread-dump",
@@ -95,7 +110,8 @@ internal val commandGuides = listOf(
         setOf("--object-hash"),
         connectionOptions,
         "agent thread-dump --object-hash 42 --user reader --no-input",
-        connectionNotes + "The dump contains raw diagnostic text, including thread names and stack traces; review before sharing.",
+        connectionNotes +
+            "The dump contains raw diagnostic text, including thread names and stack traces; review before sharing.",
     ),
     CommandGuide(
         "object list",
@@ -134,8 +150,11 @@ internal val commandGuides = listOf(
         "Export stored counters in resumable chunks.",
         windowOptions + setOf("--counter", "--directory"),
         connectionOptions + setOf("--resume", "--chunk-minutes", "--max-chunks"),
-        "counter export --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42 --counter Cpu --directory counters --user reader --no-input",
-        connectionNotes + "Use the same query and directory with --resume; chunk boundaries split at Collector midnight.",
+        "counter export --from 2026-11-01T00:00:00Z --to " +
+            "2026-11-01T00:01:00Z --timezone UTC --object-hash 42 --counter Cpu " +
+            "--directory counters --user reader --no-input",
+        connectionNotes +
+            "Use the same query and directory with --resume; chunk boundaries split at Collector midnight.",
     ),
     CommandGuide(
         "xlog search",
@@ -157,13 +176,15 @@ internal val commandGuides = listOf(
         "capture",
         "Save a resumable XLog capture, optionally including profiles.",
         xlogOptions + "--directory",
-        connectionOptions + pagingOptions + setOf("--resume", "--include-service-names", "--include-profiles", "--include-text", "--max-total-pages"),
+        connectionOptions + pagingOptions +
+            setOf("--resume", "--include-service-names", "--include-profiles", "--include-text", "--max-total-pages"),
         "capture $WINDOW_EXAMPLE --directory capture --user reader --no-input",
         connectionNotes + listOf(
             "--include-text requires --include-profiles. Text can contain sensitive values.",
             "--include-service-names stores potentially sensitive service names without profiles, SQL or error text.",
             "Use the same query and directory with --resume. Profile capture defaults to page size 25, maximum 100.",
-            "--max-total-pages requires --include-profiles and extends this invocation's budget up to 10000 pages without repeated resume scans.",
+            "--max-total-pages requires --include-profiles and extends this " +
+                "invocation's budget up to 10000 pages without repeated resume scans.",
         ),
     ),
     CommandGuide(

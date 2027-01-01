@@ -28,10 +28,16 @@ internal fun connectionDiagnostic(
     val code = (error?.get("code") as? JsonPrimitive)?.contentOrNull
         ?.takeIf { candidate -> ErrorCode.entries.any { it.name == candidate } }
     val reason = when ((error?.get("message") as? JsonPrimitive)?.contentOrNull) {
-        "Collector timeout; check TCP access and --timeout-ms; upstream cancellation is not guaranteed" -> "socket_timeout"
+        "Collector timeout; check TCP access and --timeout-ms; upstream " +
+            "cancellation is not guaranteed",
+        -> "socket_timeout"
+
         "Collector connection failed; check --host, --port and TCP access" -> "socket_failure"
+
         "Transport or artifact I/O failed" -> "transport_or_artifact_io"
+
         "Collector transport I/O failed; retry the query or check the Collector connection" -> "collector_transport_io"
+
         else -> "unclassified"
     }
     return buildJsonObject {

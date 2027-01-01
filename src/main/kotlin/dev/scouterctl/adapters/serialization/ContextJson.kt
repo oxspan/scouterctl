@@ -18,6 +18,18 @@ fun SavedConnection.toDto(): SavedConnectionDto = SavedConnectionDto(host, port,
 
 fun SavedConnectionDto.toModel(): SavedConnection = SavedConnection(host, port, user)
 
-fun ContextConfig.toDto(): ContextConfigDto = ContextConfigDto(schemaVersion, current, contexts.mapValues { (_, value) -> value.toDto() })
+fun ContextConfig.toDto(): ContextConfigDto = ContextConfigDto(
+    schemaVersion,
+    current,
+    contexts.mapValues { (_, value) ->
+        value.toDto()
+    },
+)
 
-fun ContextConfigDto.toModel(): ContextConfig = ContextConfig(schemaVersion, current, contexts.mapValues { (_, value) -> value.toModel() })
+fun ContextConfigDto.toModel(): ContextConfig = ContextConfig(
+    schemaVersion,
+    current,
+    contexts.mapValues { (_, value) ->
+        value.toModel()
+    },
+)

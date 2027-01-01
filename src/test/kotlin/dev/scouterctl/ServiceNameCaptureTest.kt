@@ -52,7 +52,10 @@ class ServiceNameCaptureTest :
         test("service-only capture rejects profile and general text flags") {
             val cli = ContractCli(tempdir().toPath())
             for (option in listOf("--include-profiles", "--include-text")) {
-                cli.run(listOf("capture", "--directory", "out", "--include-service-names", option) + evidenceWindow).exit shouldBe 2
+                cli.run(
+                    listOf("capture", "--directory", "out", "--include-service-names", option) + evidenceWindow,
+                ).exit shouldBe
+                    2
             }
         }
     })

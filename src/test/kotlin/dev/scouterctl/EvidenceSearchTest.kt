@@ -15,7 +15,8 @@ class EvidenceSearchTest :
         test("offline top N scans every page and orders ties by time then numeric txid") {
             val work = tempdir().toPath()
             val directory = searchFixture(work)
-            val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--limit", "2"))
+            val result =
+                runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--limit", "2"))
             result.exit shouldBe 8
             result.stderr shouldBe ""
             val search = json.decodeFromJsonElement<EvidenceSearchDto>(result.data()).toModel()
@@ -34,14 +35,27 @@ class EvidenceSearchTest :
             Selection(listOf("--service-hash", "10"), listOf("-9", "2", "9007199254740993"), 1100, 1),
             Selection(listOf("--min-elapsed-ms", "500"), listOf("-9", "2", "10"), 1500, 2),
             Selection(listOf("--errors-only", "--service-hash", "10", "--min-elapsed-ms", "500"), listOf("2"), 500, 1),
-            Selection(listOf("--service-name", "/checkout<GET>", "--include-text"), listOf("2", "9007199254740993"), 600, 1),
-            Selection(listOf("--service-hash", "20", "--service-name", "/checkout<GET>", "--include-text"), emptyList(), 0, 0),
+            Selection(
+                listOf("--service-name", "/checkout<GET>", "--include-text"),
+                listOf("2", "9007199254740993"),
+                600,
+                1,
+            ),
+            Selection(
+                listOf("--service-hash", "20", "--service-name", "/checkout<GET>", "--include-text"),
+                emptyList(),
+                0,
+                0,
+            ),
             Selection(listOf("--min-elapsed-ms", "501"), emptyList(), 0, 0),
         ).forEach { selection ->
             test("filters apply before ranking and totals for ${selection.flags}") {
                 val work = tempdir().toPath()
                 val directory = searchFixture(work)
-                val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString()) + selection.flags)
+                val result = runOfflineCli(
+                    work,
+                    listOf("inspect", "search", "--directory", directory.toString()) + selection.flags,
+                )
                 result.exit shouldBe 8
                 val search = json.decodeFromJsonElement<EvidenceSearchDto>(result.data()).toModel()
                 search.records.map { it.xlog.txid } shouldBe selection.ids
@@ -70,7 +84,11 @@ class EvidenceSearchTest :
         test("structural-only capture supports hash filtering without credentials") {
             val work = tempdir().toPath()
             val directory = searchFixture(work, text = false)
-            val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--service-hash", "10"))
+            val result =
+                runOfflineCli(
+                    work,
+                    listOf("inspect", "search", "--directory", directory.toString(), "--service-hash", "10"),
+                )
             result.exit shouldBe 8
             val search = json.decodeFromJsonElement<EvidenceSearchDto>(result.data()).toModel()
             search.records.map { it.xlog.txid } shouldBe listOf("-9", "2", "9007199254740993")

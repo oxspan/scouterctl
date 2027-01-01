@@ -44,7 +44,15 @@ fun ProfileSqlSummary.toDto(): ProfileSqlSummaryDto = ProfileSqlSummaryDto(
     sqlSteps,
     nonSqlSteps,
     groups.map {
-        SqlAggregateDto(it.hash, it.statement?.toDto(), it.statementConflict, it.count, it.elapsedTotalMs, it.maxElapsedMs, it.errors)
+        SqlAggregateDto(
+            it.hash,
+            it.statement?.toDto(),
+            it.statementConflict,
+            it.count,
+            it.elapsedTotalMs,
+            it.maxElapsedMs,
+            it.errors,
+        )
     },
 )
 

@@ -35,7 +35,8 @@ class OfflineCommands(private val repository: (Path) -> EvidenceRepository, priv
     }
     private fun search(request: OfflineRequest.Search): Int {
         val result = searchCapture(repository(request.directory), request.filter, request.includeText)
-        val complete = result.captureExecutionComplete && result.summary.unavailableProfiles == 0 && result.lastFailure == null
+        val complete =
+            result.captureExecutionComplete && result.summary.unavailableProfiles == 0 && result.lastFailure == null
         return output.result(json.encodeToJsonElement(result.toDto()), complete)
     }
     private fun summary(request: OfflineRequest.Summary): Int {

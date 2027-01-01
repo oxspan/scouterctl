@@ -50,7 +50,13 @@ class CounterExportTest :
                 windows.zipWithNext().all { (a, b) -> a.to == b.from } shouldBe true
                 windows.forEach { it.validate() }
             }
-            val split = CounterExportQuery(epoch("2026-01-01T23:30:00Z"), epoch("2026-01-02T01:30:00Z"), "UTC", 42, "HeapUsed").windows()
+            val split = CounterExportQuery(
+                epoch("2026-01-01T23:30:00Z"),
+                epoch("2026-01-02T01:30:00Z"),
+                "UTC",
+                42,
+                "HeapUsed",
+            ).windows()
             split.map { it.date } shouldBe listOf("20260101", "20260102", "20260102")
             split.map { it.to - it.from } shouldBe listOf(1800000L, 3600000L, 1800000L)
         }
@@ -68,7 +74,8 @@ class CounterExportTest :
                 first.data()["metadataScope"] shouldBe JsonPrimitive("current-collector-definition")
                 first.data()["resolution"] shouldBe JsonPrimitive("stored-realtime")
                 first.data()["missingValues"] shouldBe JsonPrimitive("omitted")
-                first.data()["chunks"]!!.jsonArray.single().jsonObject["status"] shouldBe JsonPrimitive("object_unavailable")
+                first.data()["chunks"]!!.jsonArray.single().jsonObject["status"] shouldBe
+                    JsonPrimitive("object_unavailable")
                 Files.readString(dir.resolve("chunk-000001.jsonl")) shouldBe ""
                 val committed = Files.readAllBytes(dir.resolve("chunk-000001.jsonl")).toList()
                 val resumed = cli.run(server, args + "--resume")
@@ -89,7 +96,9 @@ class CounterExportTest :
                 snapshot(dir) shouldBe damaged
             }
         }
-        test("export keeps its last checkpoint after transport interruption and overwrites only the uncommitted chunk") {
+        test(
+            "export keeps its last checkpoint after transport interruption and overwrites only the uncommitted chunk",
+        ) {
             val work = tempdir().toPath()
             val dir = work.resolve("capture")
             WireFixture(Fault.COUNTER_EXPORT).use { server ->
@@ -102,15 +111,20 @@ class CounterExportTest :
                     try {
                         proxy.awaitPaused()
                         val before = snapshot(dir)
-                        json.parseToJsonElement(before.getValue("manifest.json")).jsonObject["chunks"]!!.jsonArray.size shouldBe 1
+                        json.parseToJsonElement(
+                            before.getValue("manifest.json"),
+                        ).jsonObject["chunks"]!!.jsonArray.size shouldBe
+                            1
                         proxy.disconnectUpstream()
                         task.get(20, TimeUnit.SECONDS).exit shouldBe 10
                         snapshot(dir) shouldBe before
                         Files.writeString(dir.resolve("chunk-000002.jsonl.partial"), "incomplete")
                         Files.writeString(dir.resolve("chunk-000002.jsonl"), "orphan")
                         cli.run(proxy.port, args + "--resume").exit shouldBe 0
-                        points(dir).map { it.time } shouldBe listOf(1767312000000L, 1767315599999L, 1767315600000L, 1767317399999L)
-                        Files.readString(dir.resolve("chunk-000001.jsonl")) shouldBe before.getValue("chunk-000001.jsonl")
+                        points(dir).map { it.time } shouldBe
+                            listOf(1767312000000L, 1767315599999L, 1767315600000L, 1767317399999L)
+                        Files.readString(dir.resolve("chunk-000001.jsonl")) shouldBe
+                            before.getValue("chunk-000001.jsonl")
                         Files.exists(dir.resolve("chunk-000002.jsonl.partial")) shouldBe false
                         proxy.transportFailures shouldBe 1
                     } finally {
@@ -145,7 +159,8 @@ class CounterExportTest :
                 exportArgs + listOf("--directory", "target", "--chunk-minutes", "0"),
                 exportArgs + listOf("--directory", "target", "--max-chunks", "0"),
                 exportArgs + listOf("--directory", "target", "--date", "20260102"),
-                exportArgs.map { if (it == "2026-01-02T01:30:00Z") "2028-01-01T00:00:00Z" else it } + listOf("--directory", "target"),
+                exportArgs.map { if (it == "2026-01-02T01:30:00Z") "2028-01-01T00:00:00Z" else it } +
+                    listOf("--directory", "target"),
                 listOf("doctor", "--chunk-minutes", "60"),
             )) {
                 cli.run(args).exit shouldBe 2

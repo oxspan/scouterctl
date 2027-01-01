@@ -24,13 +24,20 @@ internal val evidenceWindow = listOf(
 class OfflineCaptureTest :
     FunSpec({
         listOf(false, true).forEach { text ->
-            test("capture preserves profiles offline with text policy $text and never requires credentials for inspect") {
+            test(
+                "capture preserves profiles offline with text policy $text and never requires credentials for inspect",
+            ) {
                 val work = tempdir().toPath()
                 val directory = work.resolve("capture")
                 val cli = ContractCli(work)
                 val textArgs = if (text) listOf("--include-text") else emptyList()
                 WireFixture().use { server ->
-                    cli.run(server, listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow + textArgs).exit shouldBe 0
+                    cli.run(
+                        server,
+                        listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow +
+                            textArgs,
+                    ).exit shouldBe
+                        0
                 }
                 WireFixture.ids.forEach { txid ->
                     val args = listOf("inspect", "--directory", directory.toString(), "--txid", txid.toString())
@@ -40,14 +47,18 @@ class OfflineCaptureTest :
                     val inspection = json.decodeFromJsonElement<InspectionDto>(result.data()).toModel()
                     inspection.record.xlog.txid shouldBe txid.toString()
                     inspection.record.profileStatus shouldBe ProfileAvailability.AVAILABLE
-                    inspection.record.profile!!.steps.mapNotNull { it.sql } shouldBe listOf(SqlProfile(123, 7, 0, 1), SqlProfile(456, 11, -789, -3))
+                    inspection.record.profile!!.steps.mapNotNull { it.sql } shouldBe
+                        listOf(SqlProfile(123, 7, 0, 1), SqlProfile(456, 11, -789, -3))
                     result.output shouldNotContain "select marker"
                     if (text) {
                         val resolved = runOfflineCli(work, args + "--include-text")
                         resolved.exit shouldBe 0
-                        val profile = json.decodeFromJsonElement<InspectionDto>(resolved.data()).toModel().record.profile!!
+                        val profile = json.decodeFromJsonElement<InspectionDto>(
+                            resolved.data(),
+                        ).toModel().record.profile!!
                         profile.transaction!!.service shouldBe DictionaryText(10, "/fixture<GET>")
-                        profile.steps[1].sql!!.statement shouldBe DictionaryText(123, "select marker from fixture where id = ?")
+                        profile.steps[1].sql!!.statement shouldBe
+                            DictionaryText(123, "select marker from fixture where id = ?")
                         profile.steps[2].sql!!.error shouldBe DictionaryText(-789, "fixture duplicate key error")
                     } else {
                         runOfflineCli(work, args + "--include-text").exit shouldBe 2
@@ -67,15 +78,34 @@ class OfflineCaptureTest :
             val directory = work.resolve("capture")
             val cli = ContractCli(work)
             WireFixture().use { server ->
-                val args = listOf("capture", "--include-profiles", "--directory", directory.toString(), "--max-pages", "1") + evidenceWindow
+                val args =
+                    listOf("capture", "--include-profiles", "--directory", directory.toString(), "--max-pages", "1") +
+                        evidenceWindow
                 cli.run(server, args).exit shouldBe 8
                 Files.writeString(directory.resolve("unreferenced.partial"), "unfinished page data")
-                runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.first().toString())).exit shouldBe 8
-                runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.last().toString())).exit shouldBe 7
+                runOfflineCli(
+                    work,
+                    listOf(
+                        "inspect",
+                        "--directory",
+                        directory.toString(),
+                        "--txid",
+                        WireFixture.ids.first().toString(),
+                    ),
+                ).exit shouldBe
+                    8
+                runOfflineCli(
+                    work,
+                    listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.last().toString()),
+                ).exit shouldBe
+                    7
                 cli.run(server, args + "--resume").exit shouldBe 0
                 val store = EvidenceStore(directory)
                 val manifest = store.load()
-                manifest.pages.flatMapIndexed { index, _ -> store.readPage(manifest, index) }.map { it.xlog.txid } shouldBe WireFixture.ids.map(Long::toString)
+                manifest.pages.flatMapIndexed { index, _ ->
+                    store.readPage(manifest, index)
+                }.map { it.xlog.txid } shouldBe
+                    WireFixture.ids.map(Long::toString)
             }
         }
 
@@ -89,7 +119,8 @@ class OfflineCaptureTest :
                 val directory = work.resolve("capture")
                 val cli = ContractCli(work)
                 WireFixture(fault).use { server ->
-                    val args = listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow
+                    val args =
+                        listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow
                     cli.run(server, args).exit shouldBe (if (expectedFailure == ErrorCode.PROTOCOL_ERROR) 6 else 10)
                     val checkpoint = EvidenceStore(directory).load()
                     checkpoint.pages.single().records shouldBe 2
@@ -99,7 +130,11 @@ class OfflineCaptureTest :
                     cli.run(server, args + "--resume").exit shouldBe 0
                     EvidenceStore(directory).load().pages.sumOf { it.records } shouldBe 3
                 }
-                runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.last().toString())).exit shouldBe 0
+                runOfflineCli(
+                    work,
+                    listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.last().toString()),
+                ).exit shouldBe
+                    0
             }
         }
 
@@ -109,9 +144,20 @@ class OfflineCaptureTest :
                 val directory = work.resolve("capture")
                 val cli = ContractCli(work)
                 WireFixture(fault).use { server ->
-                    val args = listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow
+                    val args =
+                        listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow
                     cli.run(server, args).exit shouldBe 8
-                    val missing = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids[1].toString()))
+                    val missing =
+                        runOfflineCli(
+                            work,
+                            listOf(
+                                "inspect",
+                                "--directory",
+                                directory.toString(),
+                                "--txid",
+                                WireFixture.ids[1].toString(),
+                            ),
+                        )
                     missing.exit shouldBe 8
                     val inspection = json.decodeFromJsonElement<InspectionDto>(missing.data()).toModel()
                     inspection.captureExecutionComplete shouldBe true
@@ -120,7 +166,11 @@ class OfflineCaptureTest :
                     inspection.record.profile shouldBe null
                     val expected = if (fault == Fault.PROFILE_MISSING_ONCE) 0 else 8
                     cli.run(server, args + "--resume").exit shouldBe expected
-                    runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids[1].toString())).exit shouldBe expected
+                    runOfflineCli(
+                        work,
+                        listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids[1].toString()),
+                    ).exit shouldBe
+                        expected
                 }
             }
         }

@@ -27,8 +27,11 @@ class CommandDistributionTest :
                 val result = cli.run("context", "add", "--name", "운영_서울", "--user", "관측 사용자🚀")
                 result.exit shouldBe 0
                 result.error shouldBe ""
-                val config = json.parseToJsonElement(Files.readString(cli.cwd.resolve(if (windows) "config.json" else "연결 설정.json"))).jsonObject
-                config["contexts"]!!.jsonObject["운영_서울"]!!.jsonObject["user"]!!.jsonPrimitive.content shouldBe "관측 사용자🚀"
+                val config = json.parseToJsonElement(
+                    Files.readString(cli.cwd.resolve(if (windows) "config.json" else "연결 설정.json")),
+                ).jsonObject
+                config["contexts"]!!.jsonObject["운영_서울"]!!.jsonObject["user"]!!.jsonPrimitive.content shouldBe
+                    "관측 사용자🚀"
             }
 
             test("extracted command preserves structured failures and shell exit codes") {
@@ -36,7 +39,10 @@ class CommandDistributionTest :
                 val result = cli.run("doctor", "--port", "0", "--user", "guest")
                 result.exit shouldBe 2
                 result.error shouldBe ""
-                json.parseToJsonElement(result.output).jsonObject["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "INVALID_ARGUMENT"
+                json.parseToJsonElement(
+                    result.output,
+                ).jsonObject["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe
+                    "INVALID_ARGUMENT"
             }
 
             test("extracted command stops when Java is absent from PATH") {
@@ -93,7 +99,10 @@ private class InstalledCommand(work: Path) {
                 }
             }
         }
-        launcher = destination.resolve("scouterctl-${BuildInfo.version}/bin/" + if (windows) "scouterctl.bat" else "scouterctl")
+        launcher =
+            destination.resolve(
+                "scouterctl-${BuildInfo.version}/bin/" + if (windows) "scouterctl.bat" else "scouterctl",
+            )
         if (!windows) check(launcher.toFile().setExecutable(true))
     }
 

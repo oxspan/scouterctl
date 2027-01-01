@@ -34,7 +34,9 @@ internal fun verifyCollectorInspection(work: Path, endpoint: Endpoint, password:
     check(selected["redacted"] == JsonPrimitive(false))
     val hidden = cli.run("collector-hidden", listOf("collector", "config", "--key", "db_dir"))
         .single()["data"]!!.jsonObject["settings"]!!.jsonArray.single().jsonObject
-    check(hidden["redacted"] == JsonPrimitive(true) && hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull)
+    check(
+        hidden["redacted"] == JsonPrimitive(true) && hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull,
+    )
     val missing = cli.run("collector-missing", listOf("collector", "config", "--key", "scouterctl_missing_setting"), 7)
     check(missing.single()["error"]!!.jsonObject["code"] == JsonPrimitive("NOT_FOUND"))
     AgentCli(work, endpoint.port, "wrong-$password").run("collector-rejected", listOf("collector", "status"), 3)
@@ -58,5 +60,7 @@ internal fun verifyCollectorInspection(work: Path, endpoint: Endpoint, password:
             put("accountUnchanged", true)
         }.toString(),
     )
-    println("PASS: Collector status, runtime/default settings, redaction, missing key, authentication and unchanged files")
+    println(
+        "PASS: Collector status, runtime/default settings, redaction, missing key, authentication and unchanged files",
+    )
 }

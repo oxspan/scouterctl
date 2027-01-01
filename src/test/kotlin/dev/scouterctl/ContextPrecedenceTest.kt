@@ -16,7 +16,11 @@ class ContextPrecedenceTest :
             "SCOUTERCTL_CONFIG" to ("" to "SCOUTERCTL_CONFIG must name a file"),
             "XDG_CONFIG_HOME" to ("relative" to "XDG_CONFIG_HOME must be absolute"),
         ).forEach { (variable, invalid) ->
-            listOf(listOf("context", "add"), listOf("context", "add", "--name", "local"), listOf("context", "use")).forEach { args ->
+            listOf(
+                listOf("context", "add"),
+                listOf("context", "add", "--name", "local"),
+                listOf("context", "use"),
+            ).forEach { args ->
                 test("invalid $variable precedes missing context input for ${args.joinToString(" ")}") {
                     val directory = tempdir().toPath()
                     val stdout = directory.resolve("stdout.json")

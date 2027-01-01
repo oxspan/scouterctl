@@ -26,12 +26,17 @@ internal inline fun <T> fileOperation(checkpointDirectory: Path? = null, block: 
         is FileSystemException -> "FileSystemException"
         else -> "IOException"
     }
-    val hint = if (checkpointDirectory != null && Files.isRegularFile(checkpointDirectory.resolve("manifest.json"), NOFOLLOW_LINKS)) {
+    val hint = if (checkpointDirectory != null &&
+        Files.isRegularFile(checkpointDirectory.resolve("manifest.json"), NOFOLLOW_LINKS)
+    ) {
         ". After resolving the file error, retry the same capture with --resume"
     } else {
         ""
     }
-    throw OperationFailure(ErrorCode.IO_ERROR, "Local file I/O failed ($category); check the path, permissions and available disk space$hint")
+    throw OperationFailure(
+        ErrorCode.IO_ERROR,
+        "Local file I/O failed ($category); check the path, permissions and available disk space$hint",
+    )
 } catch (_: IllegalArgumentException) {
     throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest")
 } catch (_: java.time.DateTimeException) {

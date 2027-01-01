@@ -12,7 +12,12 @@ enum class ServiceSort(val option: String) {
     }
 }
 
-data class RepresentativeRequest(val txid: String, val endTime: Long, val elapsedMs: Int, val profileStatus: ProfileAvailability)
+data class RepresentativeRequest(
+    val txid: String,
+    val endTime: Long,
+    val elapsedMs: Int,
+    val profileStatus: ProfileAvailability,
+)
 
 data class ServiceAggregate(
     val serviceHash: Int,
@@ -53,4 +58,8 @@ data class ServiceSummary(
     val complete: Boolean get() = captureExecutionComplete && lastFailure == null && unavailableProfiles == 0
 }
 
-data class ServiceSummaryOptions(val limit: Int = 20, val sort: ServiceSort = ServiceSort.ERRORS, val includeText: Boolean = false)
+data class ServiceSummaryOptions(
+    val limit: Int = 20,
+    val sort: ServiceSort = ServiceSort.ERRORS,
+    val includeText: Boolean = false,
+)

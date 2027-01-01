@@ -23,13 +23,20 @@ class CaptureContinuationTest :
             val source = MemorySource({ cursor ->
                 val first = cursor.txid.toLong() + 1
                 val last = first + 1
-                XLogPage(listOf(portRow(first), portRow(last)), Cursor(portQuery.from + last, last.toString()), last < 16)
+                XLogPage(
+                    listOf(portRow(first), portRow(last)),
+                    Cursor(portQuery.from + last, last.toString()),
+                    last < 16,
+                )
             }, { id ->
                 profiles += id
                 ProfileRecord(id.toString(), emptyList())
             })
             val checkpoint = captureEvidence(source, portQuery, CaptureOptions(false, 2, "memory"), store)
-            val expectedReads = checkpoint.pages.associate { directory.resolve(it.name) to Files.size(directory.resolve(it.name)) }
+            val expectedReads = checkpoint.pages.associate {
+                directory.resolve(it.name) to
+                    Files.size(directory.resolve(it.name))
+            }
 
             val measured = measureResumeReads(directory) {
                 captureEvidence(source, portQuery, CaptureOptions(true, 2, "memory", maxTotalPages = 6), store)
@@ -48,15 +55,25 @@ class CaptureContinuationTest :
                 XLogPage(listOf(portRow(id)), Cursor(portQuery.from + id, id.toString()), id < 5)
             })
 
-            val result = captureEvidence(source, portQuery, CaptureOptions(false, 1, "memory", maxTotalPages = 3), store)
+            val result =
+                captureEvidence(source, portQuery, CaptureOptions(false, 1, "memory", maxTotalPages = 3), store)
 
             result.executionComplete shouldBe false
             store.load().pages.size shouldBe 3
             store.load().cursor.txid shouldBe "3"
-            captureEvidence(source, portQuery, CaptureOptions(true, 1, "memory", maxTotalPages = 3), store).executionComplete shouldBe true
+            captureEvidence(
+                source,
+                portQuery,
+                CaptureOptions(true, 1, "memory", maxTotalPages = 3),
+                store,
+            ).executionComplete shouldBe
+                true
         }
 
-        test("cancellation during a profile page preserves the previous cursor and resume completes without duplicate records") {
+        test(
+            "cancellation during a profile page preserves the previous cursor " +
+                "and resume completes without duplicate records",
+        ) {
             val store = EvidenceStore(tempdir().toPath().resolve("capture"))
             var cancelled = false
             val source = MemorySource({ cursor ->
@@ -68,15 +85,24 @@ class CaptureContinuationTest :
             })
 
             shouldThrow<OperationFailure> {
-                captureEvidence(source, portQuery, CaptureOptions(false, 1, "memory", maxTotalPages = 4, cancelled = { cancelled }), store)
+                captureEvidence(
+                    source,
+                    portQuery,
+                    CaptureOptions(false, 1, "memory", maxTotalPages = 4, cancelled = {
+                        cancelled
+                    }),
+                    store,
+                )
             }.code shouldBe ErrorCode.PARTIAL_RESULT
 
             val checkpoint = store.load()
             checkpoint.pages.size shouldBe 2
             checkpoint.cursor.txid shouldBe "2"
-            val resumed = captureEvidence(source, portQuery, CaptureOptions(true, 1, "memory", maxTotalPages = 4), store)
+            val resumed =
+                captureEvidence(source, portQuery, CaptureOptions(true, 1, "memory", maxTotalPages = 4), store)
             resumed.executionComplete shouldBe true
-            resumed.pages.flatMapIndexed { index, _ -> store.readPage(resumed, index) }.map { it.xlog.txid } shouldBe listOf("1", "2", "3", "4")
+            resumed.pages.flatMapIndexed { index, _ -> store.readPage(resumed, index) }.map { it.xlog.txid } shouldBe
+                listOf("1", "2", "3", "4")
         }
 
         test("a competing profile writer is rejected and the lock is released when the owner finishes") {
@@ -89,11 +115,18 @@ class CaptureContinuationTest :
                         CaptureOptions(true, 1, "memory"),
                         EvidenceStore(directory),
                     )
-                }.message shouldBe "Profile capture writer lock is unavailable; stop other writers and check write permissions"
+                }.message shouldBe
+                    "Profile capture writer lock is unavailable; stop other writers and check write permissions"
                 XLogPage(listOf(portRow(1)), Cursor(portQuery.from + 1, "1"), false)
             })
 
-            captureEvidence(source, portQuery, CaptureOptions(false, 1, "memory"), EvidenceStore(directory)).executionComplete shouldBe true
+            captureEvidence(
+                source,
+                portQuery,
+                CaptureOptions(false, 1, "memory"),
+                EvidenceStore(directory),
+            ).executionComplete shouldBe
+                true
             captureEvidence(
                 MemorySource({ error("Completed capture fetched a new page") }),
                 portQuery,
@@ -110,7 +143,12 @@ class CaptureContinuationTest :
             })
 
             shouldThrow<OperationFailure> {
-                captureEvidence(source, portQuery, CaptureOptions(false, 1, "memory", maxTotalPages = 2), EvidenceStore(directory))
+                captureEvidence(
+                    source,
+                    portQuery,
+                    CaptureOptions(false, 1, "memory", maxTotalPages = 2),
+                    EvidenceStore(directory),
+                )
             }.code shouldBe ErrorCode.IO_ERROR
 
             Files.readString(directory.resolve("manifest.json")) shouldBe "external change"

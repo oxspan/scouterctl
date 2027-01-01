@@ -65,11 +65,19 @@ class ServiceSummaryTest :
             val summary = summaryCli(work, directory, listOf("--include-text"))
             summary.exit shouldBe 0
             summary.stderr shouldBe ""
-            summary.data()["services"]!!.jsonArray.single().jsonObject["serviceName"]!!.jsonPrimitive.content shouldBe text
-            val detail = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", "1", "--include-text"))
+            summary.data()["services"]!!.jsonArray.single().jsonObject["serviceName"]!!.jsonPrimitive.content shouldBe
+                text
+            val detail =
+                runOfflineCli(
+                    work,
+                    listOf("inspect", "--directory", directory.toString(), "--txid", "1", "--include-text"),
+                )
             detail.exit shouldBe 0
             detail.stderr shouldBe ""
-            json.decodeFromJsonElement<ProfileRecordDto>(detail.data()["record"]!!.jsonObject["profile"]!!).toModel() shouldBe profile
+            json.decodeFromJsonElement<ProfileRecordDto>(
+                detail.data()["record"]!!.jsonObject["profile"]!!,
+            ).toModel() shouldBe
+                profile
         }
 
         test("zero-error service has no error representative and totals do not overflow 32 bits") {
@@ -85,7 +93,13 @@ class ServiceSummaryTest :
                     ProfileRecord(id, emptyList()),
                 )
             }
-            store.save(manifest.copy(pages = rows.chunked(2).mapIndexed { index, page -> store.writePage(index, page) }))
+            store.save(
+                manifest.copy(
+                    pages = rows.chunked(2).mapIndexed { index, page ->
+                        store.writePage(index, page)
+                    },
+                ),
+            )
             val result = summaryCli(work, directory)
             result.exit shouldBe 0
             val group = result.data()["services"]!!.jsonArray.single().jsonObject
@@ -156,7 +170,11 @@ class ServiceSummaryTest :
         test("ordering changes service priority without changing means ratios or missing-profile counts") {
             val work = tempdir().toPath()
             val directory = summaryFixture(work)
-            val expected = mapOf("errors" to listOf(30, 10, 20), "elapsed" to listOf(10, 20, 30), "requests" to listOf(10, 30, 20))
+            val expected = mapOf(
+                "errors" to listOf(30, 10, 20),
+                "elapsed" to listOf(10, 20, 30),
+                "requests" to listOf(10, 30, 20),
+            )
             expected.forEach { (sort, hashes) ->
                 val data = summaryCli(work, directory, listOf("--sort", sort, "--include-text")).data()
                 val groups = data["services"]!!.jsonArray.map { it.jsonObject }
@@ -205,7 +223,11 @@ class ServiceSummaryTest :
                 if (row.xlog.serviceHash != 10) {
                     row
                 } else {
-                    row.copy(profile = row.profile!!.copy(transaction = ProfileTransaction("available", DictionaryText(10, "/conflicting"))))
+                    row.copy(
+                        profile = row.profile!!.copy(
+                            transaction = ProfileTransaction("available", DictionaryText(10, "/conflicting")),
+                        ),
+                    )
                 }
             }
             store.save(manifest.copy(pages = listOf(store.writePage(0, rows)) + manifest.pages.drop(1)))
@@ -228,7 +250,11 @@ class ServiceSummaryTest :
             ).forEach { flags ->
                 summaryCli(work, directory, flags).exit shouldBe 2
             }
-            runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--sort", "errors")).exit shouldBe 2
+            runOfflineCli(
+                work,
+                listOf("inspect", "search", "--directory", directory.toString(), "--sort", "errors"),
+            ).exit shouldBe
+                2
         }
 
         listOf("checksum", "duplicate", "negative-elapsed").forEach { damage ->
@@ -240,11 +266,22 @@ class ServiceSummaryTest :
                 when (damage) {
                     "checksum" -> Files.writeString(directory.resolve(manifest.pages.last().name), "corrupt")
 
-                    "duplicate" -> store.save(manifest.copy(pages = manifest.pages.dropLast(1) + store.writePage(2, store.readPage(manifest, 0).take(1))))
+                    "duplicate" -> store.save(
+                        manifest.copy(
+                            pages =
+                            manifest.pages.dropLast(1) + store.writePage(2, store.readPage(manifest, 0).take(1)),
+                        ),
+                    )
 
                     "negative-elapsed" -> {
                         val last = store.readPage(manifest, 2).single()
-                        store.save(manifest.copy(pages = manifest.pages.dropLast(1) + store.writePage(2, listOf(last.copy(xlog = last.xlog.copy(elapsed = -1))))))
+                        store.save(
+                            manifest.copy(
+                                pages =
+                                manifest.pages.dropLast(1) +
+                                    store.writePage(2, listOf(last.copy(xlog = last.xlog.copy(elapsed = -1)))),
+                            ),
+                        )
                     }
                 }
                 summaryCli(work, directory, listOf("--limit", "1")).exit shouldBe 10
@@ -252,7 +289,10 @@ class ServiceSummaryTest :
         }
     })
 
-private fun summaryCli(work: Path, directory: Path, flags: List<String> = emptyList()): Outcome = runOfflineCli(work, listOf("inspect", "summary", "--directory", directory.toString()) + flags)
+private fun summaryCli(work: Path, directory: Path, flags: List<String> = emptyList()): Outcome = runOfflineCli(
+    work,
+    listOf("inspect", "summary", "--directory", directory.toString()) + flags,
+)
 
 private fun summaryFixture(work: Path): Path {
     val directory = searchFixture(work)

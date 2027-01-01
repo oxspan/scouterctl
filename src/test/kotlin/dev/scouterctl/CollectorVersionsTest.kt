@@ -27,7 +27,8 @@ class CollectorVersionsTest :
                 WireFixture(collectorVersion = version).use { server ->
                     val result = cli.run(server, listOf("doctor"))
                     result.exit shouldBe 9
-                    result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "VERSION_MISMATCH"
+                    result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe
+                        "VERSION_MISMATCH"
                 }
             }
         }

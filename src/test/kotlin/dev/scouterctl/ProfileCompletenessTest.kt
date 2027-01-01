@@ -23,7 +23,12 @@ class ProfileCompletenessTest :
             test("online profile reports $status for $fault without counting steps as blocks") {
                 val work = tempdir().toPath()
                 WireFixture(fault).use { server ->
-                    val result = ContractCli(work).run(server, listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids.first().toString()))
+                    val result = ContractCli(
+                        work,
+                    ).run(
+                        server,
+                        listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids.first().toString()),
+                    )
                     result.exit shouldBe if (status == "truncated") 8 else 0
                     result.data()["completeness"]!!.jsonPrimitive.content shouldBe status
                     result.events.single()["executionComplete"]!!.jsonPrimitive.boolean shouldBe (status != "truncated")
@@ -51,11 +56,20 @@ class ProfileCompletenessTest :
             val manifest = store.load()
             store.readPage(manifest, 0).first().profile!!.completeness shouldBe ProfileCompleteness.TRUNCATED
             for (text in listOf(false, true)) {
-                val args = listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.first().toString()) +
-                    if (text) listOf("--include-text") else emptyList()
+                val args =
+                    listOf(
+                        "inspect",
+                        "--directory",
+                        directory.toString(),
+                        "--txid",
+                        WireFixture.ids.first().toString(),
+                    ) +
+                        if (text) listOf("--include-text") else emptyList()
                 val result = runOfflineCli(work, args)
                 result.exit shouldBe 8
-                result.data()["record"]!!.jsonObject["profile"]!!.jsonObject["completeness"]!!.jsonPrimitive.content shouldBe "truncated"
+                result.data()["record"]!!
+                    .jsonObject["profile"]!!.jsonObject["completeness"]!!.jsonPrimitive.content shouldBe
+                    "truncated"
                 result.events.single()["executionComplete"]!!.jsonPrimitive.boolean shouldBe false
             }
         }
@@ -63,23 +77,45 @@ class ProfileCompletenessTest :
             val work = tempdir().toPath()
             val directory = work.resolve("capture")
             WireFixture().use { server ->
-                ContractCli(work).run(server, listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow).exit shouldBe 0
+                ContractCli(work).run(
+                    server,
+                    listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow,
+                ).exit shouldBe
+                    0
             }
             val store = EvidenceStore(directory)
             val manifest = store.load()
             val pages = manifest.pages.mapIndexed { index, page ->
-                val content = Files.readString(directory.resolve(page.name)).replace(",\"completeness\":\"unknown\"", "")
+                val content = Files.readString(
+                    directory.resolve(page.name),
+                ).replace(",\"completeness\":\"unknown\"", "")
                 content shouldNotContain "completeness"
-                val hash = java.security.MessageDigest.getInstance("SHA-256").digest(content.toByteArray()).joinToString("") { "%02x".format(it) }
+                val hash = java.security.MessageDigest.getInstance(
+                    "SHA-256",
+                ).digest(content.toByteArray()).joinToString("") {
+                    "%02x".format(it)
+                }
                 val name = "page-%06d-%s.jsonl".format(index + 1, hash)
                 Files.writeString(directory.resolve(name), content)
                 page.copy(name = name, sha256 = hash)
             }
             store.save(manifest.copy(legacyProfiles = dev.scouterctl.core.LegacyProfiles.READ_ONLY, pages = pages))
             val before = pages.associate { it.name to Files.readString(directory.resolve(it.name)) }
-            val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", WireFixture.ids.first().toString()))
+            val result =
+                runOfflineCli(
+                    work,
+                    listOf(
+                        "inspect",
+                        "--directory",
+                        directory.toString(),
+                        "--txid",
+                        WireFixture.ids.first().toString(),
+                    ),
+                )
             result.exit shouldBe 0
-            result.data()["record"]!!.jsonObject["profile"]!!.jsonObject["completeness"]!!.jsonPrimitive.content shouldBe "unknown"
+            result.data()["record"]!!
+                .jsonObject["profile"]!!.jsonObject["completeness"]!!.jsonPrimitive.content shouldBe
+                "unknown"
             pages.associate { it.name to Files.readString(directory.resolve(it.name)) } shouldBe before
         }
     })

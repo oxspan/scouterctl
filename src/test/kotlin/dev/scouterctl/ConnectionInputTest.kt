@@ -34,7 +34,9 @@ class ConnectionInputTest :
 
         listOf("", "   ", "https://127.0.0.1:6100", "collector host").forEachIndexed { index, host ->
             test("invalid host form $index is rejected before credentials or connection") {
-                val result = ContractCli(tempdir().toPath()).run(listOf("doctor", "--user", "guest", "--host", host), null)
+                val result = ContractCli(
+                    tempdir().toPath(),
+                ).run(listOf("doctor", "--user", "guest", "--host", host), null)
                 result.exit shouldBe 2
                 result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "INVALID_ARGUMENT"
                 result.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldContain "--host"
@@ -52,15 +54,19 @@ class ConnectionInputTest :
             val result = ContractCli(tempdir().toPath()).run(listOf("doctor", "--user", "guest"), null)
             result.exit shouldBe 2
             result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "INVALID_ARGUMENT"
-            result.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldContain "SCOUTERCTL_PASSWORD"
+            result.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldContain
+                "SCOUTERCTL_PASSWORD"
             result.stderr shouldBe ""
         }
 
         test("Collector response timeout retains connection failure exit") {
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { listening ->
-                val result = ContractCli(tempdir().toPath()).run(listening.localPort, listOf("doctor", "--timeout-ms", "100"))
+                val result = ContractCli(
+                    tempdir().toPath(),
+                ).run(listening.localPort, listOf("doctor", "--timeout-ms", "100"))
                 result.exit shouldBe 5
-                result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "CONNECTION_FAILED"
+                result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe
+                    "CONNECTION_FAILED"
                 result.stderr shouldBe ""
             }
         }

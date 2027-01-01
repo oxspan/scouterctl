@@ -55,7 +55,10 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
                 put("durationsMatchOnlineXLogs", true)
             }.toString(),
         )
-        println("PASS: 6 service aggregates match HTTP scenarios and online durations; 5 summaries and 8 representative inspections")
+        println(
+            "PASS: 6 service aggregates match HTTP scenarios and online " +
+                "durations; 5 summaries and 8 representative inspections",
+        )
     }
 
     private fun verifyService(name: String, expected: Int, summary: ServiceSummary, online: List<XLogRecord>): Int {
@@ -96,14 +99,20 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
         val volume = summarize("requests", listOf("--include-text"))
         check(volume.services.first().serviceName == "/error" && volume.services.first().requests == 6)
         val limited = summarize("errors", listOf("--limit", "1", "--include-text"))
-        check(limited.truncated && limited.capturedRecords == 21 && limited.capturedErrors == 6 && limited.totalServices == 6)
+        check(
+            limited.truncated && limited.capturedRecords == 21 && limited.capturedErrors == 6 &&
+                limited.totalServices == 6,
+        )
         check(limited.services == summary.services.take(1))
         val structural = summarize("errors", emptyList())
         check(structural.services.all { it.serviceName == null } && !structural.textIncluded)
     }
 
     private fun summarize(sort: String, flags: List<String>): ServiceSummary {
-        val result = runOfflineCli(work, listOf("inspect", "summary", "--directory", directory.toString(), "--sort", sort) + flags)
+        val result = runOfflineCli(
+            work,
+            listOf("inspect", "summary", "--directory", directory.toString(), "--sort", sort) + flags,
+        )
         check(result.exit == 0 && result.stderr.isEmpty())
         Files.writeString(work.resolve("service-summary-$sort-${flags.size}.json"), result.output)
         return json.decodeFromJsonElement<ServiceSummaryDto>(result.data()).toModel()

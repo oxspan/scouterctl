@@ -17,7 +17,11 @@ fun inspectCapture(store: EvidenceRepository, txid: Long, includeText: Boolean):
     }
     val record = selected ?: throw OperationFailure(
         ErrorCode.NOT_FOUND,
-        if (manifest.executionComplete) "Transaction not found in capture" else "Transaction not present in partial capture",
+        if (manifest.executionComplete) {
+            "Transaction not found in capture"
+        } else {
+            "Transaction not present in partial capture"
+        },
     )
     val visible = if (includeText) {
         record
@@ -25,7 +29,9 @@ fun inspectCapture(store: EvidenceRepository, txid: Long, includeText: Boolean):
         record.copy(
             profile = record.profile?.let { profile ->
                 profile.copy(
-                    steps = profile.steps.map { step -> step.copy(sql = step.sql?.copy(statement = null, error = null)) },
+                    steps = profile.steps.map { step ->
+                        step.copy(sql = step.sql?.copy(statement = null, error = null))
+                    },
                     transaction = null,
                     detail = "structural-only; free text and binds omitted",
                 )

@@ -14,12 +14,26 @@ import java.nio.file.Files
 
 class TerminalInputTest :
     FunSpec({
-        test("native terminal saves and selects a connection then authenticates and queries without echoing the password") {
+        test(
+            "native terminal saves and selects a connection then authenticates " +
+                "and queries without echoing the password",
+        ) {
             val work = tempdir().toPath()
             val password = "terminal-secret-9Q!"
             WireFixture(expectedPassword = password).use { server ->
                 listOf(
-                    listOf("context", "add", "--name", "terminal", "--host", "127.0.0.1", "--port", server.port.toString(), "--user", "guest"),
+                    listOf(
+                        "context",
+                        "add",
+                        "--name",
+                        "terminal",
+                        "--host",
+                        "127.0.0.1",
+                        "--port",
+                        server.port.toString(),
+                        "--user",
+                        "guest",
+                    ),
                     listOf("context", "use", "--name", "terminal"),
                 ).forEach { args ->
                     TerminalCli(work, args).use { it.finish().exit shouldBe 0 }
@@ -47,7 +61,10 @@ class TerminalInputTest :
 
         test("native terminal rejects a wrong hidden password") {
             WireFixture(expectedPassword = "correct-terminal-password").use { server ->
-                TerminalCli(tempdir().toPath(), listOf("auth", "login", "--user", "guest", "--port", server.port.toString())).use { terminal ->
+                TerminalCli(
+                    tempdir().toPath(),
+                    listOf("auth", "login", "--user", "guest", "--port", server.port.toString()),
+                ).use { terminal ->
                     terminal.awaitPassword()
                     terminal.send("wrong-terminal-password\r")
                     val result = terminal.finish()
@@ -64,12 +81,16 @@ class TerminalInputTest :
                 terminal.send("\r")
                 val result = terminal.finish()
                 result.exit shouldBe 2
-                result.event()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe "Password input is empty"
+                result.event()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
+                    "Password input is empty"
             }
         }
 
         test("no-input suppresses a prompt even with a real terminal and interactive flag") {
-            TerminalCli(tempdir().toPath(), listOf("auth", "login", "--interactive", "--no-input", "--user", "guest")).use { terminal ->
+            TerminalCli(
+                tempdir().toPath(),
+                listOf("auth", "login", "--interactive", "--no-input", "--user", "guest"),
+            ).use { terminal ->
                 val result = terminal.finish()
                 result.exit shouldBe 2
                 result.output shouldNotContain "Collector password (hidden;"
@@ -80,7 +101,11 @@ class TerminalInputTest :
         test("environment password takes precedence over terminal prompting") {
             val password = "environment-terminal-secret"
             WireFixture(expectedPassword = password).use { server ->
-                TerminalCli(tempdir().toPath(), listOf("auth", "login", "--user", "guest", "--port", server.port.toString()), password).use { terminal ->
+                TerminalCli(
+                    tempdir().toPath(),
+                    listOf("auth", "login", "--user", "guest", "--port", server.port.toString()),
+                    password,
+                ).use { terminal ->
                     val result = terminal.finish()
                     result.exit shouldBe 0
                     result.output shouldNotContain "Collector password (hidden;"
@@ -97,7 +122,8 @@ class TerminalInputTest :
                 terminal.send(if (windows) "\u001a\r" else "\u0004")
                 val result = terminal.finish()
                 result.exit shouldBe 2
-                result.event()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe "Password input cancelled"
+                result.event()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
+                    "Password input cancelled"
             }
         }
 

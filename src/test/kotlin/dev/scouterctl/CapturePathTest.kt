@@ -36,18 +36,29 @@ class CapturePathTest :
         }
 
         for (includeProfiles in listOf(false, true)) {
-            test("new capture reports occupied destinations and invalid parents with include-profiles=$includeProfiles") {
+            test(
+                "new capture reports occupied destinations and invalid parents with include-profiles=$includeProfiles",
+            ) {
                 val work = tempdir().toPath()
                 val existing = Files.createDirectory(work.resolve("existing"))
                 val marker = Files.writeString(existing.resolve("marker"), "existing capture data")
                 val occupiedFile = Files.writeString(work.resolve("occupied-file"), "existing file")
                 val cli = ContractCli(work)
-                val args = listOf("capture") + evidenceWindow + if (includeProfiles) listOf("--include-profiles") else emptyList()
-                val occupied = "Capture destination already exists. Choose an unused path, or use --resume for a compatible capture."
+                val args =
+                    listOf("capture") + evidenceWindow +
+                        if (includeProfiles) listOf("--include-profiles") else emptyList()
+                val occupied = "Capture destination already exists. Choose an unused path, or use " +
+                    "--resume for a compatible capture."
 
                 WireFixture().use { server ->
-                    cli.run(server, args + listOf("--directory", "existing")).shouldFailWith(2, "INVALID_ARGUMENT", occupied)
-                    cli.run(server, args + listOf("--directory", "occupied-file")).shouldFailWith(2, "INVALID_ARGUMENT", occupied)
+                    cli.run(
+                        server,
+                        args + listOf("--directory", "existing"),
+                    ).shouldFailWith(2, "INVALID_ARGUMENT", occupied)
+                    cli.run(
+                        server,
+                        args + listOf("--directory", "occupied-file"),
+                    ).shouldFailWith(2, "INVALID_ARGUMENT", occupied)
                     cli.run(server, args + listOf("--directory", "missing-parent/capture")).shouldFailWith(
                         2,
                         "INVALID_ARGUMENT",

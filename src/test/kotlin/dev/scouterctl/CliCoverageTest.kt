@@ -19,7 +19,8 @@ class CliCoverageTest :
                     try {
                         process.waitFor(15, TimeUnit.SECONDS) shouldBe true
                         process.exitValue() shouldBe 0
-                        process.inputStream.bufferedReader().readText().trim() shouldBe "scouterctl ${BuildInfo.version}"
+                        process.inputStream.bufferedReader().readText().trim() shouldBe
+                            "scouterctl ${BuildInfo.version}"
                         process.errorStream.bufferedReader().readText() shouldBe ""
                         (Files.size(destination) > 0) shouldBe true
                         destination
