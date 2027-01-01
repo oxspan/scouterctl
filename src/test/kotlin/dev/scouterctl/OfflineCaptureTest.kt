@@ -68,18 +68,20 @@ class OfflineCaptureTest : FunSpec({
         }
     }
 
-    listOf(Fault.DISCONNECT, Fault.PROFILE_DISCONNECT).forEach { fault ->
+    mapOf(Fault.DISCONNECT to ErrorCode.IO_ERROR, Fault.PROFILE_DISCONNECT to ErrorCode.IO_ERROR,
+        Fault.EMPTY_CONTINUATION_ONCE to ErrorCode.PROTOCOL_ERROR).forEach { (fault, expectedFailure) ->
         test("interrupted $fault capture keeps committed pages and resumes profiles") {
             val work = tempdir().toPath()
             val directory = work.resolve("capture")
             val cli = ContractCli(work)
             WireFixture(fault).use { server ->
                 val args = listOf("capture", "--include-profiles", "--directory", directory.toString()) + evidenceWindow
-                cli.run(server, args).exit shouldBe 10
+                cli.run(server, args).exit shouldBe (if (expectedFailure == ErrorCode.PROTOCOL_ERROR) 6 else 10)
                 val checkpoint = EvidenceStore(directory).load()
-                checkpoint.pages.sumOf { it.records } shouldBe 2
+                checkpoint.pages.single().records shouldBe 2
+                checkpoint.cursor shouldBe Cursor(WireFixture.baseTime, WireFixture.ids[1].toString())
                 checkpoint.executionComplete shouldBe false
-                checkpoint.lastFailure shouldBe ErrorCode.IO_ERROR
+                checkpoint.lastFailure shouldBe expectedFailure
                 cli.run(server, args + "--resume").exit shouldBe 0
                 EvidenceStore(directory).load().pages.sumOf { it.records } shouldBe 3
             }

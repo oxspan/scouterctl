@@ -127,7 +127,8 @@ class CliContractTest : FunSpec({
     }
 
     mapOf(Fault.AUTH to 3, Fault.VERSION to 9, Fault.SESSION to 3,
-        Fault.MISSING_META to 6, Fault.INVALID_META to 6, Fault.STALLED_CURSOR to 6, Fault.DISCONNECT to 10)
+        Fault.MISSING_META to 6, Fault.INVALID_META to 6, Fault.STALLED_CURSOR to 6,
+        Fault.EMPTY_CONTINUATION_ONCE to 6, Fault.DISCONNECT to 10)
         .forEach { (fault, expectedExit) ->
             test("wire failure $fault returns exit $expectedExit without success completion") {
                 val cli = ContractCli(tempdir().toPath())
@@ -139,6 +140,38 @@ class CliContractTest : FunSpec({
                 }
             }
         }
+
+    test("empty first XLog page completes an empty capture") {
+        val work = tempdir().toPath()
+        val directory = work.resolve("empty")
+        WireFixture(Fault.EMPTY_XLOG).use { server ->
+            ContractCli(work).run(server, listOf("capture", "--directory", directory.toString()) + window).exit shouldBe 0
+            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
+            manifest.executionComplete shouldBe true
+            manifest.files.sumOf { it.records } shouldBe 0
+        }
+    }
+
+    test("empty continuation on resume preserves the transaction checkpoint for another attempt") {
+        val work = tempdir().toPath()
+        val directory = work.resolve("capture")
+        val cli = ContractCli(work)
+        val args = listOf("capture", "--directory", directory.toString(), "--max-pages", "1") + window
+        val manifest = directory.resolve("manifest.json")
+        WireFixture(Fault.EMPTY_CONTINUATION_ONCE).use { server ->
+            cli.run(server, args).exit shouldBe 8
+            val checkpoint = Files.readString(manifest)
+            val failed = cli.run(server, args + "--resume")
+            failed.exit shouldBe 6
+            failed.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
+                "Collector ended XLog results unexpectedly after reporting more records"
+            Files.readString(manifest) shouldBe checkpoint
+            cli.run(server, args + "--resume").exit shouldBe 0
+            val resumed = json.decodeFromString<CaptureManifestDto>(Files.readString(manifest)).toModel()
+            resumed.files.map { it.records } shouldBe listOf(2, 1)
+            resumed.executionComplete shouldBe true
+        }
+    }
 
     test("interrupted capture retains checkpoint and resumes on new connection") {
         val temp = tempdir().toPath()

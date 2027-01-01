@@ -31,6 +31,7 @@ enum class Fault {
     HISTORY_EMPTY, HISTORY_MALFORMED, HISTORY_TIME_TYPE, HISTORY_OUTSIDE, HISTORY_NAN, HISTORY_TARGET_DUPLICATE,
     COUNTER_MALFORMED, COUNTER_DUPLICATE, COUNTER_NAN, COUNTER_XML_DTD, COUNTER_EMPTY, COUNTER_CUSTOM,
     AGENT_OFFLINE, AGENT_NO_RESPONSE, AGENT_JVM_MALFORMED, AGENT_DUPLICATE,
+    EMPTY_XLOG, EMPTY_CONTINUATION_ONCE,
     NONE, STATUS_MALFORMED, CONFIG_MALFORMED, CONFIG_DUPLICATE, CONFIG_INVALID_VISIBLE, CONFIG_INVALID_AGENT_TEXT, VERSION, AUTH, SESSION, MISSING_META, INVALID_META, STALLED_CURSOR, DISCONNECT, EMPTY_OBJECTS,
     STRUCTURAL_ONLY, MISSING_TEXT, EMPTY_TEXT, MANY_SQL, TEXT_WRONG_TYPE, TEXT_WRONG_HASH, TEXT_DUPLICATE,
     TEXT_PACK, TEXT_DISCONNECT, TEXT_SESSION, XLOG_MISSING, XLOG_WRONG_ID,
@@ -43,6 +44,7 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
     private val server = ServerSocket(0, 8, InetAddress.getLoopbackAddress())
     val port: Int = server.localPort
     private val executor = Executors.newSingleThreadExecutor()
+    private var sentEmptyContinuation = false
     private var disconnected = false
     private var profileMissed = false
     private val releaseResponse = CountDownLatch(1)
@@ -304,7 +306,10 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                     disconnected = true
                                     break
                                 }
-                                val end = minOf(start + request.getInt("pageCount"), ids.size)
+                                val empty = fault == Fault.EMPTY_XLOG ||
+                                    (fault == Fault.EMPTY_CONTINUATION_ONCE && start > 0 && !sentEmptyContinuation)
+                                if (empty && start > 0) sentEmptyContinuation = true
+                                val end = if (empty) start else minOf(start + request.getInt("pageCount"), ids.size)
                                 for (index in start until end) send(output, XLogPack().apply {
                                     this.txid = ids[index]; gxid = Long.MIN_VALUE + 1; caller = 9007199254740993L
                                     objHash = 42; endTime = baseTime + index; elapsed = 30; service = 10
@@ -312,9 +317,9 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                     text1 = "secret-token"; ipaddr = byteArrayOf(127, 0, 0, 1)
                                 })
                                 if (fault != Fault.MISSING_META) send(output, MapPack().apply {
-                                    put("hasMore", end < ids.size)
-                                    put("lastXLogTime", if (fault == Fault.STALLED_CURSOR) 0L else baseTime)
-                                    put("lastTxid", if (fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])
+                                    put("hasMore", !empty && end < ids.size)
+                                    put("lastXLogTime", if (empty || fault == Fault.STALLED_CURSOR) 0L else baseTime)
+                                    put("lastTxid", if (empty || fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])
                                     if (fault == Fault.INVALID_META) put("hasMore", "not-a-boolean")
                                 })
                             }

@@ -184,6 +184,9 @@ class CollectorSource private constructor(private val socket: Socket, private va
         if (more && (records.isEmpty() || next.bucketTime == 0L || next.txid == "0" || next == cursor)) {
             throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Non-advancing XLog cursor")
         }
+        if (records.isEmpty() && cursor != Cursor() && next == Cursor()) {
+            throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Collector ended XLog results unexpectedly after reporting more records")
+        }
         val text = if (includeText) XLogPageText(
             dictionary(partitionDate, TextTypes.SERVICE, records.map { it.serviceHash }),
             dictionary(partitionDate, TextTypes.ERROR, records.map { it.errorHash }.filter { it != 0 }),
