@@ -19,7 +19,13 @@ class CollectorTimezoneTest :
                     val result = ContractCli(tempdir().toPath()).run(server, command)
                     result.exit shouldBe 0
                     result.stderr shouldBe ""
-                    val info = if (command.first() == "doctor") result.data() else result.data()["collector"]!!.jsonObject
+                    val info = if (command.first() ==
+                        "doctor"
+                    ) {
+                        result.data()
+                    } else {
+                        result.data()["collector"]!!.jsonObject
+                    }
                     val zone = info["timezone"]!!.jsonObject
                     zone["id"] shouldBe JsonPrimitive("Asia/Seoul")
                     zone["utcOffsetSeconds"] shouldBe JsonPrimitive(32400)
@@ -41,7 +47,10 @@ class CollectorTimezoneTest :
                 error["message"]!!.jsonPrimitive.content.contains("--timezone") shouldBe true
                 error["message"]!!.jsonPrimitive.content.contains("Asia/Seoul") shouldBe true
 
-                val alias = cli.run(server, listOf("xlog", "search") + evidenceWindow.map { if (it == "UTC") "Asia/Tokyo" else it })
+                val alias = cli.run(
+                    server,
+                    listOf("xlog", "search") + evidenceWindow.map { if (it == "UTC") "Asia/Tokyo" else it },
+                )
                 alias.exit shouldBe 0
                 alias.events.count { it["type"] == JsonPrimitive("record") } shouldBe 3
                 alias.events.first()["storageDateVerification"] shouldBe JsonPrimitive("unverified")
@@ -95,7 +104,8 @@ class CollectorTimezoneTest :
                         "--timezone", "UTC", "--object-hash", "42",
                     )
                     val args = if (export) {
-                        listOf("counter", "export", "--counter", "HeapUsed", "--directory", destination.toString()) + window.drop(2)
+                        listOf("counter", "export", "--counter", "HeapUsed", "--directory", destination.toString()) +
+                            window.drop(2)
                     } else {
                         listOf("counter", "history", "--counter", "HeapUsed") + window
                     }
@@ -140,18 +150,43 @@ class CollectorTimezoneTest :
                     )
                     val args = when (command) {
                         "capture" -> listOf("capture", "--directory", destination.toString()) + evidenceWindow
-                        "profile capture" -> listOf("capture", "--include-profiles", "--directory", destination.toString()) + evidenceWindow
+
+                        "profile capture" -> listOf(
+                            "capture",
+                            "--include-profiles",
+                            "--directory",
+                            destination.toString(),
+                        ) +
+                            evidenceWindow
+
                         "counter history" -> listOf("counter", "history", "--counter", "HeapUsed") + window
-                        else -> listOf("counter", "export", "--counter", "HeapUsed", "--directory", destination.toString()) + window.drop(2)
+
+                        else -> listOf(
+                            "counter",
+                            "export",
+                            "--counter",
+                            "HeapUsed",
+                            "--directory",
+                            destination.toString(),
+                        ) +
+                            window.drop(2)
                     }
                     val result = ContractCli(work).run(server, args)
                     result.exit shouldBe 0
-                    for (event in if (command == "counter history") listOf(result.events.first(), result.events.last()) else result.events) {
+                    for (event in if (command ==
+                        "counter history"
+                    ) {
+                        listOf(result.events.first(), result.events.last())
+                    } else {
+                        result.events
+                    }) {
                         event["timezoneCheck"]!!.jsonObject["status"] shouldBe JsonPrimitive("unavailable")
                         event["storageDateVerification"] shouldBe JsonPrimitive("unverified")
                     }
                     if (command != "counter history") {
-                        val manifest = Json.parseToJsonElement(Files.readString(destination.resolve("manifest.json"))).jsonObject
+                        val manifest = Json.parseToJsonElement(
+                            Files.readString(destination.resolve("manifest.json")),
+                        ).jsonObject
                         manifest.containsKey("timezoneCheck") shouldBe false
                         manifest["timezoneVerification"] shouldBe JsonPrimitive("operator-declared")
                     }

@@ -27,7 +27,10 @@ import java.security.MessageDigest
 
 class CaptureComparisonTest :
     FunSpec({
-        test("offline comparison reports after-minus-before metrics and one-sided observations without changing captures") {
+        test(
+            "offline comparison reports after-minus-before metrics and one-sided " +
+                "observations without changing captures",
+        ) {
             val work = tempdir().toPath()
             val before = comparisonFixture(work, true)
             val after = comparisonFixture(work, false)
@@ -92,7 +95,8 @@ class CaptureComparisonTest :
             comparison.services.size shouldBe 1
             comparison.services.single().delta shouldBe ServiceDelta(0, 0, 0.0, 0, 0.0, 0)
             comparison.services.single().before!!.serviceName shouldBe "/checkout-한글-café"
-            comparison.warnings shouldBe listOf(ComparisonWarning.TRAFFIC_COVERAGE_UNVERIFIED, ComparisonWarning.OVERLAPPING_WINDOWS)
+            comparison.warnings shouldBe
+                listOf(ComparisonWarning.TRAFFIC_COVERAGE_UNVERIFIED, ComparisonWarning.OVERLAPPING_WINDOWS)
         }
 
         test("scope differences and partial captures remain explicit with partial exit") {
@@ -135,7 +139,13 @@ class CaptureComparisonTest :
             replaceComparisonRows(
                 after,
                 comparisonRows(after).map {
-                    if (it.xlog.elapsed == 600) it.copy(profileStatus = ProfileAvailability.UNAVAILABLE, profile = null) else it
+                    if (it.xlog.elapsed ==
+                        600
+                    ) {
+                        it.copy(profileStatus = ProfileAvailability.UNAVAILABLE, profile = null)
+                    } else {
+                        it
+                    }
                 },
             )
             val result = compareCli(work)
@@ -152,7 +162,9 @@ class CaptureComparisonTest :
         }
 
         listOf(false, true).forEach { withinCapture ->
-            test("conflicting service identities suppress deltas even without text output withinCapture=$withinCapture") {
+            test(
+                "conflicting service identities suppress deltas even without text output withinCapture=$withinCapture",
+            ) {
                 val work = tempdir().toPath()
                 comparisonFixture(work, true)
                 val after = comparisonFixture(work, false)
@@ -160,7 +172,14 @@ class CaptureComparisonTest :
                     after,
                     comparisonRows(after).mapIndexed { index, row ->
                         if (row.xlog.serviceHash == 10 && (!withinCapture || index == 0)) {
-                            row.copy(profile = row.profile!!.copy(transaction = ProfileTransaction("available", DictionaryText(10, "/private-different-name"))))
+                            row.copy(
+                                profile = row.profile!!.copy(
+                                    transaction = ProfileTransaction(
+                                        "available",
+                                        DictionaryText(10, "/private-different-name"),
+                                    ),
+                                ),
+                            )
                         } else {
                             row
                         }
@@ -197,7 +216,12 @@ class CaptureComparisonTest :
             val work = tempdir().toPath()
             comparisonFixture(work, true)
             val after = comparisonFixture(work, false)
-            replaceComparisonRows(after, comparisonRows(after).map { it.copy(profile = it.profile!!.copy(transaction = null)) })
+            replaceComparisonRows(
+                after,
+                comparisonRows(after).map {
+                    it.copy(profile = it.profile!!.copy(transaction = null))
+                },
+            )
             val store = EvidenceStore(after)
             store.save(store.load().copy(textIncluded = false))
             compareCli(work).exit shouldBe 0

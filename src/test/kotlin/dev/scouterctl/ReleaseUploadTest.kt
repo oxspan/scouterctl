@@ -54,7 +54,12 @@ private class UploadFixture(val work: Path) {
     private val bin = Files.createDirectory(work.resolve("bin"))
     init {
         val scripts = Files.createDirectories(work.resolve(".github/scripts"))
-        for (name in listOf("upload-release.sh", "verify-release-files.sh")) Files.copy(Path.of(".github/scripts", name), scripts.resolve(name))
+        for (name in listOf(
+            "upload-release.sh",
+            "verify-release-files.sh",
+        )) {
+            Files.copy(Path.of(".github/scripts", name), scripts.resolve(name))
+        }
         Files.writeString(work.resolve("version.txt"), "1.0.0\n")
         Files.writeString(work.resolve(".release-please-manifest.json"), "{\".\":\"1.0.0\"}")
         for (name in listOf("scouterctl-1.0.0-linux-x64.zip", "scouterctl-1.0.0-windows-x64.zip")) {
@@ -65,7 +70,12 @@ private class UploadFixture(val work: Path) {
             }
         }
         val names = listOf("scouterctl-1.0.0-linux-x64.zip", "scouterctl-1.0.0-windows-x64.zip")
-        Files.writeString(packages.resolve("SHA256SUMS"), names.joinToString("") { "${sha256(Files.readAllBytes(packages.resolve(it)))}  $it\n" })
+        Files.writeString(
+            packages.resolve("SHA256SUMS"),
+            names.joinToString("") {
+                "${sha256(Files.readAllBytes(packages.resolve(it)))}  $it\n"
+            },
+        )
         Files.writeString(
             bin.resolve("gh"),
             """
@@ -82,7 +92,11 @@ private class UploadFixture(val work: Path) {
               download)
                 shift
                 while (( ${'$'}# )); do
-                  case ${'$'}1 in --pattern) asset=${'$'}2; shift 2;; --dir) destination=${'$'}2; shift 2;; *) exit 2;; esac
+                  case ${'$'}1 in
+                      --pattern) asset=${'$'}2; shift 2;;
+                      --dir) destination=${'$'}2; shift 2;;
+                      *) exit 2;;
+                      esac
                 done
                 cp "${'$'}FAKE_ROOT/remote/${'$'}asset" "${'$'}destination/${'$'}asset" ;;
               upload) shift; cp "${'$'}1" "${'$'}FAKE_ROOT/remote/${'$'}1" ;;
@@ -94,7 +108,12 @@ private class UploadFixture(val work: Path) {
     }
     fun packageFiles() = bytes(packages)
     fun remoteFiles() = bytes(remote)
-    private fun bytes(directory: Path) = Files.list(directory).use { paths -> paths.toList().associate { it.fileName.toString() to Files.readAllBytes(it).toList() } }
+    private fun bytes(directory: Path) = Files.list(directory).use { paths ->
+        paths.toList().associate {
+            it.fileName.toString() to
+                Files.readAllBytes(it).toList()
+        }
+    }
     fun run(sha: String = "0".repeat(40)): Int {
         val process = ProcessBuilder("bash", ".github/scripts/upload-release.sh").directory(work.toFile()).apply {
             environment()["PATH"] = bin.toString() + ":" + environment()["PATH"]

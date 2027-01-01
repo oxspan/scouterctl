@@ -1,6 +1,12 @@
 package dev.scouterctl.core
 
-data class AgentIdentity(val objHash: Int, val objName: String, val objType: String, val alive: Boolean, val version: String)
+data class AgentIdentity(
+    val objHash: Int,
+    val objName: String,
+    val objType: String,
+    val alive: Boolean,
+    val version: String,
+)
 
 data class AgentJvm(
     val javaVersion: String,

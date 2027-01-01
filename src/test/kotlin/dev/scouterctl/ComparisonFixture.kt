@@ -27,7 +27,23 @@ internal fun comparisonFixture(work: Path, before: Boolean): Path {
         EvidenceRecord(
             XLogRecord(id, "0", "0", from + index, 42, hash, elapsed, error),
             ProfileAvailability.AVAILABLE,
-            ProfileRecord(id, emptyList(), transaction = ProfileTransaction("available", DictionaryText(hash, if (hash == 10) "/checkout-한글-café" else "/service-$hash"))),
+            ProfileRecord(
+                id,
+                emptyList(),
+                transaction = ProfileTransaction(
+                    "available",
+                    DictionaryText(
+                        hash,
+                        if (hash ==
+                            10
+                        ) {
+                            "/checkout-한글-café"
+                        } else {
+                            "/service-$hash"
+                        },
+                    ),
+                ),
+            ),
         )
     }
     store.save(
@@ -60,4 +76,15 @@ internal fun replaceComparisonRows(directory: Path, rows: List<EvidenceRecord>) 
     )
 }
 
-internal fun compareCli(work: Path, flags: List<String> = emptyList()): Outcome = ContractCli(work).run(listOf("inspect", "compare", "--before", work.resolve("before").toString(), "--after", work.resolve("after").toString()) + flags, null)
+internal fun compareCli(work: Path, flags: List<String> = emptyList()): Outcome = ContractCli(work).run(
+    listOf(
+        "inspect",
+        "compare",
+        "--before",
+        work.resolve("before").toString(),
+        "--after",
+        work.resolve("after").toString(),
+    ) +
+        flags,
+    null,
+)

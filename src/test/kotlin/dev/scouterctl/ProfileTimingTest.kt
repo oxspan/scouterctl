@@ -21,7 +21,9 @@ class ProfileTimingTest :
             WireFixture(Fault.PROFILE_NETWORK).use { server ->
                 val result = cli.run(server, profile)
                 result.exit shouldBe 0
-                val steps = result.data()["steps"]!!.jsonArray.map { it.jsonObject }.associateBy { it["type"]!!.jsonPrimitive.content }
+                val steps = result.data()["steps"]!!.jsonArray.map {
+                    it.jsonObject
+                }.associateBy { it["type"]!!.jsonPrimitive.content }
                 steps.getValue("HASHED_MESSAGE")["startTimeMs"] shouldBe JsonPrimitive(0)
                 steps.getValue("SQL3")["startTimeMs"] shouldBe JsonPrimitive(350)
                 steps.getValue("SQL3")["sql"]!!.jsonObject["elapsedMs"] shouldBe JsonPrimitive(7)
@@ -32,7 +34,8 @@ class ProfileTimingTest :
                 )) {
                     val step = steps.getValue(type)
                     step["parent"] shouldBe JsonPrimitive(1)
-                    listOf(step["startTimeMs"], step["elapsedMs"], step["errorHash"]) shouldBe timing.map(::JsonPrimitive)
+                    listOf(step["startTimeMs"], step["elapsedMs"], step["errorHash"]) shouldBe
+                        timing.map(::JsonPrimitive)
                     step.containsKey("target") shouldBe false
                 }
                 val control = steps.getValue("CONTROL")
@@ -49,9 +52,13 @@ class ProfileTimingTest :
             WireFixture(Fault.PROFILE_NETWORK).use { server ->
                 val result = cli.run(server, profile + "--include-text")
                 result.exit shouldBe 0
-                val steps = result.data()["steps"]!!.jsonArray.map { it.jsonObject }.associateBy { it["type"]!!.jsonPrimitive.content }
-                steps.getValue("SOCKET")["target"] shouldBe Json.parseToJsonElement("""{"address":"192.0.2.17","port":443}""")
-                steps.getValue("APICALL")["target"] shouldBe Json.parseToJsonElement("""{"address":"internal-target.example:9443"}""")
+                val steps = result.data()["steps"]!!.jsonArray.map {
+                    it.jsonObject
+                }.associateBy { it["type"]!!.jsonPrimitive.content }
+                steps.getValue("SOCKET")["target"] shouldBe
+                    Json.parseToJsonElement("""{"address":"192.0.2.17","port":443}""")
+                steps.getValue("APICALL")["target"] shouldBe
+                    Json.parseToJsonElement("""{"address":"internal-target.example:9443"}""")
                 steps.getValue("APICALL2").containsKey("target") shouldBe false
                 result.output shouldNotContain "private-control-message"
             }
@@ -61,7 +68,9 @@ class ProfileTimingTest :
             val work = tempdir().toPath()
             val directory = work.resolve("capture")
             WireFixture(Fault.PROFILE_NETWORK).use { server ->
-                val args = listOf("capture", "--include-profiles", "--include-text", "--directory", directory.toString()) + evidenceWindow
+                val args =
+                    listOf("capture", "--include-profiles", "--include-text", "--directory", directory.toString()) +
+                        evidenceWindow
                 val capture = ContractCli(work).run(server, args)
                 capture.exit shouldBe 0
                 capture.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.capture/v3")
@@ -69,7 +78,11 @@ class ProfileTimingTest :
                 val record = Json.parseToJsonElement(Files.readAllLines(directory.resolve(page)).first()).jsonObject
                 val steps = record["profile"]!!.jsonObject["steps"]!!.jsonArray
                 steps.map { it.jsonObject.keys }.distinct() shouldBe listOf(setOf("type", "order", "sql"))
-                val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", txid, "--include-text"))
+                val result =
+                    runOfflineCli(
+                        work,
+                        listOf("inspect", "--directory", directory.toString(), "--txid", txid, "--include-text"),
+                    )
                 result.exit shouldBe 0
                 result.output shouldNotContain "internal-target.example"
                 result.output shouldNotContain "192.0.2.17"

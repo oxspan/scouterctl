@@ -58,6 +58,9 @@ internal fun requireCaptureSchema(content: String, vararg supported: String) {
     val manifest = json.parseToJsonElement(content) as? JsonObject
     val version = manifest?.get("schemaVersion") as? JsonPrimitive
     if (version?.isString != true || version.content !in supported) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema; expected ${supported.joinToString(" or ")}")
+        throw OperationFailure(
+            ErrorCode.INVALID_ARGUMENT,
+            "Unsupported capture schema; expected ${supported.joinToString(" or ")}",
+        )
     }
 }

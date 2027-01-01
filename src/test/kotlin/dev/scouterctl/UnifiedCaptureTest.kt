@@ -23,7 +23,9 @@ class UnifiedCaptureTest :
         test("missing, contradictory and unsupported options cannot turn an invalid header into a checkpoint") {
             val dir = tempdir().toPath()
             val store = EvidenceStore(dir)
-            store.save(EvidenceManifest(source = portSource, endpoint = "memory", query = portQuery, textIncluded = true))
+            store.save(
+                EvidenceManifest(source = portSource, endpoint = "memory", query = portQuery, textIncluded = true),
+            )
             val file = dir.resolve("manifest.json")
             val root = Json.parseToJsonElement(Files.readString(file)).jsonObject
             val options = root.getValue("options").jsonObject
@@ -57,13 +59,18 @@ class UnifiedCaptureTest :
                     "names" to listOf("--include-service-names"),
                 )) {
                     val dir = root.resolve(name)
-                    val args = listOf("capture", "--directory", dir.toString(), "--max-pages", "1") + evidenceWindow + flags
+                    val args =
+                        listOf("capture", "--directory", dir.toString(), "--max-pages", "1") + evidenceWindow + flags
                     val first = cli.run(server, args)
                     first.exit shouldBe 8
                     val file = dir.resolve("manifest.json")
                     val before = Files.readString(file)
                     val other = if (flags.isEmpty()) listOf("--include-profiles") else emptyList()
-                    cli.run(server, listOf("capture", "--resume", "--directory", dir.toString()) + evidenceWindow + other).exit shouldBe 2
+                    cli.run(
+                        server,
+                        listOf("capture", "--resume", "--directory", dir.toString()) + evidenceWindow + other,
+                    ).exit shouldBe
+                        2
                     Files.readString(file) shouldBe before
                     cli.run(server, args + "--resume").exit shouldBe 0
                     for (raw in listOf(before, Files.readString(file))) {
@@ -76,14 +83,16 @@ class UnifiedCaptureTest :
                         options["includeProfiles"] shouldBe JsonPrimitive(name == "profiles")
                         options["includeServiceNames"] shouldBe JsonPrimitive(name == "names")
                         options["includeText"] shouldBe JsonPrimitive(false)
-                        manifest.getValue("checkpoint").jsonObject["executionComplete"] shouldBe JsonPrimitive(raw != before)
+                        manifest.getValue("checkpoint").jsonObject["executionComplete"] shouldBe
+                            JsonPrimitive(raw != before)
                         val pages = manifest.getValue("pages").jsonArray
                         pages.size shouldBe if (raw == before) 1 else 2
                         val path = dir.resolve(pages.first().jsonObject.getValue("name").jsonPrimitive.content)
                         val row = Json.parseToJsonElement(Files.readAllLines(path).first()).jsonObject
                         row.containsKey("schemaVersion") shouldBe false
                         row.getValue("xlog").jsonObject["cpu"] shouldBe JsonPrimitive(7)
-                        row["profileStatus"] shouldBe JsonPrimitive(if (name == "profiles") "available" else "not-requested")
+                        row["profileStatus"] shouldBe
+                            JsonPrimitive(if (name == "profiles") "available" else "not-requested")
                         row.containsKey("serviceName") shouldBe (name == "names")
                     }
                 }

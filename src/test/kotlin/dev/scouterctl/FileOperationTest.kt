@@ -29,7 +29,8 @@ class FileOperationTest :
             test("local I/O identifies $category without disclosing paths or filesystem messages") {
                 val failure = shouldThrow<OperationFailure> { fileOperation<Unit> { throw cause } }
                 failure.code shouldBe ErrorCode.IO_ERROR
-                failure.message shouldBe "Local file I/O failed ($category); check the path, permissions and available disk space"
+                failure.message shouldBe
+                    "Local file I/O failed ($category); check the path, permissions and available disk space"
                 failure.message!! shouldNotContain secret
             }
         }

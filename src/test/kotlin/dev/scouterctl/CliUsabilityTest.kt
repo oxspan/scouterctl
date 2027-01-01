@@ -43,7 +43,9 @@ class CliUsabilityTest :
             HelpCase(listOf("counter", "history"), listOf("--counter", "--date", "--object-hash"), "--directory"),
             HelpCase(listOf("inspect", "compare"), listOf("--before", "--after"), "--host"),
         )) {
-            test("${case.words.joinToString(" ")} help identifies its required options and excludes unrelated options") {
+            test(
+                "${case.words.joinToString(" ")} help identifies its required options and excludes unrelated options",
+            ) {
                 val result = helpOutput(tempdir().toPath(), case.words + "--help")
                 result.exit shouldBe 0
                 result.stderr shouldBe ""
@@ -68,7 +70,10 @@ class CliUsabilityTest :
             val result = helpOutput(tempdir().toPath(), listOf("counter", "--help"))
             result.exit shouldBe 0
             result.output shouldContain "scouterctl counter COMMAND"
-            for (subcommand in listOf("list", "get", "history", "export")) result.output shouldContain "counter $subcommand"
+            for (subcommand in listOf("list", "get", "history", "export")) {
+                result.output shouldContain
+                    "counter $subcommand"
+            }
             result.output shouldNotContain "--directory"
             result.output shouldNotContain "agent status"
         }

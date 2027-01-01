@@ -61,7 +61,8 @@ class ContextCliTest :
                     cli.run(listOf("doctor", "--context", "missing")).exit shouldBe 2
                     cli.run(listOf("context", "list"), null).data()["current"]!!.jsonPrimitive.content shouldBe "other"
                     Files.readString(work.resolve("config.json")) shouldNotContain "fixture-password"
-                    Files.readString(work.resolve("config.json")) shouldNotContain scouter.util.CipherUtil.sha256("fixture-password")
+                    Files.readString(work.resolve("config.json")) shouldNotContain
+                        scouter.util.CipherUtil.sha256("fixture-password")
                 }
             }
         }
@@ -101,11 +102,15 @@ class ContextCliTest :
                 Files.readString(work.resolve("config.json")) shouldBe raw
             }
             WireFixture().use { server ->
-                cli.run(listOf("doctor", "--host", "127.0.0.1", "--port", server.port.toString(), "--user", "guest")).exit shouldBe 0
+                cli.run(
+                    listOf("doctor", "--host", "127.0.0.1", "--port", server.port.toString(), "--user", "guest"),
+                ).exit shouldBe
+                    0
             }
             val offline = cli.run(listOf("inspect"), null)
             offline.exit shouldBe 2
-            offline.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe "Missing --directory"
+            offline.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
+                "Missing --directory"
         }
 
         test("login and interactive opt-in never read piped input and no-input wins") {

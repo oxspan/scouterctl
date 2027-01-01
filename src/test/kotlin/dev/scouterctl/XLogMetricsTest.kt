@@ -47,7 +47,11 @@ class XLogMetricsTest :
         test("resuming v1 and v3 keeps new pages readable by legacy readers without synthesizing zeros") {
             val work = tempdir().toPath()
             val source = MemorySource({
-                XLogPage(listOf(portRow(1).copy(metrics = XLogMetrics(3, 13, 2, 17, 0))), Cursor(portQuery.from + 1, "1"), false)
+                XLogPage(
+                    listOf(portRow(1).copy(metrics = XLogMetrics(3, 13, 2, 17, 0))),
+                    Cursor(portQuery.from + 1, "1"),
+                    false,
+                )
             })
             val options = CaptureOptions(true, 1, "memory")
             val transactions = CaptureStore(work.resolve("transactions"))
@@ -59,7 +63,15 @@ class XLogMetricsTest :
             json.decodeFromString<XLogRecordDto>(row).toModel().metrics shouldBe null
             val profiles = EvidenceStore(work.resolve("profiles"))
             profiles.create()
-            profiles.save(EvidenceManifest(legacyProfiles = LegacyProfiles.RESUMABLE, source = portSource, endpoint = "memory", query = portQuery, textIncluded = false))
+            profiles.save(
+                EvidenceManifest(
+                    legacyProfiles = LegacyProfiles.RESUMABLE,
+                    source = portSource,
+                    endpoint = "memory",
+                    query = portQuery,
+                    textIncluded = false,
+                ),
+            )
             val v3 = captureEvidence(source, portQuery, options, profiles)
             v3.toLegacyDto().schemaVersion shouldBe "scouterctl.capture/v3"
             profiles.readPage(v3, 0).single().xlog.metrics shouldBe null

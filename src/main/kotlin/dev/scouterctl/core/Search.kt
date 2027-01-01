@@ -8,7 +8,11 @@ data class EvidenceFilter(
     val serviceName: String? = null,
 )
 
-data class SearchRecord(val xlog: XLogRecord, val profileStatus: ProfileAvailability, val service: DictionaryText? = null)
+data class SearchRecord(
+    val xlog: XLogRecord,
+    val profileStatus: ProfileAvailability,
+    val service: DictionaryText? = null,
+)
 
 data class EvidenceSummary(
     val capturedRecords: Int,

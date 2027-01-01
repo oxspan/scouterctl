@@ -58,7 +58,12 @@ class UnicodeCliTest :
             store.create()
             val name = "/결제 #1 \\\"주문\\\" 🚀<GET>"
             val xlog = XLogRecord("42", "0", "0", 1793491200001L, 42, 10, 123, 0)
-            val profile = ProfileRecord("42", emptyList(), transaction = ProfileTransaction("available", DictionaryText(10, name)))
+            val profile =
+                ProfileRecord(
+                    "42",
+                    emptyList(),
+                    transaction = ProfileTransaction("available", DictionaryText(10, name)),
+                )
             val page = store.writePage(0, listOf(EvidenceRecord(xlog, ProfileAvailability.AVAILABLE, profile)))
             store.save(
                 EvidenceManifest(
@@ -71,7 +76,9 @@ class UnicodeCliTest :
                 ),
             )
             val original = Files.readString(directory.resolve(page.name))
-            val found = cli.json(listOf("inspect", "search", "--directory", "캡처 자료", "--service-name", name, "--include-text"))
+            val found = cli.json(
+                listOf("inspect", "search", "--directory", "캡처 자료", "--service-name", name, "--include-text"),
+            )
             found.exit shouldBe 0
             val data = found.data()
             data["summary"]!!.jsonObject["matchedRecords"]!!.jsonPrimitive.int shouldBe 1

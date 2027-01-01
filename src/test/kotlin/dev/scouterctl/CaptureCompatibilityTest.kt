@@ -15,7 +15,9 @@ class CaptureCompatibilityTest :
             val directory = work.resolve("capture")
             WireFixture().use { server ->
                 val cli = ContractCli(work)
-                val args = listOf("capture", "--include-profiles", "--directory", directory.toString(), "--max-pages", "1") + evidenceWindow
+                val args =
+                    listOf("capture", "--include-profiles", "--directory", directory.toString(), "--max-pages", "1") +
+                        evidenceWindow
                 cli.run(server, args).exit shouldBe 8
                 val store = EvidenceStore(directory)
                 val manifest = store.load()
@@ -32,7 +34,12 @@ class CaptureCompatibilityTest :
         test("offline inspection rejects missing malformed and future schema before reading records") {
             val work = tempdir().toPath()
             val directory = Files.createDirectory(work.resolve("capture"))
-            for (content in listOf("{}", "[]", """{"schemaVersion":3}""", """{"schemaVersion":"scouterctl.capture/v999"}""")) {
+            for (content in listOf(
+                "{}",
+                "[]",
+                """{"schemaVersion":3}""",
+                """{"schemaVersion":"scouterctl.capture/v999"}""",
+            )) {
                 Files.writeString(directory.resolve("manifest.json"), content)
                 val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", "1"))
                 result.exit shouldBe 2
@@ -47,7 +54,10 @@ class CaptureCompatibilityTest :
             val content = """{"schemaVersion":"scouterctl.capture/v999"}"""
             Files.writeString(directory.resolve("manifest.json"), content)
             WireFixture().use { server ->
-                val result = ContractCli(work).run(server, listOf("capture", "--resume", "--directory", directory.toString()) + evidenceWindow)
+                val result = ContractCli(work).run(
+                    server,
+                    listOf("capture", "--resume", "--directory", directory.toString()) + evidenceWindow,
+                )
                 result.exit shouldBe 2
                 result.output shouldContain "Unsupported capture schema"
                 captureBytes(directory) shouldBe mapOf("manifest.json" to content)

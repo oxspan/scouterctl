@@ -17,7 +17,9 @@ class RealtimeCountersTest :
             WireFixture().use { server ->
                 val result = cli.run(server, listOf("counter", "list", "--object-hash", "42"))
                 result.exit shouldBe 0
-                val counters = result.data()["counters"]!!.jsonArray.map { it.jsonObject }.associateBy { it["name"]!!.jsonPrimitive.content }
+                val counters = result.data()["counters"]!!.jsonArray.map {
+                    it.jsonObject
+                }.associateBy { it["name"]!!.jsonPrimitive.content }
                 counters.keys.toList() shouldBe listOf("GcCount", "HeapUsed", "ProcCpu", "pluginCounter", "pluginText")
                 counters.getValue("HeapUsed")["value"] shouldBe JsonPrimitive("9007199254740993")
                 counters.getValue("HeapUsed")["unit"] shouldBe JsonPrimitive("MB")
@@ -47,7 +49,10 @@ class RealtimeCountersTest :
             test("known counters remain unavailable with $fault") {
                 val cli = ContractCli(tempdir().toPath())
                 WireFixture(fault).use { server ->
-                    val result = cli.run(server, listOf("counter", "get", "--object-hash", "42", "--counter", "HeapUsed"))
+                    val result = cli.run(
+                        server,
+                        listOf("counter", "get", "--object-hash", "42", "--counter", "HeapUsed"),
+                    )
                     result.exit shouldBe 0
                     val counter = result.data()["counters"]!!.jsonArray.single().jsonObject
                     counter["value"] shouldBe JsonNull
@@ -74,7 +79,12 @@ class RealtimeCountersTest :
         }
         test("counter reads reject malformed lists, duplicates, nonfinite numbers and XML entities") {
             val cli = ContractCli(tempdir().toPath())
-            for (fault in listOf(Fault.COUNTER_MALFORMED, Fault.COUNTER_DUPLICATE, Fault.COUNTER_NAN, Fault.COUNTER_XML_DTD)) {
+            for (fault in listOf(
+                Fault.COUNTER_MALFORMED,
+                Fault.COUNTER_DUPLICATE,
+                Fault.COUNTER_NAN,
+                Fault.COUNTER_XML_DTD,
+            )) {
                 WireFixture(fault).use { server ->
                     val result = cli.run(server, listOf("counter", "list", "--object-hash", "42"))
                     result.exit shouldBe 6

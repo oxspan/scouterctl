@@ -39,7 +39,9 @@ class XLogTextTest :
                     result.exit shouldBe 0
                     result.stderr shouldBe ""
                     result.events.last()["type"] shouldBe JsonPrimitive("complete")
-                    val rows = result.events.filter { it["type"] == JsonPrimitive("record") }.map { it["data"]!!.jsonObject }
+                    val rows = result.events.filter {
+                        it["type"] == JsonPrimitive("record")
+                    }.map { it["data"]!!.jsonObject }
                     rows.map { it["txid"] } shouldBe WireFixture.ids.map { JsonPrimitive(it.toString()) }
                     val service = if (fault == Fault.NONE) {
                         """{"hash":10,"text":"/fixture<GET>","status":"resolved"}"""

@@ -14,7 +14,11 @@ data class CounterReadingDto(
 )
 
 @Serializable
-data class RealtimeCountersDto(val collector: ServerInfoDto, val agent: AgentIdentityDto, val counters: List<CounterReadingDto>)
+data class RealtimeCountersDto(
+    val collector: ServerInfoDto,
+    val agent: AgentIdentityDto,
+    val counters: List<CounterReadingDto>,
+)
 
 fun RealtimeCounters.toDto(source: ServerInfo): RealtimeCountersDto = RealtimeCountersDto(
     source.toDto(),

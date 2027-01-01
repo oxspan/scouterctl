@@ -22,8 +22,9 @@ class CaptureWriteTest :
                 val directory = work.resolve("capture")
                 val cli = ContractCli(work)
                 WireFixture().use { server ->
-                    val args = listOf("capture", "--directory", directory.toString(), "--max-pages", "1") + evidenceWindow +
-                        if (includeProfiles) listOf("--include-profiles") else emptyList()
+                    val args =
+                        listOf("capture", "--directory", directory.toString(), "--max-pages", "1") + evidenceWindow +
+                            if (includeProfiles) listOf("--include-profiles") else emptyList()
                     cli.run(server, args).exit shouldBe 8
                     val manifest = directory.resolve("manifest.json")
                     val before = Files.readString(manifest)
@@ -37,7 +38,10 @@ class CaptureWriteTest :
                 }
             }
 
-            test("denied checkpoint replacement preserves committed bytes and identifies local I/O with include-profiles=$includeProfiles") {
+            test(
+                "denied checkpoint replacement preserves committed bytes and " +
+                    "identifies local I/O with include-profiles=$includeProfiles",
+            ) {
                 val work = tempdir().toPath()
                 val directory = work.resolve("capture")
                 val cli = ContractCli(work)
@@ -56,7 +60,10 @@ class CaptureWriteTest :
                 val checkFailure = {
                     val failure = shouldThrow<OperationFailure> { save() }
                     failure.code shouldBe ErrorCode.IO_ERROR
-                    failure.message shouldBe "Local file I/O failed (AccessDeniedException); check the path, permissions and available disk space. After resolving the file error, retry the same capture with --resume"
+                    failure.message shouldBe
+                        "Local file I/O failed (AccessDeniedException); check the path, " +
+                        "permissions and available disk space. After resolving the file " +
+                        "error, retry the same capture with --resume"
                     Files.readString(manifest) shouldBe before
                     Files.exists(partial) shouldBe true
                 }

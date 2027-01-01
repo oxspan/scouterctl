@@ -19,7 +19,9 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
     }
     check(previousVersion != version) { "Lifecycle check needs two distinct versions" }
     val previousLibraries = ZipFile(previousFile.toFile()).use { zip ->
-        zip.entries().asSequence().filter { !it.isDirectory && "/lib/" in it.name }.map { it.name.substringAfter("/lib/") }.toSet()
+        zip.entries().asSequence().filter {
+            !it.isDirectory && "/lib/" in it.name
+        }.map { it.name.substringAfter("/lib/") }.toSet()
     }
     val previous = readCommandArchive(previousFile, previousVersion, previousLibraries)
     val root = Files.createTempDirectory("scouterctl-lifecycle-")
@@ -39,7 +41,9 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         val configBytes = Files.readAllBytes(config).toList()
         val dataBytes = Files.readAllBytes(sentinel).toList()
         check(selectedVersion(fresh, root, user, windows) == "scouterctl $version")
-        val listed = json.parseToJsonElement(command(executable(fresh), user, listOf("context", "list"), config)).jsonObject
+        val listed = json.parseToJsonElement(
+            command(executable(fresh), user, listOf("context", "list"), config),
+        ).jsonObject
         check(listed["data"]!!.jsonObject["current"]!!.jsonPrimitive.content == "운영_서울")
         check(Files.readAllBytes(config).toList() == configBytes)
         check(selectedVersion(old, root, user, windows) == "scouterctl $previousVersion")
@@ -72,7 +76,9 @@ private fun selectedVersion(path: Path, root: Path, user: Path, windows: Boolean
         environment()["PATH"] = path.resolve("bin").toString() + java.io.File.pathSeparator + environment()["PATH"]
     }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
     try {
-        check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0 && Files.readString(err).isEmpty()) { "PATH command failed" }
+        check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0 && Files.readString(err).isEmpty()) {
+            "PATH command failed"
+        }
         return Files.readString(out).trim()
     } finally {
         process.destroyForcibly()

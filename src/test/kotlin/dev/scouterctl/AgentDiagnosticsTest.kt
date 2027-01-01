@@ -47,7 +47,9 @@ class AgentDiagnosticsTest :
         }
         test("thread dump CLI emits Agent lines without asserting upstream completeness") {
             WireFixture().use { server ->
-                val result = ContractCli(tempdir().toPath()).run(server, listOf("agent", "thread-dump", "--object-hash", "42"))
+                val result = ContractCli(
+                    tempdir().toPath(),
+                ).run(server, listOf("agent", "thread-dump", "--object-hash", "42"))
                 result.exit shouldBe 0
                 result.data()["lines"]!!.jsonArray.map { it.jsonPrimitive.content } shouldBe listOf(
                     "\"diagnostic-worker\" #42 WAITING",

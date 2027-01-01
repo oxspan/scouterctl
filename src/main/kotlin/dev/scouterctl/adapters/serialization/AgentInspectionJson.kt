@@ -7,7 +7,13 @@ import dev.scouterctl.core.ServerInfo
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class AgentIdentityDto(val objHash: Int, val objName: String, val objType: String, val alive: Boolean, val version: String)
+data class AgentIdentityDto(
+    val objHash: Int,
+    val objName: String,
+    val objType: String,
+    val alive: Boolean,
+    val version: String,
+)
 
 @Serializable
 data class AgentJvmDto(
@@ -21,10 +27,19 @@ data class AgentJvmDto(
 )
 
 @Serializable
-data class AgentStatusDto(val collector: ServerInfoDto, val agent: AgentIdentityDto, val jvmAvailability: String, val jvm: AgentJvmDto?)
+data class AgentStatusDto(
+    val collector: ServerInfoDto,
+    val agent: AgentIdentityDto,
+    val jvmAvailability: String,
+    val jvm: AgentJvmDto?,
+)
 
 @Serializable
-data class AgentConfigurationDto(val collector: ServerInfoDto, val agent: AgentIdentityDto, val settings: List<RuntimeSettingDto>)
+data class AgentConfigurationDto(
+    val collector: ServerInfoDto,
+    val agent: AgentIdentityDto,
+    val settings: List<RuntimeSettingDto>,
+)
 
 fun AgentIdentity.toDto(): AgentIdentityDto = AgentIdentityDto(objHash, objName, objType, alive, version)
 
@@ -45,4 +60,10 @@ fun AgentStatus.toDto(source: ServerInfo): AgentStatusDto = AgentStatusDto(
     },
 )
 
-fun AgentConfiguration.toDto(source: ServerInfo): AgentConfigurationDto = AgentConfigurationDto(source.toDto(), agent.toDto(), settings.map { it.toDto() })
+fun AgentConfiguration.toDto(source: ServerInfo): AgentConfigurationDto = AgentConfigurationDto(
+    source.toDto(),
+    agent.toDto(),
+    settings.map {
+        it.toDto()
+    },
+)

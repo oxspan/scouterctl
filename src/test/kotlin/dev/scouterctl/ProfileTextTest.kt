@@ -14,7 +14,16 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class ProfileTextTest :
     FunSpec({
-        val arguments = listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids.first().toString(), "--include-text")
+        val arguments =
+            listOf(
+                "profile",
+                "get",
+                "--date",
+                "20261101",
+                "--txid",
+                WireFixture.ids.first().toString(),
+                "--include-text",
+            )
 
         listOf(Fault.NONE, Fault.MISSING_TEXT, Fault.XLOG_MISSING).forEach { fault ->
             test("opt-in profile resolves available text and preserves unavailable context with $fault") {
@@ -38,15 +47,29 @@ class ProfileTextTest :
                         11,
                         -789,
                         -3,
-                        DictionaryText(456, if (fault == Fault.MISSING_TEXT) null else "insert into fixture(id) values (?)"),
+                        DictionaryText(
+                            456,
+                            if (fault ==
+                                Fault.MISSING_TEXT
+                            ) {
+                                null
+                            } else {
+                                "insert into fixture(id) values (?)"
+                            },
+                        ),
                         DictionaryText(-789, "fixture duplicate key error"),
                     )
                     profile.transaction shouldBe if (fault == Fault.XLOG_MISSING) {
                         ProfileTransaction("unavailable")
                     } else {
-                        ProfileTransaction("available", DictionaryText(10, "/fixture<GET>"), DictionaryText(-789, "fixture duplicate key error"))
+                        ProfileTransaction(
+                            "available",
+                            DictionaryText(10, "/fixture<GET>"),
+                            DictionaryText(-789, "fixture duplicate key error"),
+                        )
                     }
-                    result.data()["steps"]!!.jsonArray[2].jsonObject["sql"]!!.jsonObject["statement"]!!.jsonObject["status"]!!
+                    result.data()["steps"]!!.jsonArray[2]
+                        .jsonObject["sql"]!!.jsonObject["statement"]!!.jsonObject["status"]!!
                         .jsonPrimitive.content shouldBe if (fault == Fault.MISSING_TEXT) "unresolved" else "resolved"
                     result.output shouldNotContain "secret-token"
                     result.output shouldNotContain "private-address"

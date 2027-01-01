@@ -32,13 +32,23 @@ class TimezoneRulesTest :
             val collector = describeCollectorTimezone("America/New_York", winter)
             collector?.utcOffsetSeconds shouldBe -18000
             validateCollectorTimezone("America/New_York", summer, summer + 1000, collector)
-            validateCollectorTimezone("Asia/Tokyo", summer, summer + 1000, describeCollectorTimezone("Asia/Seoul", winter))
+            validateCollectorTimezone(
+                "Asia/Tokyo",
+                summer,
+                summer + 1000,
+                describeCollectorTimezone("Asia/Seoul", winter),
+            )
         }
         test("offset differences inside an interval are rejected even when both endpoints agree") {
             val start = Instant.parse("2026-03-01T00:00:00Z").toEpochMilli()
             val end = Instant.parse("2026-12-01T00:00:00Z").toEpochMilli()
             val error = shouldThrow<OperationFailure> {
-                validateCollectorTimezone("America/Panama", start, end, describeCollectorTimezone("America/New_York", start))
+                validateCollectorTimezone(
+                    "America/Panama",
+                    start,
+                    end,
+                    describeCollectorTimezone("America/New_York", start),
+                )
             }
             error.code shouldBe ErrorCode.INVALID_ARGUMENT
         }

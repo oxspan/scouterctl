@@ -59,7 +59,16 @@ class SqlSummaryTest :
                 SqlProfile(10, 1, 0),
                 SqlProfile(11, 1, 0, statement = DictionaryText(11)),
             )
-            val summary = summarizeSql(ProfileRecord("42", sql.mapIndexed { index, value -> ProfileStep("SQL3", index, value) }), true)
+            val summary =
+                summarizeSql(
+                    ProfileRecord(
+                        "42",
+                        sql.mapIndexed { index, value ->
+                            ProfileStep("SQL3", index, value)
+                        },
+                    ),
+                    true,
+                )
             val groups = summary.groups.associateBy { it.hash }
             groups.getValue(7).statementConflict shouldBe true
             groups.getValue(7).statement shouldBe DictionaryText(7)
@@ -74,7 +83,17 @@ class SqlSummaryTest :
             val profile = ProfileRecord(
                 "42",
                 listOf(
-                    ProfileStep("SQL3", 0, SqlProfile(7, 1, -9, statement = DictionaryText(7, "private statement a"), error = DictionaryText(-9, "private error"))),
+                    ProfileStep(
+                        "SQL3",
+                        0,
+                        SqlProfile(
+                            7,
+                            1,
+                            -9,
+                            statement = DictionaryText(7, "private statement a"),
+                            error = DictionaryText(-9, "private error"),
+                        ),
+                    ),
                     ProfileStep("SQL3", 1, SqlProfile(7, 1, 0, statement = DictionaryText(7, "private statement b"))),
                 ),
             )

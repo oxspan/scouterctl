@@ -104,7 +104,8 @@ class AgentDiagnosticsDecoderTest :
             for ((label, mutate) in mutations) {
                 withClue(label) {
                     val reply = activeReply().also(mutate)
-                    val error = shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, listOf(reply), false) }
+                    val error =
+                        shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, listOf(reply), false) }
                     error.code shouldBe ErrorCode.PROTOCOL_ERROR
                     error.message.orEmpty() shouldNotContain "private-"
                 }
@@ -113,12 +114,19 @@ class AgentDiagnosticsDecoderTest :
         test("diagnostic response cardinality and empty data distinguish unavailable from malformed") {
             val malformed: List<List<Pack>> = listOf(listOf(ObjectPack()), listOf(MapPack(), MapPack()))
             for (response in malformed) {
-                shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, response, false) }.code shouldBe ErrorCode.PROTOCOL_ERROR
-                shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, response) }.code shouldBe ErrorCode.PROTOCOL_ERROR
+                shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, response, false) }.code shouldBe
+                    ErrorCode.PROTOCOL_ERROR
+                shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, response) }.code shouldBe
+                    ErrorCode.PROTOCOL_ERROR
             }
-            shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, emptyList(), false) }.code shouldBe ErrorCode.NOT_FOUND
-            shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, emptyList()) }.code shouldBe ErrorCode.NOT_FOUND
-            shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, listOf(MapPack().apply { newList("threadDump") })) }.code shouldBe ErrorCode.NOT_FOUND
+            shouldThrow<OperationFailure> { decodeActiveRequests(diagnosticAgent, emptyList(), false) }.code shouldBe
+                ErrorCode.NOT_FOUND
+            shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, emptyList()) }.code shouldBe
+                ErrorCode.NOT_FOUND
+            shouldThrow<OperationFailure> {
+                decodeThreadDump(diagnosticAgent, listOf(MapPack().apply { newList("threadDump") }))
+            }.code shouldBe
+                ErrorCode.NOT_FOUND
         }
         test("thread dumps reject malformed lines and bound decoded content") {
             val replies = listOf(
@@ -130,7 +138,8 @@ class AgentDiagnosticsDecoderTest :
             )
             for ((index, reply) in replies.withIndex()) {
                 withClue("malformed dump $index") {
-                    shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, listOf(reply)) }.code shouldBe ErrorCode.PROTOCOL_ERROR
+                    shouldThrow<OperationFailure> { decodeThreadDump(diagnosticAgent, listOf(reply)) }.code shouldBe
+                        ErrorCode.PROTOCOL_ERROR
                 }
             }
         }

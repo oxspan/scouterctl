@@ -27,20 +27,32 @@ class EvidenceSearchFailureTest :
             test("search rejects invalid option combination $flags") {
                 val work = tempdir().toPath()
                 val directory = searchFixture(work)
-                runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString()) + flags).exit shouldBe 2
+                runOfflineCli(
+                    work,
+                    listOf("inspect", "search", "--directory", directory.toString()) + flags,
+                ).exit shouldBe
+                    2
             }
         }
 
         test("search rejects text opt-in when text was not captured") {
             val work = tempdir().toPath()
             val directory = searchFixture(work, text = false)
-            runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--include-text")).exit shouldBe 2
+            runOfflineCli(
+                work,
+                listOf("inspect", "search", "--directory", directory.toString(), "--include-text"),
+            ).exit shouldBe
+                2
         }
 
         test("search filters cannot silently change a single transaction inspect") {
             val work = tempdir().toPath()
             val directory = searchFixture(work)
-            runOfflineCli(work, listOf("inspect", "--directory", directory.toString(), "--txid", "2", "--errors-only")).exit shouldBe 2
+            runOfflineCli(
+                work,
+                listOf("inspect", "--directory", directory.toString(), "--txid", "2", "--errors-only"),
+            ).exit shouldBe
+                2
         }
 
         listOf("checksum", "duplicate").forEach { damage ->
@@ -52,9 +64,18 @@ class EvidenceSearchFailureTest :
                 if (damage == "checksum") {
                     Files.writeString(directory.resolve(manifest.pages.last().name), "corrupt")
                 } else {
-                    store.save(manifest.copy(pages = manifest.pages.dropLast(1) + store.writePage(2, store.readPage(manifest, 0).take(1))))
+                    store.save(
+                        manifest.copy(
+                            pages =
+                            manifest.pages.dropLast(1) + store.writePage(2, store.readPage(manifest, 0).take(1)),
+                        ),
+                    )
                 }
-                val result = runOfflineCli(work, listOf("inspect", "search", "--directory", directory.toString(), "--limit", "1"))
+                val result =
+                    runOfflineCli(
+                        work,
+                        listOf("inspect", "search", "--directory", directory.toString(), "--limit", "1"),
+                    )
                 result.exit shouldBe 10
                 result.events.single()["type"]!!.jsonPrimitive.content shouldBe "error"
             }

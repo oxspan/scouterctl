@@ -17,7 +17,15 @@ internal fun searchFixture(work: Path, text: Boolean = true, empty: Boolean = fa
     val store = EvidenceStore(directory)
     store.create()
     val from = 1793491200000L
-    fun row(id: String, elapsed: Int, service: Int, error: Int, end: Int, name: String?, missing: Boolean = false): EvidenceRecord {
+    fun row(
+        id: String,
+        elapsed: Int,
+        service: Int,
+        error: Int,
+        end: Int,
+        name: String?,
+        missing: Boolean = false,
+    ): EvidenceRecord {
         val xlog = XLogRecord(id, "0", "0", from + end, 42, service, elapsed, error)
         val transaction = if (text) ProfileTransaction("available", DictionaryText(service, name)) else null
         return EvidenceRecord(

@@ -31,7 +31,9 @@ internal fun verifyAgentInspection(work: Path, endpoint: Endpoint, password: Str
     check(port["value"]!!.jsonPrimitive.int == endpoint.port && port["redacted"] == JsonPrimitive(false))
     val hidden = cli.run("agent-hidden", listOf("agent", "config") + target + listOf("--key", "log_dir"))
         .single()["data"]!!.jsonObject["settings"]!!.jsonArray.single().jsonObject
-    check(hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull && hidden["redacted"] == JsonPrimitive(true))
+    check(
+        hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull && hidden["redacted"] == JsonPrimitive(true),
+    )
     cli.run("agent-missing-key", listOf("agent", "config") + target + listOf("--key", "scouterctl_missing_setting"), 7)
     cli.run("agent-missing-target", listOf("agent", "status", "--object-hash", "0"), 7)
     AgentCli(work, endpoint.port, "wrong-$password").run("agent-rejected", listOf("agent", "status") + target, 3)

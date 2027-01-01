@@ -28,7 +28,10 @@ class CliOutputContractTest :
                 )
             }
             WireFixture(Fault.PROFILE_TRUNCATED).use { source ->
-                val partial = cli.run(source, listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids.first().toString()))
+                val partial = cli.run(
+                    source,
+                    listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids.first().toString()),
+                )
                 partial.exit shouldBe 8
                 partial.stderr shouldBe ""
                 partial.events.single().let { result ->
@@ -49,7 +52,8 @@ class CliOutputContractTest :
                 result.exit shouldBe 0
                 result.stderr shouldBe ""
                 result.events.single()["data"] shouldBe Json.parseToJsonElement(
-                    """[{"serverId":"fixture","objHash":42,"objName":"/historical-fixture","objType":"java","alive":false}]""",
+                    """[{"serverId":"fixture","objHash":42,"objName":"/historical-fixture",""" +
+                        """"objType":"java","alive":false}]""",
                 )
             }
         }
@@ -79,10 +83,20 @@ class CliOutputContractTest :
                     val result = cli.run(source, if (includeProfiles) capture + "--include-profiles" else capture)
                     result.exit shouldBe 0
                     result.events.single()["storageDateVerification"] shouldBe JsonPrimitive("unverified")
-                    val manifest = Json.parseToJsonElement(Files.readString(destination.resolve("manifest.json"))).jsonObject
-                    result.data()["schemaVersion"] shouldBe JsonPrimitive(if (includeProfiles) "scouterctl.capture/v3" else "scouterctl.capture/v1")
+                    val manifest = Json.parseToJsonElement(
+                        Files.readString(destination.resolve("manifest.json")),
+                    ).jsonObject
+                    result.data()["schemaVersion"] shouldBe
+                        JsonPrimitive(if (includeProfiles) "scouterctl.capture/v3" else "scouterctl.capture/v1")
                     manifest.containsKey("schemaVersion") shouldBe false
-                    for (key in listOf("source", "query", "endpoint", "sampling", "upstreamCoverage", "timezoneVerification")) {
+                    for (key in listOf(
+                        "source",
+                        "query",
+                        "endpoint",
+                        "sampling",
+                        "upstreamCoverage",
+                        "timezoneVerification",
+                    )) {
                         result.data().getValue(key) shouldBe manifest.getValue(key)
                     }
                     val checkpoint = manifest.getValue("checkpoint").jsonObject
@@ -94,7 +108,8 @@ class CliOutputContractTest :
                         result.data()["lastFailure"] shouldBe checkpoint["lastFailure"]
                         result.data()["textIncluded"] shouldBe JsonPrimitive(false)
                     } else {
-                        result.data()["files"] shouldBe JsonArray(pages.map { JsonObject(it.jsonObject - "unavailableProfiles") })
+                        result.data()["files"] shouldBe
+                            JsonArray(pages.map { JsonObject(it.jsonObject - "unavailableProfiles") })
                     }
                     manifest.containsKey("storageDateVerification") shouldBe false
                 }

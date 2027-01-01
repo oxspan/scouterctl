@@ -23,7 +23,11 @@ class EvidenceResumeTest :
             val source = MemorySource({ cursor ->
                 val first = cursor.txid.toLong() + 1
                 val last = first + 1
-                XLogPage(listOf(portRow(first), portRow(last)), Cursor(portQuery.from + last, last.toString()), last < 12)
+                XLogPage(
+                    listOf(portRow(first), portRow(last)),
+                    Cursor(portQuery.from + last, last.toString()),
+                    last < 12,
+                )
             }, { id ->
                 profileIds += id
                 ProfileRecord(id.toString(), emptyList())
@@ -31,7 +35,10 @@ class EvidenceResumeTest :
             var manifest = captureEvidence(source, portQuery, CaptureOptions(false, 2, "memory"), store)
 
             repeat(2) {
-                val expectedBytes = manifest.pages.associate { directory.resolve(it.name) to Files.size(directory.resolve(it.name)) }
+                val expectedBytes = manifest.pages.associate {
+                    directory.resolve(it.name) to
+                        Files.size(directory.resolve(it.name))
+                }
                 val measured = measureResumeReads(directory) {
                     captureEvidence(source, portQuery, CaptureOptions(true, 2, "memory"), store)
                 }

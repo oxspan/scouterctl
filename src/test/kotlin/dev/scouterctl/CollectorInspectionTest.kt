@@ -29,7 +29,8 @@ class CollectorInspectionTest :
                 val result = cli.run(server, listOf("collector", "config"))
                 result.exit shouldBe 0
                 val settings = result.data()["settings"]!!.jsonArray.map { it.jsonObject }
-                settings.map { it["key"]!!.jsonPrimitive.content } shouldBe listOf("db_dir", "net_tcp_listen_port", "smtp_password")
+                settings.map { it["key"]!!.jsonPrimitive.content } shouldBe
+                    listOf("db_dir", "net_tcp_listen_port", "smtp_password")
                 settings.filter { it["key"] != JsonPrimitive("net_tcp_listen_port") }.forEach {
                     it["value"] shouldBe JsonNull
                     it["defaultValue"] shouldBe JsonNull

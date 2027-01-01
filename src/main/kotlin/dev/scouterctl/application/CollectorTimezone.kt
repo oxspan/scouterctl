@@ -18,7 +18,12 @@ fun describeCollectorTimezone(id: String, referenceTimeEpochMs: Long): Collector
     return CollectorTimezone(zone.id, offset.totalSeconds, referenceTimeEpochMs)
 }
 
-fun validateCollectorTimezone(declared: String, from: Long, to: Long, collector: CollectorTimezone?): QueryTimezoneCheck {
+fun validateCollectorTimezone(
+    declared: String,
+    from: Long,
+    to: Long,
+    collector: CollectorTimezone?,
+): QueryTimezoneCheck {
     if (collector == null) return QueryTimezoneCheck(null)
     val requested = ZoneId.of(declared).rules
     val reported = ZoneId.of(collector.id).rules
@@ -28,7 +33,8 @@ fun validateCollectorTimezone(declared: String, from: Long, to: Long, collector:
         if (requested.getOffset(instant) != reported.getOffset(instant)) {
             throw OperationFailure(
                 ErrorCode.INVALID_ARGUMENT,
-                "--timezone $declared differs from reported Collector time zone ${collector.id} in the requested interval",
+                "--timezone $declared differs from reported Collector time zone " +
+                    "${collector.id} in the requested interval",
             )
         }
     }
