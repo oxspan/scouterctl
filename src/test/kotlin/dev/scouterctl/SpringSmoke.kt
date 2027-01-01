@@ -65,10 +65,10 @@ fun main(args: Array<String>) {
         hook_jdbc_rs_classes=org.h2.jdbc.JdbcResultSet
         _trace_auto_service_enabled=false
         xlog_sampling_enabled=false
-        profile_fullstack_service_error_enabled=true
-        profile_fullstack_sql_error_enabled=true
         # Keep error text in one datagram so a lost fragment cannot discard the dictionary entry.
         profile_fullstack_max_lines=5
+        profile_fullstack_service_error_enabled=true
+        profile_fullstack_sql_error_enabled=true
     """.trimIndent())
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
     val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
