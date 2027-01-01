@@ -1,6 +1,8 @@
 package dev.scouterctl.adapters.serialization
 
 import dev.scouterctl.core.*
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
@@ -14,10 +16,16 @@ data class ServerInfoDto(
 @Serializable
 data class ObjectRecordDto(val serverId: String, val objHash: Int, val objName: String, val objType: String, val alive: Boolean)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class XLogRecordDto(
     val txid: String, val gxid: String, val caller: String, val endTime: Long,
     val objHash: Int, val serviceHash: Int, val elapsed: Int, val errorHash: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sqlCount: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sqlTime: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val apicallCount: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val apicallTime: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val cpu: Int? = null,
 )
 
 @Serializable
@@ -65,9 +73,18 @@ fun ObjectRecord.toDto(): ObjectRecordDto = ObjectRecordDto(serverId, objHash, o
 
 fun ObjectRecordDto.toModel(): ObjectRecord = ObjectRecord(serverId, objHash, objName, objType, alive)
 
-fun XLogRecord.toDto(): XLogRecordDto = XLogRecordDto(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash)
+fun XLogRecord.toDto(): XLogRecordDto = XLogRecordDto(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash,
+    metrics?.sqlCount, metrics?.sqlTime, metrics?.apicallCount, metrics?.apicallTime, metrics?.cpu)
 
-fun XLogRecordDto.toModel(): XLogRecord = XLogRecord(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash)
+fun XLogRecordDto.toModel(): XLogRecord {
+    val metrics = when {
+        sqlCount == null && sqlTime == null && apicallCount == null && apicallTime == null && cpu == null -> null
+        sqlCount != null && sqlTime != null && apicallCount != null && apicallTime != null && cpu != null ->
+            XLogMetrics(sqlCount, sqlTime, apicallCount, apicallTime, cpu)
+        else -> throw OperationFailure(ErrorCode.IO_ERROR, "Incomplete XLog metrics")
+    }
+    return XLogRecord(txid, gxid, caller, endTime, objHash, serviceHash, elapsed, errorHash, metrics)
+}
 
 fun SqlProfile.toDto(): SqlProfileDto = SqlProfileDto(hash, elapsedMs, errorHash, updated, statement?.toDto(), error?.toDto())
 

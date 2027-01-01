@@ -153,3 +153,9 @@ scouterctl doctor --host 127.0.0.1 --port 6100 --user observer --no-input
 사용하는 비밀 관리 도구로 비밀번호를 전달하거나 실제 터미널에서 `--interactive`를 사용하세요. 명령 오류도 stdout의 JSON으로 나오므로 종료 코드를 함께 읽어야 합니다.
 
 [출력 형식과 종료 코드(영문)](../cli-contract.md), [빠른 시작](../../QUICKSTART.ko.md), [지원하는 Scouter 2.x 버전(영문)](../supported-versions.md)을 확인할 수 있습니다.
+
+## XLog 성능 지표
+
+`xlog search`와 새 캡처에는 SQL 실행 횟수(`sqlCount`), API 호출 횟수(`apicallCount`), SQL 실행 시간(`sqlTime`), API 호출 시간(`apicallTime`), CPU 사용 시간(`cpu`)이 포함됩니다. 시간 단위는 밀리초입니다. 각 구간이 겹칠 수 있어 합계가 전체 경과 시간과 다를 수 있습니다. 수집값이 0이면 그대로 표시하며, 환경에 따라 미측정과 실제 0을 구분할 수 없습니다.
+
+새 캡처는 기본 v4, 프로파일 포함 시 v5로 저장합니다. 기존 v1과 v3를 재개하면 지표를 추가하지 않고 원래 형식을 유지합니다. 지표가 필요하면 새 디렉터리에서 수집하세요.

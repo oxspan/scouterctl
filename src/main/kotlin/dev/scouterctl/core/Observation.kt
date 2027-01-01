@@ -13,9 +13,12 @@ data class ServerInfo(
 
 data class ObjectRecord(val serverId: String, val objHash: Int, val objName: String, val objType: String, val alive: Boolean)
 
+data class XLogMetrics(val sqlCount: Int, val sqlTime: Int, val apicallCount: Int, val apicallTime: Int, val cpu: Int)
+
 data class XLogRecord(
     val txid: String, val gxid: String, val caller: String, val endTime: Long,
     val objHash: Int, val serviceHash: Int, val elapsed: Int, val errorHash: Int,
+    val metrics: XLogMetrics? = null,
 )
 
 data class SqlProfile(
