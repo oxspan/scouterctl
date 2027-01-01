@@ -11,8 +11,9 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
     if (filter.serviceName != null && !includeText) {
         throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--service-name requires --include-text; use --service-hash without text")
     }
-    val manifest = store.load()
+    val manifest = store.loadForSearch()
     if (includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
+    val names = if (manifest.schemaVersion == SERVICE_NAMES_SCHEMA) resolveServiceNames(store, manifest) else null
     val order = compareByDescending<SearchRecord> { it.xlog.elapsed }
         .thenBy { it.xlog.endTime }.thenBy { it.xlog.txid.toLong() }
     val selected = PriorityQueue(filter.limit, order.reversed())
@@ -26,7 +27,8 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
     var maxElapsed: Int? = null
     store.forEachRecord(manifest) { record ->
         val row = record.xlog
-        val service = record.profile?.transaction?.service
+        val service = if (names == null) record.profile?.transaction?.service
+            else DictionaryText(row.serviceHash, names[row.serviceHash])
         captured++
         if (row.errorHash != 0) errors++
         if (record.profileStatus == ProfileAvailability.UNAVAILABLE) unavailable++
@@ -47,4 +49,20 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
         manifest.textIncluded, includeText, manifest.upstreamCoverage, manifest.sampling,
         EvidenceSummary(captured, errors, unavailable, unknownNames, matched, matchedErrors, elapsedTotal, maxElapsed),
         selected.sortedWith(order), matched > selected.size)
+}
+
+// A later page can invalidate a name used by an earlier match. Resolve before filtering or ranking.
+private fun resolveServiceNames(store: EvidenceRepository, manifest: EvidenceManifest): Map<Int, String?> {
+    val names = mutableMapOf<Int, String?>()
+    for (index in manifest.pages.indices) {
+        val seen = mutableSetOf<Int>()
+        for (record in store.readPage(manifest, index)) {
+            val hash = record.xlog.serviceHash
+            if (!seen.add(hash) && record.serviceName == null) continue
+            val name = record.serviceName?.takeUnless { it.isBlank() }
+            if (hash !in names) names[hash] = name
+            else if (names[hash] != name) names[hash] = null
+        }
+    }
+    return names
 }

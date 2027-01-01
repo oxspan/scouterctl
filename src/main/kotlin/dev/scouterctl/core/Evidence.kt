@@ -1,8 +1,11 @@
 package dev.scouterctl.core
 
-enum class ProfileAvailability { AVAILABLE, UNAVAILABLE }
+const val SERVICE_NAMES_SCHEMA = "scouterctl.capture/v6"
 
-data class EvidenceRecord(val xlog: XLogRecord, val profileStatus: ProfileAvailability, val profile: ProfileRecord? = null)
+enum class ProfileAvailability { AVAILABLE, UNAVAILABLE, NOT_REQUESTED }
+
+data class EvidenceRecord(val xlog: XLogRecord, val profileStatus: ProfileAvailability, val profile: ProfileRecord? = null,
+    val serviceName: String? = null)
 
 data class EvidencePage(val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int)
 

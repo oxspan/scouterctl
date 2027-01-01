@@ -4,7 +4,7 @@ import dev.scouterctl.core.*
 
 data class CaptureOptions(val resume: Boolean, val maxPages: Int, val endpoint: String,
     val includeText: Boolean = false, val maxTotalPages: Int? = null,
-    val cancelled: () -> Boolean = { false }) {
+    val cancelled: () -> Boolean = { false }, val serviceNamesOnly: Boolean = false) {
     fun pageBudget(): Int {
         if (maxTotalPages != null && maxTotalPages !in maxPages..10000) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use max-total-pages between max-pages and 10000")

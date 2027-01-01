@@ -34,5 +34,5 @@ sealed interface OnlineRequest : CommandRequest {
         val storageDate: LocalDate? = null) : OnlineRequest
     data class Capture(val query: Query, val directory: Path, val resume: Boolean,
         val maxPages: Int, val includeProfiles: Boolean, val includeText: Boolean,
-        val maxTotalPages: Int? = null) : OnlineRequest
+        val maxTotalPages: Int? = null, val includeServiceNames: Boolean = false) : OnlineRequest
 }

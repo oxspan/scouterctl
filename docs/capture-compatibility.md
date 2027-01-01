@@ -11,6 +11,7 @@ Capture format versions are independent of the CLI release version. The manifest
 | `scouterctl.capture/v3` | XLogs and profiles with explicit completeness metadata | Offline inspect, search, summary and comparison | Resumes v3 without adding metrics |
 | `scouterctl.capture/v4` | XLogs with numeric metrics | Validation on resume | Default for new transaction captures |
 | `scouterctl.capture/v5` | Profiles and XLogs with numeric metrics | All offline commands | Creates and resumes with `--include-profiles` |
+| `scouterctl.capture/v6` | XLog metrics and service names without profiles | Offline `inspect search` | Creates and resumes with `--include-service-names` |
 
 Older readers reject v4 and v5. Resuming v1 or v3 keeps every page in its original format, including any rewritten profile pages. Start in another directory to collect metrics. Missing metrics in earlier captures stay absent.
 
@@ -33,3 +34,7 @@ To continue an incomplete v2 capture, use the CLI version that created it, or st
 - Announce unsupported formats and migration paths in release notes before removing a documented read capability. This initial compatibility policy covers the formats above; it is not an unlimited future support promise.
 
 These rules cover capture files. [Command output and exit codes](cli-contract.md) have separate versioning rules. See [Profile completeness](profile-completeness.md) for truncation and exit behavior.
+
+## Service-name captures
+
+v6 uses checksummed pages and a writer lock. Each page stores a service name on the first row for its hash when available. A hash must resolve consistently on every page where it occurs. No profile is stored. Earlier readers reject v6. Keep the same name policy on resume. Profile inspection, summary and comparison require a profile capture.

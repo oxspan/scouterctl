@@ -16,6 +16,7 @@ interface ObservationSource : AutoCloseable {
     fun realtimeCounters(objHash: Int): RealtimeCounters
     fun objects(date: String? = null): List<ObjectRecord>
     fun page(query: Query, cursor: Cursor, includeText: Boolean = false, storageDate: LocalDate? = null): XLogPage
+    fun serviceNames(date: String, hashes: List<Int>): Map<Int, String>
     fun profile(date: String, txid: Long, includeText: Boolean = false, includeStepDetails: Boolean = false): ProfileRecord
 }
 
@@ -34,6 +35,7 @@ interface EvidenceRepository {
     }
     fun create()
     fun load(): EvidenceManifest
+    fun loadForSearch(): EvidenceManifest = load()
     fun save(manifest: EvidenceManifest)
     fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage
     fun readPage(manifest: EvidenceManifest, index: Int): List<EvidenceRecord>
