@@ -6,40 +6,20 @@
     <ID>ComplexCondition:Contexts.kt$context == null &amp;&amp; host != null &amp;&amp; port != null &amp;&amp; user != null</ID>
     <ID>ComplexCondition:CounterCaptureJson.kt$resolution != "stored-realtime" || intervalMs != null || missingValues != "omitted" || metadataScope != "current-collector-definition" || timezoneVerification != "operator-declared" || upstreamCoverage != "unknown" || sampling != "unknown"</ID>
     <ID>ComplexCondition:EvidenceStore.kt$EvidenceStore$(expectedManifest == null &amp;&amp; exists) || ( expectedManifest != null &amp;&amp; (!exists || read("manifest.json", 8_388_608) != expectedManifest) )</ID>
-    <ID>ComplexCondition:WireFixture.kt$WireFixture$fault == Fault.EMPTY_TEXT || (fault == Fault.MISSING_TEXT &amp;&amp; type == "sql" &amp;&amp; hash == 456)</ID>
-    <ID>CyclomaticComplexMethod:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:ArchitectureTest.kt$private fun violation(edge: Dependency): String?</ID>
-    <ID>CyclomaticComplexMethod:CommandInstallLifecycle.kt$@OptIn(ExperimentalPathApi::class) internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, version: String, libraries: Set&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:CounterHistoryCheck.kt$internal fun verifyCounterHistory( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
-    <ID>CyclomaticComplexMethod:HostCounterCheck.kt$internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int)</ID>
-    <ID>CyclomaticComplexMethod:HostNativeCheck.kt$internal fun verifyHostNative(work: Path, endpoint: Endpoint, password: String, hostHash: Int, javaHash: Int)</ID>
-    <ID>CyclomaticComplexMethod:RealSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:RealtimeCountersCheck.kt$internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
-    <ID>CyclomaticComplexMethod:ScaleCheck.kt$private fun measureScaleProcess(arguments: List&lt;String&gt;, prefix: Path): ScaleMeasurement</ID>
-    <ID>CyclomaticComplexMethod:ScaleOracle.kt$internal fun verifyScaleOutput(scenario: ScaleScenario, output: String)</ID>
-    <ID>CyclomaticComplexMethod:SpringSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:SpringSummaryCheck.kt$SpringSummaryCheck$fun verify()</ID>
-    <ID>CyclomaticComplexMethod:TimezoneStorageCheck.kt$private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: String, classpath: String): JsonObject</ID>
-    <ID>CyclomaticComplexMethod:WireFixture.kt$WireFixture$private fun serve()</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:AgentInspectionTest.kt$AgentInspectionTest$(fault, command, hash, exit)</ID>
     <ID>FunctionOnlyReturningConstant:SpringService.kt$FixtureController$@GetMapping("/poc/ok") fun ok(): String</ID>
     <ID>InstanceOfCheckForException:EvidenceCapture.kt$error !is UnexpectedFailure</ID>
     <ID>InvalidPackageDeclaration:Violations.kt$package dev.scouterctl.architecturefixtures.core</ID>
-    <ID>LargeClass:WireFixture.kt$WireFixture : AutoCloseable</ID>
     <ID>LongMethod:AgentDiagnosticsCheck.kt$internal fun verifyAgentDiagnostics(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
     <ID>LongMethod:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>LongMethod:CaptureContinuationCheck.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>LongMethod:CounterHistoryCheck.kt$internal fun verifyCounterHistory( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
     <ID>LongMethod:HostCounterCheck.kt$internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int)</ID>
-    <ID>LongMethod:HostNativeCheck.kt$internal fun verifyHostNative(work: Path, endpoint: Endpoint, password: String, hostHash: Int, javaHash: Int)</ID>
     <ID>LongMethod:RealSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>LongMethod:RealtimeCountersCheck.kt$internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
-    <ID>LongMethod:ScaleCheck.kt$private fun measureScaleProcess(arguments: List&lt;String&gt;, prefix: Path): ScaleMeasurement</ID>
     <ID>LongMethod:SpringRecoveryCheck.kt$internal fun verifySpringRecovery( work: Path, port: Int, password: String, httpPort: Int, window: List&lt;String&gt;, expected: List&lt;XLogRecord&gt;, stopCollector: () -&gt; Unit, restartCollector: () -&gt; Unit, )</ID>
     <ID>LongMethod:SpringSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
-    <ID>LongMethod:SpringSummaryCheck.kt$SpringSummaryCheck$fun verify()</ID>
     <ID>LongMethod:TimezoneStorageCheck.kt$private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: String, classpath: String): JsonObject</ID>
-    <ID>LongMethod:WireFixture.kt$WireFixture$private fun serve()</ID>
     <ID>LongParameterList:Contexts.kt$(contexts: () -&gt; Contexts, host: String?, port: Int?, user: String?, context: String?, timeoutMs: Int)</ID>
     <ID>LongParameterList:CounterHistoryCheck.kt$( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
     <ID>LongParameterList:OnlineCommands.kt$OnlineCommands$( private val contexts: () -&gt; ContextRepository, private val source: (Endpoint, String) -&gt; ObservationSource, private val captures: (Path) -&gt; CaptureRepository, private val evidence: (Path) -&gt; EvidenceRepository, private val counterCaptures: (Path) -&gt; CounterCaptureRepository, private val password: PasswordInput, private val output: JsonOutput, )</ID>
@@ -48,7 +28,6 @@
     <ID>LongParameterList:StreamXLogs.kt$( source: ObservationSource, query: Query, maxPages: Int, includeText: Boolean, storageDate: LocalDate? = null, consume: (XLogEvent) -&gt; Unit, )</ID>
     <ID>LoopWithTooManyJumpStatements:CounterDecoder.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ResumeReadMeasurement.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:WireFixture.kt$WireFixture$while</ID>
     <ID>MagicNumber:AgentDiagnosticsDecoder.kt$100000</ID>
     <ID>MagicNumber:AgentDiagnosticsDecoder.kt$8_388_608</ID>
     <ID>MagicNumber:AtomicReplacement.kt$5</ID>
@@ -157,20 +136,11 @@
     <ID>MaxLineLength:AgentRequests.kt$AgentRequests$if (objHash == 0) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Diagnostics require a nonzero --object-hash")</ID>
     <ID>MaxLineLength:AgentRequests.kt$AgentRequests$return AgentConfiguration(agent, decodeRuntimeSettings(response, ::agentSettingValueIsVisible, ::agentTextSettingValueIsVisible))</ID>
     <ID>MaxLineLength:AgentRequests.kt$AgentRequests$return AgentIdentity(agent.objHash, agent.objName ?: "", agent.objType ?: "", agent.alive, agent.version ?: "unknown")</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$"--date"</ID>
     <ID>MaxLineLength:AgentSmoke.kt$"&lt;Accounts&gt;&lt;Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"&gt;&lt;Email&gt;&lt;/Email&gt;&lt;/Account&gt;&lt;/Accounts&gt;"</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$.</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-agent-smoke" }</ID>
     <ID>MaxLineLength:AgentSmoke.kt$Files.writeString(work.resolve("agent.conf"), "\ncounter_object_registry_path=${work.resolve("registry")}\n", java.nio.file.StandardOpenOption.APPEND)</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$Files.writeString(work.resolve("ingestion-observed.json"), json.encodeToString(observed.map { it.toDto() }))</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$check(result.statusCode() == if (route == "/poc/error") 500 else 200) { "Unexpected HTTP outcome for $route" }</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$eventually("Collector login") { CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-agent-smoke" } }</ID>
     <ID>MaxLineLength:AgentSmoke.kt$expected.forEach { (route, count) -&gt; check(rows.count { it.serviceHash == HashUtil.hash(route) } == count) { "Wrong count for $route" } }</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$fun</ID>
     <ID>MaxLineLength:AgentSmoke.kt$if (route == "/poc/sql") check(profile.steps.any { it.type.startsWith("SQL") }) { "Missing JDBC instrumentation" }</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$println("PASS: 36 real HTTP requests, 36 unique XLogs, 6 errors, slow timings, method/JDBC profiles, 8-page capture/resume, auth failure, redaction")</ID>
     <ID>MaxLineLength:AgentSmoke.kt$serviceJava</ID>
-    <ID>MaxLineLength:AgentSmoke.kt$val date = Instant.ofEpochMilli(from).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)</ID>
     <ID>MaxLineLength:AgentSmoke.kt$val event = cli.run("profile-${route.substringAfterLast('/')}", listOf("profile", "get", "--date", date, "--txid", row.txid)).single()</ID>
     <ID>MaxLineLength:AgentSmoke.kt$val hostJar = System.getenv("SCOUTER_HOST_JAR") ?: error("Set SCOUTER_HOST_JAR to the matching official Host Agent JAR")</ID>
     <ID>MaxLineLength:ApplicationPortTest.kt$ApplicationPortTest$if (cursor != Cursor()) throw UnexpectedFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded")</ID>
@@ -310,7 +280,6 @@
     <ID>MaxLineLength:CommandHelp.kt$.</ID>
     <ID>MaxLineLength:CommandHelp.kt$root.options().filter { it.usageHelp() || it.versionHelp() || it.longestName() in guide.allowed }</ID>
     <ID>MaxLineLength:CommandInstallLifecycle.kt$check(process.waitFor(30, TimeUnit.SECONDS) &amp;&amp; process.exitValue() == 0 &amp;&amp; Files.readString(err).isEmpty()) { "PATH command failed" }</ID>
-    <ID>MaxLineLength:CommandInstallLifecycle.kt$environment()["PATH"] = path.resolve("bin").toString() + java.io.File.pathSeparator + environment()["PATH"]</ID>
     <ID>MaxLineLength:CommandInstallLifecycle.kt$val listed = json.parseToJsonElement(command(executable(fresh), user, listOf("context", "list"), config)).jsonObject</ID>
     <ID>MaxLineLength:CommandInstallLifecycle.kt$zip.entries().asSequence().filter { !it.isDirectory &amp;&amp; "/lib/" in it.name }.map { it.name.substringAfter("/lib/") }.toSet()</ID>
     <ID>MaxLineLength:CommandInterpreter.kt$"context add" -&gt; ContextRequest.Add(name, connection.host ?: "127.0.0.1", connection.port ?: 6100, connection.user)</ID>
@@ -439,9 +408,6 @@
     <ID>MaxLineLength:HostCounterCheck.kt$private fun RealtimeCounters.number(name: String): Double</ID>
     <ID>MaxLineLength:HostCounterCheck.kt$put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })</ID>
     <ID>MaxLineLength:HostCounterCheck.kt$val configs = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf", "host/host.conf").associateWith { Files.readAllBytes(work.resolve(it)) }</ID>
-    <ID>MaxLineLength:HostNativeCheck.kt$.</ID>
-    <ID>MaxLineLength:HostNativeCheck.kt$environment()["WSLENV"] = (inherited + listOf("SCOUTERCTL_PASSWORD/w", "SCOUTERCTL_CONFIG/w")).joinToString(":")</ID>
-    <ID>MaxLineLength:HostNativeCheck.kt$listOf("--host", "127.0.0.1", "--port", endpoint.port.toString(), "--user", "poc", "--no-input")</ID>
     <ID>MaxLineLength:Inspect.kt$if (manifest.executionComplete) "Transaction not found in capture" else "Transaction not present in partial capture"</ID>
     <ID>MaxLineLength:Inspect.kt$steps = profile.steps.map { step -&gt; step.copy(sql = step.sql?.copy(statement = null, error = null)) }</ID>
     <ID>MaxLineLength:MemoryPorts.kt$MemoryEvidence$manifest.pages.forEachIndexed { index, page -&gt; check(records[index]?.size == page.records) { "Checkpoint references unwritten page" } }</ID>
@@ -541,19 +507,14 @@
     <ID>MaxLineLength:RealSmoke.kt$"&lt;Accounts&gt;&lt;Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"&gt;&lt;Email&gt;&lt;/Email&gt;&lt;/Account&gt;&lt;/Accounts&gt;"</ID>
     <ID>MaxLineLength:RealSmoke.kt$.</ID>
     <ID>MaxLineLength:RealSmoke.kt$await("Collector login", server) { CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-smoke" } }</ID>
-    <ID>MaxLineLength:RealSmoke.kt$check(Files.readAllLines(referenceOutput) == listOf("objects=42", "txids=" + ids.joinToString(","), "steps=1"))</ID>
     <ID>MaxLineLength:RealSmoke.kt$source.objects().any { it.objHash == 42 } &amp;&amp; source.page(query.copy(pageSize = 10), Cursor()).records.size == 3</ID>
     <ID>MaxLineLength:RealSmoke.kt$val</ID>
     <ID>MaxLineLength:RealSmoke.kt$val captureArgs = listOf("capture", "--directory", work.resolve("capture").toString(), "--max-pages", "1") + window</ID>
     <ID>MaxLineLength:RealSmoke.kt$val date = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)</ID>
     <ID>MaxLineLength:RealSmoke.kt$val ids = xlogs.filter { it["type"]?.jsonPrimitive?.content == "record" }.map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content }</ID>
-    <ID>MaxLineLength:RealtimeCountersCheck.kt$check(row["availability"] == JsonPrimitive("available") &amp;&amp; row["value"]!!.jsonPrimitive.double &gt; 0)</ID>
-    <ID>MaxLineLength:RealtimeCountersCheck.kt$fun value(name: String)</ID>
     <ID>MaxLineLength:RealtimeCountersCheck.kt$observed.counters.any { it.name == "HeapUsed" &amp;&amp; it.availability == CounterAvailability.AVAILABLE &amp;&amp; it.value!!.toDouble() &gt; 0 }</ID>
     <ID>MaxLineLength:RealtimeCountersCheck.kt$put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })</ID>
     <ID>MaxLineLength:RealtimeCountersCheck.kt$val files = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith { Files.readAllBytes(work.resolve(it)) }</ID>
-    <ID>MaxLineLength:RealtimeCountersCheck.kt$val result = cli.run("counter-loaded", listOf("counter", "list") + target).single()["data"]!!.jsonObject</ID>
-    <ID>MaxLineLength:RealtimeCountersCheck.kt$val row = result["counters"]!!.jsonArray.map { it.jsonObject }.single { it["name"] == JsonPrimitive(name) }</ID>
     <ID>MaxLineLength:RealtimeCountersJson.kt$RealtimeCountersDto$data</ID>
     <ID>MaxLineLength:RealtimeCountersTest.kt$RealtimeCountersTest$for</ID>
     <ID>MaxLineLength:RealtimeCountersTest.kt$RealtimeCountersTest$val counters = result.data()["counters"]!!.jsonArray.map { it.jsonObject }.associateBy { it["name"]!!.jsonPrimitive.content }</ID>
@@ -569,12 +530,8 @@
     <ID>MaxLineLength:ScaleCheck.kt$check(measured.exit == scenario.expectedExit) { "${scenario.name}: expected exit ${scenario.expectedExit}, got ${measured.exit}" }</ID>
     <ID>MaxLineLength:ScaleCheck.kt$listOf("/usr/bin/time") + (if (mac) listOf("-l") else listOf("-f", "%M", "-o", metrics.toString())) + executable + arguments</ID>
     <ID>MaxLineLength:ScaleCheck.kt$println("${scenario.name} #${repetition + 1}: ${measured.elapsedMs} ms, ${measured.peakBytes} peak bytes, exit ${measured.exit}")</ID>
-    <ID>MaxLineLength:ScaleCheck.kt$return ScaleMeasurement(process.exitValue(), elapsed, peak, if (mac) "BSD time maximum RSS (bytes)" else "GNU time maximum RSS (KiB converted to bytes)")</ID>
     <ID>MaxLineLength:ScaleFixture.kt$if (scenario.corruptLastPage &amp;&amp; after) Files.writeString(directory.resolve(side).resolve(pages.last().name), "corrupt\n")</ID>
     <ID>MaxLineLength:ScaleFixture.kt$transaction = ProfileTransaction("available", DictionaryText(service, "/scale/service-$service"))</ID>
-    <ID>MaxLineLength:ScaleOracle.kt$check(after.elapsedTotalMs == perService * 150L &amp;&amp; after.averageElapsedMs == 150.0 &amp;&amp; after.maxElapsedMs == 150)</ID>
-    <ID>MaxLineLength:ScaleOracle.kt$check(before.elapsedTotalMs == perService * 100L &amp;&amp; before.averageElapsedMs == 100.0 &amp;&amp; before.maxElapsedMs == 100)</ID>
-    <ID>MaxLineLength:ScaleOracle.kt$check(delta.elapsedTotalMs == perService * 50L &amp;&amp; delta.averageElapsedMs == 50.0 &amp;&amp; delta.maxElapsedMs == 50L)</ID>
     <ID>MaxLineLength:Search.kt$SearchRecord</ID>
     <ID>MaxLineLength:SearchFixture.kt$fun</ID>
     <ID>MaxLineLength:SearchJson.kt$SearchRecordDto$data</ID>
@@ -639,7 +596,6 @@
     <ID>MaxLineLength:SpringSmoke.kt$Files.writeString(work.resolve("ingestion-observed.json"), json.encodeToString(observed.map { it.toDto() }))</ID>
     <ID>MaxLineLength:SpringSmoke.kt$awaitSpring("Collector login") { CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-spring-smoke" } }</ID>
     <ID>MaxLineLength:SpringSmoke.kt$check((sql.single().errorHash != 0) == (route == "/poc/sql-error")) { "$route SQL error flag differs: $profile" }</ID>
-    <ID>MaxLineLength:SpringSmoke.kt$check(matching.size == expectedCount) { "Expected $expectedCount Servlet transactions for $route: $matching" }</ID>
     <ID>MaxLineLength:SpringSmoke.kt$fun</ID>
     <ID>MaxLineLength:SpringSmoke.kt$if (!collector.waitFor(10, TimeUnit.SECONDS)) collector.destroyForcibly().waitFor(5, TimeUnit.SECONDS)</ID>
     <ID>MaxLineLength:SpringSmoke.kt$println("PASS: 15 real Spring MVC requests, 21 Servlet XLogs/profiles, 12 SQL texts including 3 slow queries, 3 application and 3 SQL errors")</ID>
@@ -681,39 +637,17 @@
     <ID>MaxLineLength:WindowsLauncherTest.kt$WindowsLauncherTest$json.parseToJsonElement(result.output).jsonObject["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "INVALID_ARGUMENT"</ID>
     <ID>MaxLineLength:WindowsLauncherTest.kt$WindowsLauncherTest$test</ID>
     <ID>MaxLineLength:WindowsLauncherTest.kt$WindowsLauncherTest$val profile = ProfileRecord("42", emptyList(), transaction = ProfileTransaction("available", DictionaryText(10, service)))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$"""&lt;!DOCTYPE Counters [&lt;!ENTITY secret SYSTEM "file:///private/counter-secret"&gt;]&gt;&lt;Counters&gt;&amp;secret;&lt;/Counters&gt;"""</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$(fault == Fault.PROFILE_MISSING || (fault == Fault.PROFILE_MISSING_ONCE &amp;&amp; !profileMissed))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$fields.getValue("txid").add(scouter.util.Hexa32.toString32(Long.MIN_VALUE))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$for (key in listOf("ip", "sql", "login", "desc")) fields.getValue(key).add("private-$key")</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.CONFIG_INVALID_AGENT_TEXT) add(42L) else add("fixture")</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.CONFIG_INVALID_VISIBLE) set(1, scouter.lang.value.TextValue("private-visible-marker"))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.COUNTER_NAN) values.set(1, scouter.lang.value.DoubleValue(Double.NaN))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.HISTORY_NAN) values.set(0, scouter.lang.value.DoubleValue(Double.NaN))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.HISTORY_OUTSIDE) times.set(0, scouter.lang.value.DecimalValue(1767225660000L))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.HISTORY_TIME_TYPE) times.set(0, scouter.lang.value.TextValue("private-time"))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.SERVICE_CONFLICT &amp;&amp; serviceLookups++ &gt; 0) "/other" else "/fixture&lt;GET&gt;"</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.SERVICE_DUPLICATE) send(output, TextPack(type, hash, "/different"))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$put("custom", scouter.lang.value.BlobValue("""&lt;Counters&gt;&lt;Types&gt;&lt;ObjectType name="java" family="javaee"&gt;&lt;Counter name="HeapUsed" disp="Custom heap" unit="bytes"/&gt;&lt;/ObjectType&gt;&lt;/Types&gt;&lt;/Counters&gt;""".toByteArray()))</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$put("lastTxid", if (empty || fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$val</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$}</ID>
     <ID>MaxLineLength:XLogMetricsTest.kt$XLogMetricsTest$XLogPage(listOf(portRow(1).copy(metrics = XLogMetrics(3, 13, 2, 17, 0))), Cursor(portQuery.from + 1, "1"), false)</ID>
     <ID>MaxLineLength:XLogMetricsTest.kt$XLogMetricsTest$profiles.save(EvidenceManifest(legacyProfiles = LegacyProfiles.RESUMABLE, source = portSource, endpoint = "memory", query = portQuery, textIncluded = false))</ID>
     <ID>MaxLineLength:XLogTextTest.kt$XLogTextTest$val rows = result.events.filter { it["type"] == JsonPrimitive("record") }.map { it["data"]!!.jsonObject }</ID>
-    <ID>NestedBlockDepth:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>NestedBlockDepth:CounterHistoryDecoderTest.kt$private fun datedObjects( hashes: List&lt;Value&gt;? = listOf(DecimalValue(42)), names: List&lt;Value&gt;? = listOf(TextValue("/fixture")), types: List&lt;Value&gt;? = listOf(TextValue("java")), ): MapPack</ID>
-    <ID>NestedBlockDepth:HostCounterCheck.kt$internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int)</ID>
-    <ID>NestedBlockDepth:HostNativeCheck.kt$internal fun verifyHostNative(work: Path, endpoint: Endpoint, password: String, hostHash: Int, javaHash: Int)</ID>
     <ID>NestedBlockDepth:RealtimeCountersCheck.kt$internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int)</ID>
     <ID>NestedBlockDepth:RecoveryProxy.kt$RecoveryProxy$private fun relay(downstream: Socket, target: Socket)</ID>
     <ID>NestedBlockDepth:SpringComparisonCheck.kt$SpringComparisonCheck$fun capture(cli: AgentCli, httpPort: Int, objectHash: Int)</ID>
     <ID>NestedBlockDepth:SpringRecoveryCheck.kt$internal fun verifySpringRecovery( work: Path, port: Int, password: String, httpPort: Int, window: List&lt;String&gt;, expected: List&lt;XLogRecord&gt;, stopCollector: () -&gt; Unit, restartCollector: () -&gt; Unit, )</ID>
-    <ID>NestedBlockDepth:SpringSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>NestedBlockDepth:TestService.kt$TestService$fun execute(name: String): String</ID>
     <ID>NestedBlockDepth:WireFixture.kt$WireFixture$private fun serve()</ID>
     <ID>ReturnCount:AgentRequests.kt$AgentRequests$fun status(objHash: Int): AgentStatus</ID>
-    <ID>ReturnCount:AgentSmoke.kt$fun main(args: Array&lt;String&gt;)</ID>
     <ID>ReturnCount:ArchitectureTest.kt$private fun violation(edge: Dependency): String?</ID>
     <ID>ReturnCount:Capture.kt$fun resumeLegacyCapture(source: ObservationSource, query: Query, request: CaptureOptions, store: CaptureRepository): CaptureManifest?</ID>
     <ID>ReturnCount:CaptureFixtureTest.kt$private fun expectedSecondRow(original: JsonObject): JsonObject</ID>

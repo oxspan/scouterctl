@@ -8,7 +8,9 @@ import dev.scouterctl.adapters.serialization.toModel
 import dev.scouterctl.bootstrap.BuildInfo
 import dev.scouterctl.core.Cursor
 import dev.scouterctl.core.Endpoint
+import dev.scouterctl.core.ProfileRecord
 import dev.scouterctl.core.Query
+import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -106,42 +108,13 @@ fun main(args: Array<String>) {
             return
         }
         verifyInitialConnection(work, endpoint, password)
-        val agent = upstream.resolve("scouter.agent.java/target/scouter.agent.jar")
-        check(Files.isRegularFile(agent)) { "Build Java 21 agent first: $agent" }
-        service = ProcessBuilder(
-            java, "-Xmx256m", "-Duser.timezone=UTC", "-javaagent:$agent",
-            "-Dscouter.config=${work.resolve("agent.conf")}", "-cp", System.getProperty("java.class.path"),
-            "dev.scouterctl.springfixture.SpringServiceKt", work.resolve("http-port").toString(),
-        )
-            .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("service.log").toFile()).start()
+        service = startSpringService(upstream, java, work)
         awaitSpring("Spring Boot and database ready; see service.log") { Files.exists(work.resolve("http-port")) }
         val httpPort = Files.readString(work.resolve("http-port")).trim().toInt()
-        var objectHash = 0
-        awaitSpring("Spring agent discovery") {
-            CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
-                source.objects().singleOrNull { it.objName.endsWith("/scouterctl-spring") && it.alive }
-                    ?.also { objectHash = it.objHash } != null
-            }
-        }
+        val objectHash = discoverSpringAgent(endpoint, password)
         val expected = linkedMapOf("/poc/ok" to 200, "/poc/sql" to 200, "/poc/app-error" to 500, "/poc/sql-error" to 500, "/poc/slow-sql" to 200)
         val from = System.currentTimeMillis()
-        val outcomes = mutableListOf<JsonObject>()
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
-            expected.forEach { (route, status) ->
-                repeat(3) {
-                    val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
-                        .timeout(Duration.ofSeconds(10)).GET().build()
-                    val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-                    check(response.statusCode() == status) { "$route: HTTP ${response.statusCode()}, expected $status" }
-                    if (route == "/poc/sql") check(response.body() == "private-bind-marker")
-                    outcomes += buildJsonObject {
-                        put("route", route)
-                        put("status", response.statusCode())
-                    }
-                }
-            }
-        }
-        Files.writeString(work.resolve("http-outcomes.json"), json.encodeToString(outcomes))
+        exerciseRoutes(work, httpPort, expected)
         var to = System.currentTimeMillis() + 1
         val date = Instant.ofEpochMilli(from).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
         awaitSpring("21 Servlet-generated XLogs including error dispatches persisted") {
@@ -159,52 +132,8 @@ fun main(args: Array<String>) {
             "--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
             "--timezone", "UTC", "--object-hash", objectHash.toString(), "--page-size", "5",
         )
-        val rows = cli.run("xlogs", listOf("xlog", "search") + window)
-            .filter { it["type"]?.jsonPrimitive?.content == "record" }.map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
-        check(rows.size == 21 && rows.map { it.txid }.toSet().size == 21)
-        val verified = mutableListOf<JsonObject>()
-        val textCheck = SpringProfileTextCheck(cli, date)
-        val transactionErrors = expected.mapValues { it.value == 500 } + ("/error" to false)
-        transactionErrors.forEach { (route, expectedError) ->
-            val serviceName = if (route == "/error") route else "$route<GET>"
-            val matching = rows.filter { it.serviceHash == HashUtil.hash(serviceName) }
-            val expectedCount = if (route == "/error") 6 else 3
-            check(matching.size == expectedCount) { "Expected $expectedCount Servlet transactions for $route: $matching" }
-            matching.forEachIndexed { index, row ->
-                check((row.errorHash != 0) == expectedError) { "$route error flag: ${row.errorHash}" }
-                val event = cli.run(
-                    "profile-${route.substringAfterLast('/')}-${index + 1}",
-                    listOf("profile", "get", "--date", date, "--txid", row.txid),
-                ).single()
-                val profile = decodeLiveProfile(event["data"]!!)
-                check(profile.txid == row.txid && profile.steps.isNotEmpty())
-                val sql = profile.steps.mapNotNull { it.sql }
-                if (route == "/poc/ok" || route == "/error") {
-                    check(sql.isEmpty())
-                } else {
-                    check(sql.size == 1) { "$route expected one SQL step: $profile" }
-                    val expectedSql = expectedSpringSql(route)
-                    check(sql.single().hash == HashUtil.hash(expectedSql)) { "$route SQL identity differs: $profile" }
-                    check(sql.single().elapsedMs >= 0)
-                    if (route == "/poc/slow-sql") check(sql.single().elapsedMs >= 300 && row.elapsed >= 300)
-                    check((sql.single().errorHash != 0) == (route == "/poc/sql-error")) { "$route SQL error flag differs: $profile" }
-                    if (route == "/poc/sql-error") {
-                        check(sql.single().errorHash == row.errorHash)
-                        check(sql.single().updated == -3)
-                    }
-                }
-                verified += buildJsonObject {
-                    put("route", route)
-                    put("serviceName", serviceName)
-                    put("txid", row.txid)
-                    put("errorHash", row.errorHash)
-                    put("profileSteps", profile.steps.size)
-                    put("sqlSteps", sql.size)
-                    put("sqlErrors", sql.count { it.errorHash != 0 })
-                }
-                textCheck.verify(row, route)
-            }
-        }
+        val rows = springRows(cli, window)
+        val verified = verifyProfiles(cli, date, expected, rows)
         Files.writeString(work.resolve("profile-checks.json"), json.encodeToString(verified))
         if (args.drop(1) == listOf("--recovery")) {
             verifySpringRecovery(
@@ -229,21 +158,7 @@ fun main(args: Array<String>) {
         }
         offline.capture(cli, window)
         comparison.capture(cli, httpPort, objectHash)
-        Files.list(work).use { files ->
-            files.filter { it.toString().endsWith(".jsonl") }.forEach { file ->
-                val output = Files.readString(file)
-                val excluded = listOf(password, CipherUtil.sha256(password)) +
-                    if (file.fileName.toString().startsWith("text-profile-")) {
-                        emptyList()
-                    } else {
-                        listOf("private-bind-marker", "private-application-error-marker")
-                    }
-                check(
-                    excluded
-                        .none { output.contains(it) },
-                ) { "Sensitive marker in $file" }
-            }
-        }
+        verifySpringPrivacy(work, password)
         Files.writeString(
             work.resolve("summary.json"),
             buildJsonObject {
@@ -268,25 +183,7 @@ fun main(args: Array<String>) {
         )
         println("PASS: 15 real Spring MVC requests, 21 Servlet XLogs/profiles, 12 SQL texts including 3 slow queries, 3 application and 3 SQL errors")
     } finally {
-        for (process in listOfNotNull(service, collector)) {
-            process.destroy()
-            if (!process.waitFor(10, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                process.waitFor(5, TimeUnit.SECONDS)
-            }
-            check(!process.isAlive) { "Fixture process did not stop" }
-        }
-        Files.deleteIfExists(work.resolve("conf/account.xml"))
-        Files.writeString(
-            work.resolve("teardown.json"),
-            buildJsonObject {
-                put("collectorPid", collector.pid())
-                put("collectorStopped", !collector.isAlive)
-                put("servicePid", service?.pid())
-                put("serviceStopped", service?.isAlive != true)
-            }.toString(),
-        )
-        println("Fixture processes stopped")
+        stopSpringFixture(work, service, collector)
     }
     offline.verify()
     comparison.verify()
@@ -304,4 +201,150 @@ private fun awaitSpring(label: String, predicate: () -> Boolean) {
         Thread.sleep(100)
     }
     throw IllegalStateException("Timed out waiting for $label", lastFailure)
+}
+
+private fun exerciseRoutes(work: Path, httpPort: Int, expected: Map<String, Int>) {
+    val outcomes = mutableListOf<JsonObject>()
+    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
+        expected.forEach { (route, status) ->
+            repeat(3) {
+                val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
+                    .timeout(Duration.ofSeconds(10)).GET().build()
+                val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+                check(response.statusCode() == status) { "$route: HTTP ${response.statusCode()}, expected $status" }
+                if (route == "/poc/sql") check(response.body() == "private-bind-marker")
+                outcomes += buildJsonObject {
+                    put("route", route)
+                    put("status", response.statusCode())
+                }
+            }
+        }
+    }
+    Files.writeString(work.resolve("http-outcomes.json"), json.encodeToString(outcomes))
+}
+
+private fun verifyProfiles(
+    cli: AgentCli,
+    date: String,
+    expected: Map<String, Int>,
+    rows: List<XLogRecord>,
+): List<JsonObject> {
+    val verified = mutableListOf<JsonObject>()
+    val textCheck = SpringProfileTextCheck(cli, date)
+    val transactionErrors = expected.mapValues { it.value == 500 } + ("/error" to false)
+    transactionErrors.forEach { (route, expectedError) ->
+        val serviceName = if (route == "/error") route else "$route<GET>"
+        val matching = rows.filter { it.serviceHash == HashUtil.hash(serviceName) }
+        val expectedCount = if (route == "/error") 6 else 3
+        check(matching.size == expectedCount) { "Expected $expectedCount Servlet transactions for $route: $matching" }
+        matching.forEachIndexed { index, row ->
+            check((row.errorHash != 0) == expectedError) { "$route error flag: ${row.errorHash}" }
+            val event = cli.run(
+                "profile-${route.substringAfterLast('/')}-${index + 1}",
+                listOf("profile", "get", "--date", date, "--txid", row.txid),
+            ).single()
+            val profile = decodeLiveProfile(event["data"]!!)
+            check(profile.txid == row.txid && profile.steps.isNotEmpty())
+            val sql = profile.steps.mapNotNull { it.sql }
+            verifySpringSql(route, row, profile)
+            verified += buildJsonObject {
+                put("route", route)
+                put("serviceName", serviceName)
+                put("txid", row.txid)
+                put("errorHash", row.errorHash)
+                put("profileSteps", profile.steps.size)
+                put("sqlSteps", sql.size)
+                put("sqlErrors", sql.count { it.errorHash != 0 })
+            }
+            textCheck.verify(row, route)
+        }
+    }
+    return verified
+}
+
+private fun verifySpringSql(route: String, row: XLogRecord, profile: ProfileRecord) {
+    val sql = profile.steps.mapNotNull { it.sql }
+    if (route == "/poc/ok" || route == "/error") {
+        check(sql.isEmpty())
+    } else {
+        check(sql.size == 1) { "$route expected one SQL step: $profile" }
+        val expectedSql = expectedSpringSql(route)
+        check(sql.single().hash == HashUtil.hash(expectedSql)) { "$route SQL identity differs: $profile" }
+        check(sql.single().elapsedMs >= 0)
+        if (route == "/poc/slow-sql") check(sql.single().elapsedMs >= 300 && row.elapsed >= 300)
+        check((sql.single().errorHash != 0) == (route == "/poc/sql-error")) { "$route SQL error flag differs: $profile" }
+        if (route == "/poc/sql-error") {
+            check(sql.single().errorHash == row.errorHash)
+            check(sql.single().updated == -3)
+        }
+    }
+}
+
+private fun verifySpringPrivacy(work: Path, password: String) {
+    Files.list(work).use { files ->
+        files.filter { it.toString().endsWith(".jsonl") }.forEach { file ->
+            val output = Files.readString(file)
+            val excluded = listOf(password, CipherUtil.sha256(password)) +
+                if (file.fileName.toString().startsWith("text-profile-")) {
+                    emptyList()
+                } else {
+                    listOf("private-bind-marker", "private-application-error-marker")
+                }
+            check(
+                excluded
+                    .none { output.contains(it) },
+            ) { "Sensitive marker in $file" }
+        }
+    }
+}
+
+private fun stopSpringFixture(work: Path, service: Process?, collector: Process) {
+    for (process in listOfNotNull(service, collector)) {
+        process.destroy()
+        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            process.waitFor(5, TimeUnit.SECONDS)
+        }
+        check(!process.isAlive) { "Fixture process did not stop" }
+    }
+    Files.deleteIfExists(work.resolve("conf/account.xml"))
+    Files.writeString(
+        work.resolve("teardown.json"),
+        buildJsonObject {
+            put("collectorPid", collector.pid())
+            put("collectorStopped", !collector.isAlive)
+            put("servicePid", service?.pid())
+            put("serviceStopped", service?.isAlive != true)
+        }.toString(),
+    )
+    println("Fixture processes stopped")
+}
+
+private fun discoverSpringAgent(endpoint: Endpoint, password: String): Int {
+    var objectHash = 0
+    awaitSpring("Spring agent discovery") {
+        CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
+            source.objects().singleOrNull { it.objName.endsWith("/scouterctl-spring") && it.alive }
+                ?.also { objectHash = it.objHash } != null
+        }
+    }
+    return objectHash
+}
+
+private fun startSpringService(upstream: Path, java: String, work: Path): Process {
+    val agent = upstream.resolve("scouter.agent.java/target/scouter.agent.jar")
+    check(Files.isRegularFile(agent)) { "Build Java 21 agent first: $agent" }
+    return ProcessBuilder(
+        java, "-Xmx256m", "-Duser.timezone=UTC", "-javaagent:$agent",
+        "-Dscouter.config=${work.resolve("agent.conf")}", "-cp", System.getProperty("java.class.path"),
+        "dev.scouterctl.springfixture.SpringServiceKt", work.resolve("http-port").toString(),
+    )
+        .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("service.log").toFile()).start()
+}
+
+private fun springRows(cli: AgentCli, window: List<String>): List<XLogRecord> {
+    val rows = cli.run("xlogs", listOf("xlog", "search") + window)
+        .filter { it["type"]?.jsonPrimitive?.content == "record" }.map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
+    check(rows.size == 21 && rows.map { it.txid }.toSet().size == 21)
+    return rows
 }

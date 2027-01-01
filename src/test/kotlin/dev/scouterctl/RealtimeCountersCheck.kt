@@ -51,35 +51,14 @@ internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: St
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
             Executors.newSingleThreadExecutor().use { executor ->
                 val task = executor.submit {
-                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(35)
-                    while (running.get() && System.nanoTime() < deadline) {
-                        val routes = List(12) { "/poc/slow" } + List(4) { "/poc/sql" } + List(4) { "/poc/error" }
-                        val pending = routes.map { route ->
-                            route to http.sendAsync(
-                                HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
-                                    .timeout(Duration.ofSeconds(5)).GET().build(),
-                                HttpResponse.BodyHandlers.discarding(),
-                            )
-                        }
-                        for ((route, future) in pending) {
-                            val status = future.get(8, TimeUnit.SECONDS).statusCode()
-                            check(status == if (route == "/poc/error") 500 else 200)
-                            requests.incrementAndGet()
-                            if (status == 500) errors.incrementAndGet()
-                        }
-                    }
+                    generateTraffic(http, httpPort, running, requests, errors)
                 }
                 try {
                     awaitCounters("traffic counters") {
                         loaded = snapshot()
-                        fun value(name: String) = loaded.counters.singleOrNull { it.name == name }?.value?.toDoubleOrNull() ?: 0.0
-                        value("TPS") > 0 && value("ElapsedTime") > 0 && value("ErrorRate") > 0
+                        hasTraffic(loaded)
                     }
-                    val result = cli.run("counter-loaded", listOf("counter", "list") + target).single()["data"]!!.jsonObject
-                    for (name in listOf("TPS", "ElapsedTime", "ErrorRate")) {
-                        val row = result["counters"]!!.jsonArray.map { it.jsonObject }.single { it["name"] == JsonPrimitive(name) }
-                        check(row["availability"] == JsonPrimitive("available") && row["value"]!!.jsonPrimitive.double > 0)
-                    }
+                    verifyTraffic(cli, target)
                 } finally {
                     running.set(false)
                     task.get(12, TimeUnit.SECONDS)
@@ -89,10 +68,7 @@ internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: St
         check(requests.get() > 0 && errors.get() > 0)
     }
     for ((name, before) in files) check(Files.readAllBytes(work.resolve(name)).contentEquals(before))
-    for (label in listOf("counter-baseline", "counter-heap") + if (load) listOf("counter-loaded") else emptyList()) {
-        val text = Files.readString(work.resolve("$label.jsonl"))
-        check(!text.contains(password) && !text.contains(work.toString()))
-    }
+    verifyOutputPrivacy(work, password, load)
     Files.writeString(
         work.resolve("counter-summary.json"),
         buildJsonObject {
@@ -127,4 +103,50 @@ private fun awaitCounters(label: String, predicate: () -> Boolean) {
         Thread.sleep(200)
     }
     error("Timed out waiting for $label")
+}
+
+private fun generateTraffic(
+    http: HttpClient,
+    httpPort: Int,
+    running: AtomicBoolean,
+    requests: AtomicInteger,
+    errors: AtomicInteger,
+) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(35)
+    while (running.get() && System.nanoTime() < deadline) {
+        val routes = List(12) { "/poc/slow" } + List(4) { "/poc/sql" } + List(4) { "/poc/error" }
+        val pending = routes.map { route ->
+            route to http.sendAsync(
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
+                    .timeout(Duration.ofSeconds(5)).GET().build(),
+                HttpResponse.BodyHandlers.discarding(),
+            )
+        }
+        for ((route, future) in pending) {
+            val status = future.get(8, TimeUnit.SECONDS).statusCode()
+            check(status == if (route == "/poc/error") 500 else 200)
+            requests.incrementAndGet()
+            if (status == 500) errors.incrementAndGet()
+        }
+    }
+}
+
+private fun hasTraffic(loaded: RealtimeCounters): Boolean {
+    fun value(name: String) = loaded.counters.singleOrNull { it.name == name }?.value?.toDoubleOrNull() ?: 0.0
+    return value("TPS") > 0 && value("ElapsedTime") > 0 && value("ErrorRate") > 0
+}
+
+private fun verifyTraffic(cli: AgentCli, target: List<String>) {
+    val result = cli.run("counter-loaded", listOf("counter", "list") + target).single()["data"]!!.jsonObject
+    for (name in listOf("TPS", "ElapsedTime", "ErrorRate")) {
+        val row = result["counters"]!!.jsonArray.map { it.jsonObject }.single { it["name"] == JsonPrimitive(name) }
+        check(row["availability"] == JsonPrimitive("available") && row["value"]!!.jsonPrimitive.double > 0)
+    }
+}
+
+private fun verifyOutputPrivacy(work: Path, password: String, load: Boolean) {
+    for (label in listOf("counter-baseline", "counter-heap") + if (load) listOf("counter-loaded") else emptyList()) {
+        val text = Files.readString(work.resolve("$label.jsonl"))
+        check(!text.contains(password) && !text.contains(work.toString()))
+    }
 }

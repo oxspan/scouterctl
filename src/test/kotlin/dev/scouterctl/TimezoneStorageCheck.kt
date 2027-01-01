@@ -123,64 +123,8 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
                 put("txids", JsonArray(stored.map(::JsonPrimitive)))
             }.toString(),
         )
-        fun cli(label: String, arguments: List<String>, exit: Int): List<JsonObject> {
-            val output = work.resolve("$label.jsonl")
-            val errors = work.resolve("$label.stderr")
-            val command = listOf(
-                Path.of(System.getProperty("java.home"), "bin/java").toString(),
-                "-XX:-UsePerfData",
-                "-Djava.io.tmpdir=${work.resolve("tmp")}",
-                "-jar",
-                System.getProperty("cli.jar"),
-            ) + arguments +
-                listOf("--port", tcp.toString(), "--user", "timezone-check", "--no-input")
-            Files.writeString(work.resolve("$label.command.json"), JsonArray(command.map(::JsonPrimitive)).toString())
-            val child = ProcessBuilder(command).directory(work.toFile()).redirectOutput(output.toFile())
-                .redirectError(errors.toFile()).apply {
-                    environment()["SCOUTERCTL_PASSWORD"] = password
-                    environment()["SCOUTERCTL_CONFIG"] = work.resolve("config.json").toString()
-                }.start()
-            child.outputStream.close()
-            try {
-                check(child.waitFor(15, TimeUnit.SECONDS)) { "$label timed out" }
-                check(child.exitValue() == exit) { "$label: ${Files.readString(output)}" }
-                check(Files.readString(errors).isEmpty())
-                return Files.readAllLines(output).map { json.parseToJsonElement(it).jsonObject }
-            } finally {
-                if (child.isAlive) child.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
-            }
-        }
-        val doctor = cli("doctor", listOf("doctor"), 0).single()
-        check(doctor["data"]!!.jsonObject["timezone"]!!.jsonObject["id"] == JsonPrimitive(zone))
-        val window = listOf(
-            "--date", "20260701", "--from", instant.toString(), "--to", instant.plusSeconds(1).toString(),
-            "--timezone", zone, "--object-hash", "42",
-        )
-        val events = cli("civil-query", listOf("xlog", "search") + window, 0)
-        val rows = events.count { it["type"] == JsonPrimitive("record") }
-        check(rows == if (zone == "UTC") 1 else 0)
-        for (event in listOf(events.first(), events.last())) {
-            check(event["timezoneCheck"]!!.jsonObject["status"] == JsonPrimitive("reported-offset-match"))
-            check(event["storageDateVerification"] == JsonPrimitive("unverified"))
-        }
-        if (zone != "UTC") {
-            val explicitDate = listOf("--storage-date", storageDate)
-            val recovered = cli("storage-query", listOf("xlog", "search") + window + explicitDate, 0)
-            check(recovered.first()["storageDate"] == JsonPrimitive(storageDate))
-            check(recovered.first()["query"]!!.jsonObject["date"] == JsonPrimitive("20260701"))
-            check(
-                recovered.filter { it["type"] == JsonPrimitive("record") }
-                    .map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content } == stored,
-            )
-            check(recovered.last()["type"] == JsonPrimitive("complete"))
-            val failure = cli(
-                "mismatch",
-                listOf("xlog", "search") +
-                    window.map { if (it == zone) "UTC" else it } + explicitDate,
-                2,
-            ).single()
-            check(failure["error"]!!.jsonObject["code"] == JsonPrimitive("INVALID_ARGUMENT"))
-        }
+        val cli = StorageCli(work, tcp, password)
+        val rows = cli.verifyCivilDate(instant, zone, storageDate, stored)
         return buildJsonObject {
             put("collectorZone", zone)
             put("instant", instant.toString())
@@ -209,4 +153,73 @@ private fun awaitTimezoneCollector(label: String, collector: Process, ready: () 
         Thread.sleep(100)
     }
     error("Collector $label did not become ready")
+}
+
+private class StorageCli(private val work: Path, private val tcp: Int, private val password: String) {
+    operator fun invoke(label: String, arguments: List<String>, exit: Int): List<JsonObject> {
+        val output = work.resolve("$label.jsonl")
+        val errors = work.resolve("$label.stderr")
+        val command = listOf(
+            Path.of(System.getProperty("java.home"), "bin/java").toString(),
+            "-XX:-UsePerfData",
+            "-Djava.io.tmpdir=${work.resolve("tmp")}",
+            "-jar",
+            System.getProperty("cli.jar"),
+        ) + arguments +
+            listOf("--port", tcp.toString(), "--user", "timezone-check", "--no-input")
+        Files.writeString(work.resolve("$label.command.json"), JsonArray(command.map(::JsonPrimitive)).toString())
+        val child = ProcessBuilder(command).directory(work.toFile()).redirectOutput(output.toFile())
+            .redirectError(errors.toFile()).apply {
+                environment()["SCOUTERCTL_PASSWORD"] = password
+                environment()["SCOUTERCTL_CONFIG"] = work.resolve("config.json").toString()
+            }.start()
+        child.outputStream.close()
+        try {
+            check(child.waitFor(15, TimeUnit.SECONDS)) { "$label timed out" }
+            check(child.exitValue() == exit) { "$label: ${Files.readString(output)}" }
+            check(Files.readString(errors).isEmpty())
+            return Files.readAllLines(output).map { json.parseToJsonElement(it).jsonObject }
+        } finally {
+            if (child.isAlive) child.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
+        }
+    }
+
+    fun verifyCivilDate(instant: Instant, zone: String, storageDate: String, stored: List<String>): Int {
+        val doctor = invoke("doctor", listOf("doctor"), 0).single()
+        check(doctor["data"]!!.jsonObject["timezone"]!!.jsonObject["id"] == JsonPrimitive(zone))
+        val window = listOf(
+            "--date", "20260701", "--from", instant.toString(), "--to", instant.plusSeconds(1).toString(),
+            "--timezone", zone, "--object-hash", "42",
+        )
+        val events = invoke("civil-query", listOf("xlog", "search") + window, 0)
+        val rows = events.count { it["type"] == JsonPrimitive("record") }
+        check(rows == if (zone == "UTC") 1 else 0)
+        for (event in listOf(events.first(), events.last())) {
+            check(event["timezoneCheck"]!!.jsonObject["status"] == JsonPrimitive("reported-offset-match"))
+            check(event["storageDateVerification"] == JsonPrimitive("unverified"))
+        }
+        if (zone != "UTC") {
+            verifyStorageDate(window, storageDate, stored, zone)
+        }
+        return rows
+    }
+
+    private fun verifyStorageDate(window: List<String>, storageDate: String, stored: List<String>, zone: String) {
+        val explicitDate = listOf("--storage-date", storageDate)
+        val recovered = invoke("storage-query", listOf("xlog", "search") + window + explicitDate, 0)
+        check(recovered.first()["storageDate"] == JsonPrimitive(storageDate))
+        check(recovered.first()["query"]!!.jsonObject["date"] == JsonPrimitive("20260701"))
+        check(
+            recovered.filter { it["type"] == JsonPrimitive("record") }
+                .map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content } == stored,
+        )
+        check(recovered.last()["type"] == JsonPrimitive("complete"))
+        val failure = invoke(
+            "mismatch",
+            listOf("xlog", "search") +
+                window.map { if (it == zone) "UTC" else it } + explicitDate,
+            2,
+        ).single()
+        check(failure["error"]!!.jsonObject["code"] == JsonPrimitive("INVALID_ARGUMENT"))
+    }
 }

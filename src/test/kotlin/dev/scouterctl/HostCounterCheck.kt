@@ -49,72 +49,20 @@ internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String
     HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build().use { http ->
         Executors.newSingleThreadExecutor().use { executor ->
             val task = executor.submit {
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(55)
-                while (running.get() && System.nanoTime() < deadline) {
-                    val pending = List(16) {
-                        http.sendAsync(
-                            HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort/poc/sql"))
-                                .timeout(Duration.ofSeconds(5)).GET().build(),
-                            HttpResponse.BodyHandlers.discarding(),
-                        )
-                    }
-                    for (future in pending) {
-                        check(future.get(8, TimeUnit.SECONDS).statusCode() == 200)
-                        requests.incrementAndGet()
-                    }
-                }
+                generateSqlLoad(http, httpPort, running, requests)
             }
             try {
-                val file = work.resolve("disk-load.bin")
-                try {
-                    FileChannel.open(file, CREATE_NEW, WRITE).use { channel ->
-                        val buffer = ByteBuffer.wrap(ByteArray(64 * 1024) { (it % 251).toByte() })
-                        repeat(1024) {
-                            buffer.rewind()
-                            while (buffer.hasRemaining()) channel.write(buffer)
-                        }
-                        channel.force(true)
-                    }
-                } finally {
-                    Files.deleteIfExists(file)
-                }
-                System.getenv("SCOUTER_HOST_NETWORK_URL")?.let { url ->
-                    val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(15)).GET().build()
-                    val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
-                    check(response.statusCode() == 200)
-                    response.body().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            networkBytes += count
-                            check(networkBytes <= 64L * 1024 * 1024)
-                        }
-                    }
-                }
+                writeDiskLoad(work)
+                networkBytes = measureNetworkLoad(http)
                 awaitHost("real Host and process samples") {
                     observedHost = read(hostHash)
                     observedProcess = read(javaHash)
                     val info = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info }
                     Files.writeString(work.resolve("host-observed.json"), json.encodeToString(observedHost.toDto(info)))
                     Files.writeString(work.resolve("process-observed.json"), json.encodeToString(observedProcess.toDto(info)))
-                    val ioReady = if (requireIo) {
-                        observedHost.number("DiskWriteBytes") > 0 &&
-                            (networkBytes == 0L || observedHost.number("NetRxBytes") > 0)
-                    } else {
-                        System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(25)
-                    }
-                    observedProcess.number("ProcCpu") > 0 && observedHost.number("Cpu") >= 0 &&
-                        observedHost.number("MemU") > 0 && ioReady
+                    samplesReady(observedHost, observedProcess, requireIo, networkBytes, started)
                 }
-                for (name in listOf("Cpu", "MemU", "DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
-                    val row = observedHost.counters.single { it.name == name }
-                    if (!requireIo && name in setOf("DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
-                        check(row.availability == CounterAvailability.UNAVAILABLE && row.value == null) { "Unexpected I/O sample $name" }
-                    } else {
-                        check(row.availability == CounterAvailability.AVAILABLE && row.value!!.toDouble() >= 0) { "Unavailable host counter $name" }
-                    }
-                }
+                verifyHostSamples(observedHost, requireIo)
                 cli.run("host-loaded", listOf("counter", "list", "--object-hash", hostHash.toString()))
                 cli.run("process-loaded", listOf("counter", "get", "--object-hash", javaHash.toString(), "--counter", "ProcCpu"))
                 verifyHostNative(work, endpoint, password, hostHash, javaHash)
@@ -169,4 +117,83 @@ private fun awaitHost(label: String, predicate: () -> Boolean) {
         Thread.sleep(200)
     }
     error("Timed out waiting for $label")
+}
+
+private fun generateSqlLoad(http: HttpClient, httpPort: Int, running: AtomicBoolean, requests: AtomicInteger) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(55)
+    while (running.get() && System.nanoTime() < deadline) {
+        val pending = List(16) {
+            http.sendAsync(
+                HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort/poc/sql"))
+                    .timeout(Duration.ofSeconds(5)).GET().build(),
+                HttpResponse.BodyHandlers.discarding(),
+            )
+        }
+        for (future in pending) {
+            check(future.get(8, TimeUnit.SECONDS).statusCode() == 200)
+            requests.incrementAndGet()
+        }
+    }
+}
+
+private fun writeDiskLoad(work: Path) {
+    val file = work.resolve("disk-load.bin")
+    try {
+        FileChannel.open(file, CREATE_NEW, WRITE).use { channel ->
+            val buffer = ByteBuffer.wrap(ByteArray(64 * 1024) { (it % 251).toByte() })
+            repeat(1024) {
+                buffer.rewind()
+                while (buffer.hasRemaining()) channel.write(buffer)
+            }
+            channel.force(true)
+        }
+    } finally {
+        Files.deleteIfExists(file)
+    }
+}
+
+private fun measureNetworkLoad(http: HttpClient): Long {
+    var networkBytes = 0L
+    val url = System.getenv("SCOUTER_HOST_NETWORK_URL") ?: return 0L
+    val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(15)).GET().build()
+    val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+    check(response.statusCode() == 200)
+    response.body().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            networkBytes += count
+            check(networkBytes <= 64L * 1024 * 1024)
+        }
+    }
+    return networkBytes
+}
+
+private fun samplesReady(
+    observedHost: RealtimeCounters,
+    observedProcess: RealtimeCounters,
+    requireIo: Boolean,
+    networkBytes: Long,
+    started: Long,
+): Boolean {
+    val ioReady = if (requireIo) {
+        observedHost.number("DiskWriteBytes") > 0 &&
+            (networkBytes == 0L || observedHost.number("NetRxBytes") > 0)
+    } else {
+        System.nanoTime() - started >= TimeUnit.SECONDS.toNanos(25)
+    }
+    return observedProcess.number("ProcCpu") > 0 && observedHost.number("Cpu") >= 0 &&
+        observedHost.number("MemU") > 0 && ioReady
+}
+
+private fun verifyHostSamples(observedHost: RealtimeCounters, requireIo: Boolean) {
+    for (name in listOf("Cpu", "MemU", "DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
+        val row = observedHost.counters.single { it.name == name }
+        if (!requireIo && name in setOf("DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
+            check(row.availability == CounterAvailability.UNAVAILABLE && row.value == null) { "Unexpected I/O sample $name" }
+        } else {
+            check(row.availability == CounterAvailability.AVAILABLE && row.value!!.toDouble() >= 0) { "Unavailable host counter $name" }
+        }
+    }
 }

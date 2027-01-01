@@ -85,23 +85,14 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
     val error = Path.of("$prefix.stderr")
     val metrics = Path.of("$prefix.metrics")
     val command = if (windows) {
-        val request = Path.of("$prefix.request.json")
-        Files.writeString(
-            request,
-            json.encodeToString(
-                WindowsMeasurementRequest(
-                    executable,
-                    arguments,
-                    output.toString(),
-                    error.toString(),
-                    metrics.toString(),
-                ),
-            ),
+        val measurement = WindowsMeasurementRequest(
+            executable,
+            arguments,
+            output.toString(),
+            error.toString(),
+            metrics.toString(),
         )
-        listOf(
-            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", Path.of(".github/scripts/measure-windows-cli.ps1").toAbsolutePath().toString(), "-Request", request.toString(),
-        )
+        windowsCommand(prefix, measurement)
     } else {
         check(mac || System.getProperty("os.name") == "Linux") { "Measurement supports Linux, macOS and Windows" }
         listOf("/usr/bin/time") + (if (mac) listOf("-l") else listOf("-f", "%M", "-o", metrics.toString())) + executable + arguments
@@ -121,14 +112,7 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
             check(process.exitValue() == 0) { "Windows measurement failed; see $prefix.wrapper.stderr" }
             return json.decodeFromString<ScaleMeasurement>(Files.readString(metrics)).also { check(it.peakBytes > 0) }
         }
-        val peak = if (mac) {
-            Regex("(?m)^\\s*(\\d+)\\s+maximum resident set size\\s*$")
-                .find(Files.readString(error))!!.groupValues[1].toLong()
-        } else {
-            Files.readAllLines(metrics).last().trim().toLong() * 1024L
-        }
-        check(peak > 0)
-        return ScaleMeasurement(process.exitValue(), elapsed, peak, if (mac) "BSD time maximum RSS (bytes)" else "GNU time maximum RSS (KiB converted to bytes)")
+        return unixMeasurement(process.exitValue(), elapsed, mac, error, metrics)
     } finally {
         if (process.isAlive) {
             process.descendants().forEach { it.destroyForcibly() }
@@ -136,4 +120,25 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
             process.waitFor(5, TimeUnit.SECONDS)
         }
     }
+}
+
+private fun windowsCommand(prefix: Path, measurement: WindowsMeasurementRequest): List<String> {
+    val request = Path.of("$prefix.request.json")
+    Files.writeString(request, json.encodeToString(measurement))
+    return listOf(
+        "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+        "-File", Path.of(".github/scripts/measure-windows-cli.ps1").toAbsolutePath().toString(), "-Request", request.toString(),
+    )
+}
+
+private fun unixMeasurement(exit: Int, elapsed: Long, mac: Boolean, error: Path, metrics: Path): ScaleMeasurement {
+    val peak = if (mac) {
+        Regex("(?m)^\\s*(\\d+)\\s+maximum resident set size\\s*$")
+            .find(Files.readString(error))!!.groupValues[1].toLong()
+    } else {
+        Files.readAllLines(metrics).last().trim().toLong() * 1024L
+    }
+    check(peak > 0)
+    val source = if (mac) "BSD time maximum RSS (bytes)" else "GNU time maximum RSS (KiB converted to bytes)"
+    return ScaleMeasurement(exit, elapsed, peak, source)
 }
