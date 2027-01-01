@@ -93,7 +93,7 @@ class OfflineCaptureTest :
                     cli.run(server, args).exit shouldBe (if (expectedFailure == ErrorCode.PROTOCOL_ERROR) 6 else 10)
                     val checkpoint = EvidenceStore(directory).load()
                     checkpoint.pages.single().records shouldBe 2
-                    checkpoint.cursor shouldBe Cursor(WireFixture.baseTime, WireFixture.ids[1].toString())
+                    checkpoint.cursor shouldBe Cursor(WireFixture.BASE_TIME, WireFixture.ids[1].toString())
                     checkpoint.executionComplete shouldBe false
                     checkpoint.lastFailure shouldBe expectedFailure
                     cli.run(server, args + "--resume").exit shouldBe 0

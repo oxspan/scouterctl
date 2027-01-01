@@ -32,7 +32,7 @@ Same-repository PRs receive a bot comment with Linux test counts, coverage/thres
 
 Run `./gradlew ktlintCheck detekt` before submitting a PR. Both tasks also run with `check` and in Linux CI. Use `./gradlew ktlintFormat` to format Kotlin sources and Gradle Kotlin scripts, then review the diff and rerun both checks. The formatter follows `.editorconfig`. Detekt analyzes `src` without type resolution.
 
-The XML baselines under `config/ktlint` and `config/detekt` record existing findings. Fix new findings in code. Remove resolved entries when touching affected files. Review any baseline updates separately, especially after moving code because ktlint matches line and column numbers. Do not regenerate baselines just to pass CI.
+ktlint checks all files in scope without a baseline. The Detekt baseline in `config/detekt/baseline.xml` records existing findings. Fix new findings in code and remove entries as you resolve them. Review baseline changes separately. Do not regenerate the baseline just to pass CI.
 
 ## Code and tests
 

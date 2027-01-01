@@ -223,7 +223,7 @@ class WireFixture(
                                 MapPack().apply {
                                     put("used", 1024L)
                                     put("total", 4096L)
-                                    put("time", baseTime)
+                                    put("time", BASE_TIME)
                                     if (fault == Fault.STATUS_MALFORMED) put("used", "private-status-value")
                                 },
                             )
@@ -249,7 +249,7 @@ class WireFixture(
                             RequestCmd.SERVER_TIME -> send(
                                 output,
                                 MapPack().apply {
-                                    put("time", baseTime)
+                                    put("time", BASE_TIME)
                                     if (fault == Fault.TIMEZONE_TIME_TYPE) put("time", "private-time-value")
                                 },
                             )
@@ -348,7 +348,7 @@ class WireFixture(
                                             keys.add("objHash")
                                             values.add(42L)
                                             keys.add("time")
-                                            values.add(baseTime)
+                                            values.add(BASE_TIME)
                                             keys.add("pluginCounter")
                                             values.add(scouter.lang.value.DoubleValue(2.5))
                                             keys.add("pluginText")
@@ -511,7 +511,7 @@ class WireFixture(
                                 val txid = request.getLong("txid")
                                 val start = if (txid == 0L) 0 else ids.indexOf(txid) + 1
                                 check(start >= 0)
-                                if (start > 0) check(request.getLong("lastBucketTime") == baseTime)
+                                if (start > 0) check(request.getLong("lastBucketTime") == BASE_TIME)
                                 if (fault == Fault.DISCONNECT && start > 0 && !disconnected) {
                                     disconnected = true
                                     break
@@ -533,7 +533,7 @@ class WireFixture(
                                             apicallTime = 17
                                             cpu = if (index == 0) 7 else 0
                                             objHash = 42
-                                            endTime = baseTime + index
+                                            endTime = BASE_TIME + index
                                             elapsed = 30
                                             service = 10
                                             if (index == 0) error = xlogErrorHash
@@ -547,7 +547,10 @@ class WireFixture(
                                         output,
                                         MapPack().apply {
                                             put("hasMore", !empty && end < ids.size)
-                                            put("lastXLogTime", if (empty || fault == Fault.STALLED_CURSOR) 0L else baseTime)
+                                            put(
+                                                "lastXLogTime",
+                                                if (empty || fault == Fault.STALLED_CURSOR) 0L else BASE_TIME,
+                                            )
                                             put("lastTxid", if (empty || fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])
                                             if (fault == Fault.INVALID_META) put("hasMore", "not-a-boolean")
                                         },
@@ -805,7 +808,7 @@ class WireFixture(
     }
     companion object {
         val ids = listOf(9223372036854775804L, 9223372036854775805L, 9223372036854775806L)
-        const val baseTime = 1793491200000L // 2026-11-01T00:00:00Z
+        const val BASE_TIME = 1793491200000L // 2026-11-01T00:00:00Z
     }
 }
 

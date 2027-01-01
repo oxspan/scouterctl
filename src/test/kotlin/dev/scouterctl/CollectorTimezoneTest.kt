@@ -23,7 +23,7 @@ class CollectorTimezoneTest :
                     val zone = info["timezone"]!!.jsonObject
                     zone["id"] shouldBe JsonPrimitive("Asia/Seoul")
                     zone["utcOffsetSeconds"] shouldBe JsonPrimitive(32400)
-                    zone["referenceTimeEpochMs"] shouldBe JsonPrimitive(WireFixture.baseTime)
+                    zone["referenceTimeEpochMs"] shouldBe JsonPrimitive(WireFixture.BASE_TIME)
                     zone["idSource"] shouldBe JsonPrimitive("jvm-property")
                     zone["offsetSource"] shouldBe JsonPrimitive("client-zone-rules")
                     result.output shouldNotContain "private-zone-env-token"

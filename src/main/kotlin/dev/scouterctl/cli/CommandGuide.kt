@@ -20,7 +20,8 @@ private val connectionNotes = listOf(
     "Connection options override a saved context; otherwise host/port default to 127.0.0.1:6100.",
     "Provide an account with --user or a saved context. Use SCOUTERCTL_PASSWORD, or --interactive for hidden terminal input.",
 )
-private const val windowExample = "--date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42"
+private const val WINDOW_EXAMPLE =
+    "--date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42"
 
 internal val commandGuides = listOf(
     CommandGuide(
@@ -125,7 +126,7 @@ internal val commandGuides = listOf(
         "Stream stored counter values for a dated window.",
         xlogOptions + "--counter",
         connectionOptions,
-        "counter history $windowExample --counter Cpu --user reader --no-input",
+        "counter history $WINDOW_EXAMPLE --counter Cpu --user reader --no-input",
         connectionNotes,
     ),
     CommandGuide(
@@ -141,7 +142,7 @@ internal val commandGuides = listOf(
         "Stream XLogs for a local time window from one storage partition.",
         xlogOptions,
         connectionOptions + pagingOptions + setOf("--include-text", "--storage-date"),
-        "xlog search $windowExample --user reader --no-input",
+        "xlog search $WINDOW_EXAMPLE --user reader --no-input",
         connectionNotes,
     ),
     CommandGuide(
@@ -157,7 +158,7 @@ internal val commandGuides = listOf(
         "Save a resumable XLog capture, optionally including profiles.",
         xlogOptions + "--directory",
         connectionOptions + pagingOptions + setOf("--resume", "--include-service-names", "--include-profiles", "--include-text", "--max-total-pages"),
-        "capture $windowExample --directory capture --user reader --no-input",
+        "capture $WINDOW_EXAMPLE --directory capture --user reader --no-input",
         connectionNotes + listOf(
             "--include-text requires --include-profiles. Text can contain sensitive values.",
             "--include-service-names stores potentially sensitive service names without profiles, SQL or error text.",

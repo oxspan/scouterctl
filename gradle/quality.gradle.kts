@@ -12,7 +12,6 @@ fun registerKtlint(name: String, format: Boolean) = tasks.register<JavaExec>(nam
     description = if (format) "Format Kotlin sources and build scripts." else "Check Kotlin formatting."
     classpath = ktlintCli
     mainClass.set("com.pinterest.ktlint.Main")
-    args("--baseline=config/ktlint/baseline.xml")
     if (format) args("--format")
     args(kotlinFiles)
 }
