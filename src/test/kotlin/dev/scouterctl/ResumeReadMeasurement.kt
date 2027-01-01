@@ -28,8 +28,9 @@ internal fun <T> measureResumeReads(directory: Path, operation: () -> T): Resume
             val event = events.readEvent()
             if (event.eventType.name != "jdk.FileRead" || event.getLong("bytesRead") <= 0) continue
             val path = Path.of(event.getString("path")).toAbsolutePath().normalize()
-            if (path.parent != measuredDirectory || !path.fileName.toString().startsWith("page-")) continue
-            bytes.merge(path, event.getLong("bytesRead"), Long::plus)
+            if (path.parent == measuredDirectory && path.fileName.toString().startsWith("page-")) {
+                bytes.merge(path, event.getLong("bytesRead"), Long::plus)
+            }
         }
     }
     return ResumeReadMeasurement(result, bytes, elapsed)

@@ -32,7 +32,7 @@ Linux 명령 ZIP의 빌드·검증:
 
 PR을 올리기 전에 `./gradlew ktlintCheck detekt`를 실행합니다. 두 검사는 `check`와 Linux CI에서도 실행됩니다. `./gradlew ktlintFormat`으로 Kotlin 소스와 Gradle Kotlin 스크립트를 정리한 뒤 변경 내용을 검토하고 두 검사를 다시 실행합니다. 포매터는 `.editorconfig`를 따릅니다. Detekt는 타입 해석 없이 `src`를 분석합니다.
 
-ktlint는 기준 파일 없이 검사 대상 전체에 규칙을 적용합니다. Detekt의 기존 위반은 `config/detekt/baseline.xml`에 기록합니다. 새 위반은 코드에서 수정하고 해결한 항목은 기준 파일에서 제거합니다. 기준 파일 변경은 별도로 검토하고 CI 통과만을 위해 재생성하지 않습니다.
+Kotlin 소스 파일(`*.kt`)은 한 줄에 최대 120자까지 작성합니다. ktlint는 기준 파일 없이 검사 대상 전체에 규칙을 적용합니다. Detekt 기준 파일(`config/detekt/baseline.xml`)은 비워 두고 새 위반은 코드에서 수정합니다.
 
 ## 코드와 테스트
 

@@ -1,9 +1,8 @@
 package dev.scouterctl.cli
 
 import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.MAX_CAPTURE_PAGES
 import dev.scouterctl.core.OperationFailure
-
-private const val MAX_TOTAL_PAGES = 10000
 
 internal fun Cli.validateCaptureOptions(command: String) {
     val transactionsOnly = command == "capture" && !includeProfiles && !includeText
@@ -14,8 +13,8 @@ internal fun Cli.validateCaptureOptions(command: String) {
     if (maxTotalPages != null && (command != "capture" || !includeProfiles)) {
         invalid("--max-total-pages requires capture --include-profiles")
     }
-    if (maxTotalPages != null && maxTotalPages !in maxPages..MAX_TOTAL_PAGES) {
-        invalid("Use --max-total-pages between --max-pages and $MAX_TOTAL_PAGES")
+    if (maxTotalPages != null && maxTotalPages !in maxPages..MAX_CAPTURE_PAGES) {
+        invalid("Use --max-total-pages between --max-pages and $MAX_CAPTURE_PAGES")
     }
     if (spec.commandLine().parseResult.hasMatchedOption("--group-sql") && command !in setOf("profile get", "inspect")) {
         invalid("--group-sql requires profile get or inspect")

@@ -111,22 +111,26 @@ internal class RecoveryProxy(
                 targetOutput.writeLong(session)
                 if (request != null) targetOutput.writePack(request)
                 targetOutput.flush()
-                while (true) {
-                    val flag = targetInput.readByte()
-                    output.writeByte(flag.toInt())
-                    if (flag == TcpFlag.HasNEXT) {
-                        output.writePack(targetInput.readPack())
-                    } else {
-                        check(flag == TcpFlag.NoNEXT || flag == TcpFlag.INVALID_SESSION)
-                        break
-                    }
-                }
-                output.flush()
+                relayResponse(targetInput, output)
             } catch (_: IOException) {
                 transportFailures++
                 return
             }
         }
+    }
+
+    private fun relayResponse(targetInput: DataInputX, output: DataOutputX) {
+        while (true) {
+            val flag = targetInput.readByte()
+            output.writeByte(flag.toInt())
+            if (flag == TcpFlag.HasNEXT) {
+                output.writePack(targetInput.readPack())
+            } else {
+                check(flag == TcpFlag.NoNEXT || flag == TcpFlag.INVALID_SESSION)
+                break
+            }
+        }
+        output.flush()
     }
 
     override fun close() {

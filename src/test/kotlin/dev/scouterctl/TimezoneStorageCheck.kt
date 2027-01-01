@@ -54,57 +54,20 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
     val udp = DatagramSocket(0).use { it.localPort }
     val password = UUID.randomUUID().toString()
     val account = work.resolve("conf/account.xml")
-    Files.writeString(account, "<Accounts><Account id=\"timezone-check\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>")
-    Files.writeString(
-        work.resolve("conf/scouter.conf"),
-        """
-        net_tcp_listen_ip=127.0.0.1
-        net_tcp_listen_port=$tcp
-        net_udp_listen_ip=127.0.0.1
-        net_udp_listen_port=$udp
-        net_http_server_enabled=false
-        net_http_api_enabled=false
-        server_id=timezone-storage-check
-        mgr_purge_enabled=false
-        db_dir=${work.resolve("database")}
-        log_dir=${work.resolve("logs")}
-        """.trimIndent(),
-    )
-    val collector = ProcessBuilder(
-        collectorJava,
-        "-XX:-UsePerfData",
-        "-Xmx128m",
-        "-Duser.timezone=$zone",
-        "-Djava.io.tmpdir=${work.resolve("tmp")}",
-        "-cp",
-        classpath,
-        "scouter.server.Main",
-    )
-        .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
+    val collector = StorageCollector(collectorJava, classpath).start(work, tcp, udp, password, zone)
     try {
         val endpoint = Endpoint("127.0.0.1", tcp, "timezone-check", 2000)
         awaitTimezoneCollector("login", collector) {
-            CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "timezone-storage-check" }
+            CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                it.info.serverId ==
+                    "timezone-storage-check"
+            }
         }
         val instant = Instant.parse("2026-07-01T05:30:00Z")
         val from = instant.toEpochMilli()
         val storageDate = if (zone == "UTC") "20260701" else "20260630"
         val storageZone = if (zone == "UTC") "UTC" else "-06:00"
-        DatagramSocket().use { socket ->
-            val pack = XLogPack().apply {
-                objHash = 42
-                txid = 57001
-                gxid = 57001
-                endTime = from
-                service = 10
-                elapsed = 30
-            }
-            val bytes = DataOutputX().apply {
-                write(NetCafe.CAFE)
-                writePack(pack)
-            }.toByteArray()
-            socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udp))
-        }
+        sendStorageSample(udp, from)
         val storedQuery = Query(storageDate, from, from + 1000, storageZone, 42, 10)
         awaitTimezoneCollector("stored transaction", collector) {
             CollectorSource.connect(endpoint, password, BuildInfo.version).use {
@@ -114,15 +77,7 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
         val stored = CollectorSource.connect(endpoint, password, BuildInfo.version).use {
             it.page(storedQuery, Cursor()).records.map(XLogRecord::txid)
         }
-        Files.writeString(
-            work.resolve("stored-partition.json"),
-            buildJsonObject {
-                put("date", storageDate)
-                put("from", from)
-                put("to", from + 1000)
-                put("txids", JsonArray(stored.map(::JsonPrimitive)))
-            }.toString(),
-        )
+        writeStoredPartition(work, storageDate, from, stored)
         val cli = StorageCli(work, tcp, password)
         val rows = cli.verifyCivilDate(instant, zone, storageDate, stored)
         return buildJsonObject {
@@ -139,7 +94,10 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
         collector.destroy()
         if (!collector.waitFor(10, TimeUnit.SECONDS)) collector.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
         Files.deleteIfExists(account)
-        Files.writeString(work.resolve("teardown.json"), "{\"collectorStopped\":${!collector.isAlive},\"accountRemoved\":${!Files.exists(account)}}")
+        Files.writeString(
+            work.resolve("teardown.json"),
+            "{\"collectorStopped\":${!collector.isAlive},\"accountRemoved\":${!Files.exists(account)}}",
+        )
         check(!collector.isAlive)
     }
 }
@@ -221,5 +179,76 @@ private class StorageCli(private val work: Path, private val tcp: Int, private v
             2,
         ).single()
         check(failure["error"]!!.jsonObject["code"] == JsonPrimitive("INVALID_ARGUMENT"))
+    }
+}
+
+private fun writeStoredPartition(work: Path, storageDate: String, from: Long, stored: List<String>) {
+    Files.writeString(
+        work.resolve("stored-partition.json"),
+        buildJsonObject {
+            put("date", storageDate)
+            put("from", from)
+            put("to", from + 1000)
+            put("txids", JsonArray(stored.map(::JsonPrimitive)))
+        }.toString(),
+    )
+}
+
+private fun sendStorageSample(udp: Int, from: Long) {
+    DatagramSocket().use { socket ->
+        val pack = XLogPack().apply {
+            objHash = 42
+            txid = 57001
+            gxid = 57001
+            endTime = from
+            service = 10
+            elapsed = 30
+        }
+        val bytes = DataOutputX().apply {
+            write(NetCafe.CAFE)
+            writePack(pack)
+        }.toByteArray()
+        socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udp))
+    }
+}
+
+private class StorageCollector(private val collectorJava: String, private val classpath: String) {
+    fun start(work: Path, tcp: Int, udp: Int, password: String, zone: String): Process {
+        val account = work.resolve("conf/account.xml")
+        Files.writeString(
+            account,
+            "<Accounts><Account id=\"timezone-check\" pass=\"${CipherUtil.sha256(
+                password,
+            )}\" group=\"guest\"><Email></Email></Account></Accounts>",
+        )
+        Files.writeString(
+            work.resolve("conf/scouter.conf"),
+            """
+        net_tcp_listen_ip=127.0.0.1
+        net_tcp_listen_port=$tcp
+        net_udp_listen_ip=127.0.0.1
+        net_udp_listen_port=$udp
+        net_http_server_enabled=false
+        net_http_api_enabled=false
+        server_id=timezone-storage-check
+        mgr_purge_enabled=false
+        db_dir=${work.resolve("database")}
+        log_dir=${work.resolve("logs")}
+            """.trimIndent(),
+        )
+        val collector = ProcessBuilder(
+            collectorJava,
+            "-XX:-UsePerfData",
+            "-Xmx128m",
+            "-Duser.timezone=$zone",
+            "-Djava.io.tmpdir=${work.resolve("tmp")}",
+            "-cp",
+            classpath,
+            "scouter.server.Main",
+        )
+            .directory(
+                work.toFile(),
+            ).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
+        return collector
     }
 }

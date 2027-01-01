@@ -27,15 +27,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String, javaHash: Int, httpPort: Int) {
-    var hostHash = 0
-    awaitHost("Host Agent discovery") {
-        CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
-            source.objects().singleOrNull { it.objName == "/scouterctl-host-fixture" && it.alive }
-                ?.also { hostHash = it.objHash } != null
-        }
+    val hostHash = discoverHost(endpoint, password)
+    fun read(hash: Int) =
+        CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.realtimeCounters(hash) }
+    val configs = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf", "host/host.conf").associateWith {
+        Files.readAllBytes(work.resolve(it))
     }
-    fun read(hash: Int) = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.realtimeCounters(hash) }
-    val configs = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf", "host/host.conf").associateWith { Files.readAllBytes(work.resolve(it)) }
     val cli = AgentCli(work, endpoint.port, password)
     cli.run("host-before", listOf("counter", "list", "--object-hash", hostHash.toString()))
     cli.run("process-before", listOf("counter", "get", "--object-hash", javaHash.toString(), "--counter", "ProcCpu"))
@@ -46,69 +43,48 @@ internal fun verifyHostCounters(work: Path, endpoint: Endpoint, password: String
     var observedHost = read(hostHash)
     var observedProcess = read(javaHash)
     var networkBytes = 0L
-    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build().use { http ->
-        Executors.newSingleThreadExecutor().use { executor ->
-            val task = executor.submit {
-                generateSqlLoad(http, httpPort, running, requests)
-            }
-            try {
-                writeDiskLoad(work)
-                networkBytes = measureNetworkLoad(http)
-                awaitHost("real Host and process samples") {
-                    observedHost = read(hostHash)
-                    observedProcess = read(javaHash)
-                    val info = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info }
-                    Files.writeString(work.resolve("host-observed.json"), json.encodeToString(observedHost.toDto(info)))
-                    Files.writeString(work.resolve("process-observed.json"), json.encodeToString(observedProcess.toDto(info)))
-                    samplesReady(observedHost, observedProcess, requireIo, networkBytes, started)
-                }
-                verifyHostSamples(observedHost, requireIo)
-                cli.run("host-loaded", listOf("counter", "list", "--object-hash", hostHash.toString()))
-                cli.run("process-loaded", listOf("counter", "get", "--object-hash", javaHash.toString(), "--counter", "ProcCpu"))
-                verifyHostNative(work, endpoint, password, hostHash, javaHash)
-            } finally {
-                running.set(false)
-                task.get(12, TimeUnit.SECONDS)
-            }
+    withHostTraffic(httpPort, running, requests) { http ->
+        writeDiskLoad(work)
+        networkBytes = measureNetworkLoad(http)
+        awaitHost("real Host and process samples") {
+            observedHost = read(hostHash)
+            observedProcess = read(javaHash)
+            val info = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info }
+            Files.writeString(work.resolve("host-observed.json"), json.encodeToString(observedHost.toDto(info)))
+            Files.writeString(
+                work.resolve("process-observed.json"),
+                json.encodeToString(observedProcess.toDto(info)),
+            )
+            samplesReady(observedHost, observedProcess, requireIo, networkBytes, started)
         }
+        verifyHostSamples(observedHost, requireIo)
+        cli.run("host-loaded", listOf("counter", "list", "--object-hash", hostHash.toString()))
+        cli.run(
+            "process-loaded",
+            listOf("counter", "get", "--object-hash", javaHash.toString(), "--counter", "ProcCpu"),
+        )
+        verifyHostNative(work, endpoint, password, hostHash, javaHash)
     }
     for ((name, before) in configs) check(Files.readAllBytes(work.resolve(name)).contentEquals(before))
     check(requests.get() > 0)
-    Files.writeString(
-        work.resolve("host-summary.json"),
-        buildJsonObject {
-            put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })
-            put("agentJava", Files.readString(work.resolve("http-port.java-version")))
-            put("hostHash", hostHash)
-            put("javaHash", javaHash)
-            put("httpRequests", requests.get())
-            put("diskBytesWrittenAndSynced", 64 * 1024 * 1024)
-            put("networkResponseBytes", networkBytes)
-            put("configurationUnchanged", true)
-            put("processCpu", observedProcess.number("ProcCpu"))
-            put("ioAvailable", requireIo)
-            put(
-                "hostCounters",
-                buildJsonObject {
-                    for (name in listOf("Cpu", "MemU", "DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
-                        val row = observedHost.counters.single { it.name == name }
-                        put(
-                            name,
-                            buildJsonObject {
-                                put("value", row.value)
-                                put("unit", row.unit)
-                                put("availability", row.availability.name.lowercase())
-                            },
-                        )
-                    }
-                },
-            )
-        }.toString(),
+    writeHostReport(
+        work,
+        endpoint,
+        password,
+        HostReport(
+            hostHash,
+            javaHash,
+            requests.get(),
+            networkBytes,
+            observedHost,
+            observedProcess,
+            requireIo,
+        ),
     )
-    println("PASS: Host/process CPU and memory; I/O availability=$requireIo, actual load, unchanged configuration")
 }
 
-private fun RealtimeCounters.number(name: String): Double = counters.singleOrNull { it.name == name }?.value?.toDoubleOrNull() ?: -1.0
+private fun RealtimeCounters.number(name: String): Double =
+    counters.singleOrNull { it.name == name }?.value?.toDoubleOrNull() ?: -1.0
 
 private fun awaitHost(label: String, predicate: () -> Boolean) {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
@@ -191,9 +167,99 @@ private fun verifyHostSamples(observedHost: RealtimeCounters, requireIo: Boolean
     for (name in listOf("Cpu", "MemU", "DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
         val row = observedHost.counters.single { it.name == name }
         if (!requireIo && name in setOf("DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
-            check(row.availability == CounterAvailability.UNAVAILABLE && row.value == null) { "Unexpected I/O sample $name" }
+            check(row.availability == CounterAvailability.UNAVAILABLE && row.value == null) {
+                "Unexpected I/O sample $name"
+            }
         } else {
-            check(row.availability == CounterAvailability.AVAILABLE && row.value!!.toDouble() >= 0) { "Unavailable host counter $name" }
+            check(row.availability == CounterAvailability.AVAILABLE && row.value!!.toDouble() >= 0) {
+                "Unavailable host counter $name"
+            }
         }
     }
+}
+
+private data class HostReport(
+    val hostHash: Int,
+    val javaHash: Int,
+    val requests: Int,
+    val networkBytes: Long,
+    val observedHost: RealtimeCounters,
+    val observedProcess: RealtimeCounters,
+    val requireIo: Boolean,
+)
+
+private fun writeHostReport(work: Path, endpoint: Endpoint, password: String, report: HostReport) {
+    Files.writeString(
+        work.resolve("host-summary.json"),
+        buildJsonObject {
+            put(
+                "collectorVersion",
+                CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                    it.info.version
+                },
+            )
+            put("agentJava", Files.readString(work.resolve("http-port.java-version")))
+            put("hostHash", report.hostHash)
+            put("javaHash", report.javaHash)
+            put("httpRequests", report.requests)
+            put("diskBytesWrittenAndSynced", 64 * 1024 * 1024)
+            put("networkResponseBytes", report.networkBytes)
+            put("configurationUnchanged", true)
+            put("processCpu", report.observedProcess.number("ProcCpu"))
+            put("ioAvailable", report.requireIo)
+            put(
+                "hostCounters",
+                buildJsonObject {
+                    for (name in listOf("Cpu", "MemU", "DiskReadBytes", "DiskWriteBytes", "NetRxBytes", "NetTxBytes")) {
+                        val row = report.observedHost.counters.single { it.name == name }
+                        put(
+                            name,
+                            buildJsonObject {
+                                put("value", row.value)
+                                put("unit", row.unit)
+                                put("availability", row.availability.name.lowercase())
+                            },
+                        )
+                    }
+                },
+            )
+        }.toString(),
+    )
+    println(
+        "PASS: Host/process CPU and memory; I/O availability=${report.requireIo}, actual load, unchanged configuration",
+    )
+}
+
+private fun withHostTraffic(
+    httpPort: Int,
+    running: AtomicBoolean,
+    requests: AtomicInteger,
+    verify: (HttpClient) -> Unit,
+) {
+    HttpClient.newBuilder().connectTimeout(
+        Duration.ofSeconds(5),
+    ).followRedirects(HttpClient.Redirect.NORMAL).build().use { http ->
+        Executors.newSingleThreadExecutor().use { executor ->
+            val task = executor.submit {
+                generateSqlLoad(http, httpPort, running, requests)
+            }
+            try {
+                verify(http)
+            } finally {
+                running.set(false)
+                task.get(12, TimeUnit.SECONDS)
+            }
+        }
+    }
+}
+
+private fun discoverHost(endpoint: Endpoint, password: String): Int {
+    var hostHash = 0
+    awaitHost("Host Agent discovery") {
+        CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
+            source.objects().singleOrNull { it.objName == "/scouterctl-host-fixture" && it.alive }
+                ?.also { hostHash = it.objHash } != null
+        }
+    }
+    return hostHash
 }

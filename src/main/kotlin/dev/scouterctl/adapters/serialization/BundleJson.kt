@@ -17,7 +17,10 @@ internal data class BundleOptionsDto(
 ) {
     fun mode(): CaptureMode = when {
         includeProfiles && !includeServiceNames -> CaptureMode.PROFILES
-        !includeProfiles && !includeText -> if (includeServiceNames) CaptureMode.SERVICE_NAMES else CaptureMode.TRANSACTIONS
+
+        !includeProfiles && !includeText ->
+            if (includeServiceNames) CaptureMode.SERVICE_NAMES else CaptureMode.TRANSACTIONS
+
         else -> throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Inconsistent capture options")
     }
 }
@@ -70,4 +73,5 @@ internal fun decodeManifest(content: String): EvidenceManifest {
     return json.decodeFromJsonElement<BundleDto>(root).toModel()
 }
 
-internal fun unsupportedCapture(): Nothing = throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema or capture mode")
+internal fun unsupportedCapture(): Nothing =
+    throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema or capture mode")

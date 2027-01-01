@@ -28,7 +28,9 @@ data class EvidenceRecordDto(
     val xlog: XLogRecordDto,
     val profileStatus: ProfileAvailabilityDto,
     val profile: ProfileRecordDto? = null,
-    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val serviceName: String? = null,
+    @kotlinx.serialization.EncodeDefault(
+        kotlinx.serialization.EncodeDefault.Mode.NEVER,
+    ) val serviceName: String? = null,
 )
 
 @Serializable
@@ -67,9 +69,11 @@ fun ProfileAvailability.toDto(): ProfileAvailabilityDto = ProfileAvailabilityDto
 
 fun ProfileAvailabilityDto.toModel(): ProfileAvailability = ProfileAvailability.valueOf(name)
 
-fun EvidenceRecord.toDto(): EvidenceRecordDto = EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto(), serviceName)
+fun EvidenceRecord.toDto(): EvidenceRecordDto =
+    EvidenceRecordDto(xlog.toDto(), profileStatus.toDto(), profile?.toDto(), serviceName)
 
-fun EvidenceRecordDto.toModel(): EvidenceRecord = EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel(), serviceName)
+fun EvidenceRecordDto.toModel(): EvidenceRecord =
+    EvidenceRecord(xlog.toModel(), profileStatus.toModel(), profile?.toModel(), serviceName)
 
 fun EvidencePage.toDto(): EvidencePageDto = EvidencePageDto(name, sha256, records, unavailableProfiles)
 

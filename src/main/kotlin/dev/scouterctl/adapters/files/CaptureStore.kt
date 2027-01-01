@@ -23,7 +23,9 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
     override fun loadLegacy(): CaptureManifest? = fileOperation {
         requireCaptureDirectory(directory)
         val path = directory.resolve("manifest.json")
-        val content = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
+        val content = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS).bufferedReader().use {
+            it.readText()
+        }
         val root = json.parseToJsonElement(content) as? JsonObject ?: unsupportedCapture()
         if ("schemaVersion" !in root) return@fileOperation null
         requireCaptureSchema(content, "scouterctl.capture/v1")
@@ -41,12 +43,13 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
             }
         }
     }
-    override fun writePage(index: Int, records: List<XLogRecord>): PageFile = fileOperation(checkpointDirectory = directory) {
-        val name = "page-%06d.jsonl".format(index + 1)
-        val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
-        atomicWrite(directory.resolve(name), content)
-        PageFile(name, digest(content.toByteArray(Charsets.UTF_8)), records.size)
-    }
+    override fun writePage(index: Int, records: List<XLogRecord>): PageFile =
+        fileOperation(checkpointDirectory = directory) {
+            val name = "page-%06d.jsonl".format(index + 1)
+            val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
+            atomicWrite(directory.resolve(name), content)
+            PageFile(name, digest(content.toByteArray(Charsets.UTF_8)), records.size)
+        }
     private fun atomicWrite(path: Path, content: String) {
         val partial = path.resolveSibling(path.fileName.toString() + ".partial")
         Files.writeString(partial, content)

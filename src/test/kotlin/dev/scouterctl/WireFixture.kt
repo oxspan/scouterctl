@@ -177,15 +177,19 @@ class WireFixture(
                 val input = DataInputX(java.io.BufferedInputStream(it.getInputStream()))
                 val output = DataOutputX(java.io.BufferedOutputStream(it.getOutputStream()))
                 check(input.readInt() == NetCafe.TCP_CLIENT)
-                try {
-                    val session = Session(input, output)
-                    while (session.respond()) {
-                        // Read the next command only after the response was flushed.
-                    }
-                } catch (_: EOFException) {
-                    // Client closes its connection after each command invocation.
-                }
+                serveCommands(input, output)
             }
+        }
+    }
+
+    private fun serveCommands(input: DataInputX, output: DataOutputX) {
+        try {
+            val session = Session(input, output)
+            while (session.respond()) {
+                // Read the next command only after the response was flushed.
+            }
+        } catch (_: EOFException) {
+            // Client closes its connection after each command invocation.
         }
     }
 

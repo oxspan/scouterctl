@@ -46,49 +46,7 @@ fun main(args: Array<String>) {
     val port = ServerSocket(0).use { it.localPort }
     val udp = DatagramSocket(0).use { it.localPort }
     val password = UUID.randomUUID().toString()
-    Files.writeString(
-        work.resolve("conf/account.xml"),
-        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>",
-    )
-    Files.writeString(
-        work.resolve("conf/scouter.conf"),
-        """
-        net_tcp_listen_ip=127.0.0.1
-        net_tcp_listen_port=$port
-        net_udp_listen_ip=127.0.0.1
-        net_udp_listen_port=$udp
-        net_http_server_enabled=false
-        net_http_api_enabled=false
-        server_id=scouterctl-agent-smoke
-        db_dir=${work.resolve("database")}
-        log_dir=${work.resolve("logs")}
-        mgr_purge_enabled=false
-        """.trimIndent(),
-    )
-    Files.writeString(
-        work.resolve("agent.conf"),
-        """
-        net_collector_ip=127.0.0.1
-        net_collector_tcp_port=$port
-        net_collector_udp_port=$udp
-        obj_name=scouterctl-fixture
-        obj_host_name=scouterctl-test
-        log_dir=${work.resolve("agent-logs")}
-        hook_service_patterns=dev.scouterctl.fixture.TestService.execute
-        hook_service_name_use_1st_string_enabled=true
-        hook_method_patterns=dev.scouterctl.fixture.TestWork.work
-        hook_jdbc_pstmt_classes=org.h2.jdbc.JdbcPreparedStatement
-        hook_jdbc_stmt_classes=org.h2.jdbc.JdbcStatement
-        hook_jdbc_rs_classes=org.h2.jdbc.JdbcResultSet
-        trace_auto_service_enabled=false
-        trace_sampling_enabled=false
-        profile_step_max_count=1000
-        """.trimIndent(),
-    )
-    if (hostCounters) {
-        Files.createDirectory(work.resolve("registry"))
-        Files.writeString(work.resolve("agent.conf"), "\ncounter_object_registry_path=${work.resolve("registry")}\n", java.nio.file.StandardOpenOption.APPEND)
-    }
+    configureAgentFixture(work, port, udp, password, hostCounters)
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
     val launcher = AgentCollector(work, upstream, java)
     var collector = launcher.start()
@@ -113,12 +71,7 @@ fun main(args: Array<String>) {
                 hostCounters -> verifyHostCounters(work, endpoint, password, objectHash, httpPort)
 
                 options == listOf("--counter-history-only") -> {
-                    verifyCounterHistory(
-                        work,
-                        endpoint,
-                        password,
-                        objectHash,
-                        httpPort,
+                    CounterHistoryCheck(work, endpoint, password, objectHash, httpPort).verify(
                         stopService = { stopFixtureProcess(checkNotNull(service)) },
                         stopCollector = { stopFixtureProcess(collector) },
                         startCollector = {
@@ -133,11 +86,7 @@ fun main(args: Array<String>) {
                 }
 
                 options == listOf("--inspection-only") -> {
-                    eventually("Agent JVM response") {
-                        CollectorSource.connect(endpoint, password, BuildInfo.version).use {
-                            it.agentStatus(objectHash).jvmAvailability == AgentJvmAvailability.AVAILABLE
-                        }
-                    }
+                    awaitAgentJvm(endpoint, password, objectHash)
                     verifyAgentInspection(work, endpoint, password, objectHash)
                 }
 
@@ -206,7 +155,8 @@ private fun startHost(work: Path, port: Int, udp: Int, collectorJava: String): P
         log_dir=${home.resolve("logs")}
         """.trimIndent(),
     )
-    val hostJar = System.getenv("SCOUTER_HOST_JAR") ?: error("Set SCOUTER_HOST_JAR to the matching official Host Agent JAR")
+    val hostJar =
+        System.getenv("SCOUTER_HOST_JAR") ?: error("Set SCOUTER_HOST_JAR to the matching official Host Agent JAR")
     val hostJava = System.getenv("SCOUTER_HOST_JAVA") ?: collectorJava
     return ProcessBuilder(
         hostJava,
@@ -229,7 +179,11 @@ private fun startTestService(upstream: Path, work: Path, java: String, diagnosti
     val serviceJava = System.getenv("SCOUTER_SERVICE_JAVA") ?: java
     val serviceClasspath = System.getenv("SCOUTER_SERVICE_CLASSPATH") ?: System.getProperty("java.class.path")
     return ProcessBuilder(
-        serviceJava, "-Xmx128m", "-Duser.timezone=UTC", "-Djdk.attach.allowAttachSelf=$diagnostics", "-javaagent:$agent",
+        serviceJava,
+        "-Xmx128m",
+        "-Duser.timezone=UTC",
+        "-Djdk.attach.allowAttachSelf=$diagnostics",
+        "-javaagent:$agent",
         "-Dscouter.config=${work.resolve("agent.conf")}", "-cp", serviceClasspath,
         "dev.scouterctl.fixture.TestServiceKt", work.resolve("http-port").toString(),
     )
@@ -355,7 +309,9 @@ private class AgentTraffic(
 
 private fun verifyAgentRows(rows: List<XLogRecord>, expected: Map<String, Int>) {
     check(rows.size == 36 && rows.map { it.txid }.toSet().size == 36)
-    expected.forEach { (route, count) -> check(rows.count { it.serviceHash == HashUtil.hash(route) } == count) { "Wrong count for $route" } }
+    expected.forEach { (route, count) ->
+        check(rows.count { it.serviceHash == HashUtil.hash(route) } == count) { "Wrong count for $route" }
+    }
     check(rows.filter { it.serviceHash == HashUtil.hash("/poc/slow") }.all { it.elapsed >= 180 })
     check(rows.all { (it.errorHash != 0) == (it.serviceHash == HashUtil.hash("/poc/error")) })
 }
@@ -379,10 +335,17 @@ private fun verifyAgentWindows(cli: AgentCli, window: List<String>, rows: List<X
 private fun verifyAgentProfiles(cli: AgentCli, date: String, routes: Set<String>, rows: List<XLogRecord>) {
     for (route in routes) {
         val row = rows.first { it.serviceHash == HashUtil.hash(route) }
-        val event = cli.run("profile-${route.substringAfterLast('/')}", listOf("profile", "get", "--date", date, "--txid", row.txid)).single()
+        val event = cli.run(
+            "profile-${route.substringAfterLast('/')}",
+            listOf("profile", "get", "--date", date, "--txid", row.txid),
+        ).single()
         val profile = decodeLiveProfile(event["data"]!!)
         check(profile.steps.any { it.type.startsWith("METHOD") }) { "Missing method instrumentation: $route" }
-        if (route == "/poc/sql") check(profile.steps.any { it.type.startsWith("SQL") }) { "Missing JDBC instrumentation" }
+        if (route ==
+            "/poc/sql"
+        ) {
+            check(profile.steps.any { it.type.startsWith("SQL") }) { "Missing JDBC instrumentation" }
+        }
     }
 }
 
@@ -408,4 +371,64 @@ private fun stopAgentFixture(work: Path, service: Process?, host: Process?, coll
         }.toString(),
     )
     println("Fixture processes stopped")
+}
+
+private fun awaitAgentJvm(endpoint: Endpoint, password: String, objectHash: Int) {
+    eventually("Agent JVM response") {
+        CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+            it.agentStatus(objectHash).jvmAvailability == AgentJvmAvailability.AVAILABLE
+        }
+    }
+}
+
+private fun configureAgentFixture(work: Path, port: Int, udp: Int, password: String, hostCounters: Boolean) {
+    Files.writeString(
+        work.resolve("conf/account.xml"),
+        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(
+            password,
+        )}\" group=\"guest\"><Email></Email></Account></Accounts>",
+    )
+    Files.writeString(
+        work.resolve("conf/scouter.conf"),
+        """
+        net_tcp_listen_ip=127.0.0.1
+        net_tcp_listen_port=$port
+        net_udp_listen_ip=127.0.0.1
+        net_udp_listen_port=$udp
+        net_http_server_enabled=false
+        net_http_api_enabled=false
+        server_id=scouterctl-agent-smoke
+        db_dir=${work.resolve("database")}
+        log_dir=${work.resolve("logs")}
+        mgr_purge_enabled=false
+        """.trimIndent(),
+    )
+    Files.writeString(
+        work.resolve("agent.conf"),
+        """
+        net_collector_ip=127.0.0.1
+        net_collector_tcp_port=$port
+        net_collector_udp_port=$udp
+        obj_name=scouterctl-fixture
+        obj_host_name=scouterctl-test
+        log_dir=${work.resolve("agent-logs")}
+        hook_service_patterns=dev.scouterctl.fixture.TestService.execute
+        hook_service_name_use_1st_string_enabled=true
+        hook_method_patterns=dev.scouterctl.fixture.TestWork.work
+        hook_jdbc_pstmt_classes=org.h2.jdbc.JdbcPreparedStatement
+        hook_jdbc_stmt_classes=org.h2.jdbc.JdbcStatement
+        hook_jdbc_rs_classes=org.h2.jdbc.JdbcResultSet
+        trace_auto_service_enabled=false
+        trace_sampling_enabled=false
+        profile_step_max_count=1000
+        """.trimIndent(),
+    )
+    if (hostCounters) {
+        Files.createDirectory(work.resolve("registry"))
+        Files.writeString(
+            work.resolve("agent.conf"),
+            "\ncounter_object_registry_path=${work.resolve("registry")}\n",
+            java.nio.file.StandardOpenOption.APPEND,
+        )
+    }
 }

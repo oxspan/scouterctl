@@ -15,6 +15,9 @@ import scouter.lang.value.NullValue
 import scouter.lang.value.TextValue
 import scouter.util.Hexa32
 
+private const val MAX_DUMP_LINES = 100000
+private const val MAX_DUMP_CHARACTERS = 8_388_608
+
 private const val MAX_ACTIVE_REQUESTS = 10000
 
 internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, includeText: Boolean): ActiveRequests {
@@ -34,16 +37,19 @@ internal fun decodeThreadDump(agent: AgentIdentity, response: List<Pack>): Agent
     val error = pack.get("error")
     if (error != null) {
         if (error !is TextValue) invalidDiagnostics("Invalid thread-dump error")
-        throw OperationFailure(ErrorCode.NOT_FOUND, "Agent could not produce a thread dump; check Agent JVM attachment support and logs")
+        throw OperationFailure(
+            ErrorCode.NOT_FOUND,
+            "Agent could not produce a thread dump; check Agent JVM attachment support and logs",
+        )
     }
     val lines = pack.get("threadDump") as? ListValue ?: invalidDiagnostics("Invalid thread-dump response")
     if (lines.size() == 0) unavailableDiagnostics("Thread dump")
-    if (lines.size() > 100000) invalidDiagnostics("Thread dump exceeds 100000 lines")
+    if (lines.size() > MAX_DUMP_LINES) invalidDiagnostics("Thread dump exceeds 100000 lines")
     var characters = 0L
     val decoded = (0 until lines.size()).map { index ->
         val line = (lines.get(index) as? TextValue)?.value ?: invalidDiagnostics("Invalid thread-dump line")
         characters += line.length
-        if (characters > 8_388_608) invalidDiagnostics("Thread dump exceeds 8388608 characters")
+        if (characters > MAX_DUMP_CHARACTERS) invalidDiagnostics("Thread dump exceeds 8388608 characters")
         line
     }
     return AgentThreadDump(agent, decoded)
@@ -56,7 +62,10 @@ private fun diagnosticPack(response: List<Pack>, label: String): MapPack {
     return response.singleOrNull() as? MapPack ?: invalidDiagnostics("Expected one $label response")
 }
 
-private fun unavailableDiagnostics(label: String): Nothing = throw OperationFailure(ErrorCode.NOT_FOUND, "$label unavailable; the Agent may not support this diagnostic or may have disconnected")
+private fun unavailableDiagnostics(label: String): Nothing = throw OperationFailure(
+    ErrorCode.NOT_FOUND,
+    "$label unavailable; the Agent may not support this diagnostic or may have disconnected",
+)
 
 private fun invalidDiagnostics(message: String): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, message)
 

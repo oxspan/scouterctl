@@ -13,10 +13,16 @@ import dev.scouterctl.core.SearchRecord
 import dev.scouterctl.core.XLogRecord
 import java.util.PriorityQueue
 
+internal const val MAX_RESULT_LIMIT = 1000
+
 fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText: Boolean): EvidenceSearch {
     filter.validate(includeText)
     val manifest = store.loadForSearch()
-    if (includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
+    if (includeText &&
+        !manifest.textIncluded
+    ) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
+    }
     val names = if (manifest.mode == CaptureMode.SERVICE_NAMES) resolveServiceNames(store, manifest) else null
     val order = compareByDescending<SearchRecord> { it.xlog.elapsed }
         .thenBy { it.xlog.endTime }.thenBy { it.xlog.txid.toLong() }
@@ -82,11 +88,17 @@ private fun resolveServiceNames(store: EvidenceRepository, manifest: EvidenceMan
 }
 
 private fun EvidenceFilter.validate(includeText: Boolean) {
-    if (limit !in 1..1000 || minElapsedMs < 0 || serviceName?.isBlank() == true) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use limit 1..1000, nonnegative min-elapsed-ms and a nonblank service name")
+    if (limit !in 1..MAX_RESULT_LIMIT || minElapsedMs < 0 || serviceName?.isBlank() == true) {
+        throw OperationFailure(
+            ErrorCode.INVALID_ARGUMENT,
+            "Use limit 1..1000, nonnegative min-elapsed-ms and a nonblank service name",
+        )
     }
     if (serviceName != null && !includeText) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--service-name requires --include-text; use --service-hash without text")
+        throw OperationFailure(
+            ErrorCode.INVALID_ARGUMENT,
+            "--service-name requires --include-text; use --service-hash without text",
+        )
     }
 }
 

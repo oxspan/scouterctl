@@ -46,63 +46,20 @@ fun main(args: Array<String>) {
     val port = ServerSocket(0).use { it.localPort }
     val udp = DatagramSocket(0).use { it.localPort }
     val password = UUID.randomUUID().toString()
-    Files.writeString(
-        work.resolve("conf/account.xml"),
-        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>",
-    )
-    Files.writeString(
-        work.resolve("conf/scouter.conf"),
-        """
-        net_tcp_listen_ip=127.0.0.1
-        net_tcp_listen_port=$port
-        net_udp_listen_ip=127.0.0.1
-        net_udp_listen_port=$udp
-        net_http_server_enabled=false
-        net_http_api_enabled=false
-        server_id=scouterctl-spring-smoke
-        db_dir=${work.resolve("database")}
-        log_dir=${work.resolve("logs")}
-        mgr_purge_enabled=false
-        """.trimIndent(),
-    )
-    Files.writeString(
-        work.resolve("agent.conf"),
-        """
-        net_collector_ip=127.0.0.1
-        net_collector_tcp_port=$port
-        net_collector_udp_port=$udp
-        # Leave room for Scouter framing and UDP/IP headers on 1500-byte MTU networks.
-        net_udp_packet_max_bytes=1400
-        obj_name=scouterctl-spring
-        obj_host_name=scouterctl-test
-        log_dir=${work.resolve("agent-logs")}
-        hook_jdbc_pstmt_classes=org.h2.jdbc.JdbcPreparedStatement
-        hook_jdbc_stmt_classes=org.h2.jdbc.JdbcStatement
-        hook_jdbc_rs_classes=org.h2.jdbc.JdbcResultSet
-        _trace_auto_service_enabled=false
-        xlog_sampling_enabled=false
-        # Keep error text in one datagram so a lost fragment cannot discard the dictionary entry.
-        profile_fullstack_max_lines=5
-        profile_fullstack_service_error_enabled=true
-        profile_fullstack_sql_error_enabled=true
-        """.trimIndent(),
-    )
+    configureSpringFixture(work, port, udp, password)
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
-    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
-    val cp = System.getenv("SCOUTER_COLLECTOR_CLASSPATH") ?: listOf(
-        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
-        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*"),
-    ).joinToString(":")
-    var collectorStarts = 0
-    fun startCollector(): Process = ProcessBuilder(collectorJava, "-Xmx256m", "-Duser.timezone=UTC", "-cp", cp, "scouter.server.Main")
-        .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("collector-${++collectorStarts}.log").toFile()).start()
+    val startCollector = springCollectorLauncher(work, upstream, java)
     var collector = startCollector()
     var service: Process? = null
     println("Evidence: $work")
     try {
         val endpoint = Endpoint("127.0.0.1", port, "poc", 1500)
-        awaitSpring("Collector login") { CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-spring-smoke" } }
+        awaitSpring("Collector login") {
+            CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                it.info.serverId ==
+                    "scouterctl-spring-smoke"
+            }
+        }
         if ("--inspection-only" in args) {
             verifyCollectorInspection(work, endpoint, password)
             return
@@ -112,46 +69,18 @@ fun main(args: Array<String>) {
         awaitSpring("Spring Boot and database ready; see service.log") { Files.exists(work.resolve("http-port")) }
         val httpPort = Files.readString(work.resolve("http-port")).trim().toInt()
         val objectHash = discoverSpringAgent(endpoint, password)
-        val expected = linkedMapOf("/poc/ok" to 200, "/poc/sql" to 200, "/poc/app-error" to 500, "/poc/sql-error" to 500, "/poc/slow-sql" to 200)
-        val from = System.currentTimeMillis()
-        exerciseRoutes(work, httpPort, expected)
-        var to = System.currentTimeMillis() + 1
-        val date = Instant.ofEpochMilli(from).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
-        awaitSpring("21 Servlet-generated XLogs including error dispatches persisted") {
-            to = System.currentTimeMillis() + 1
-            CollectorSource.connect(endpoint, password, BuildInfo.version).use {
-                val observed = it.page(Query(date, from, to, "UTC", objectHash, 100), Cursor()).records
-                Files.writeString(work.resolve("ingestion-observed.json"), json.encodeToString(observed.map { it.toDto() }))
-                observed.size == 21
-            }
-        }
-        val cli = AgentCli(work, port, password)
-        cli.run("doctor", listOf("doctor"))
-        cli.run("objects", listOf("object", "list"))
-        val window = listOf(
-            "--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
-            "--timezone", "UTC", "--object-hash", objectHash.toString(), "--page-size", "5",
-        )
-        val rows = springRows(cli, window)
-        val verified = verifyProfiles(cli, date, expected, rows)
-        Files.writeString(work.resolve("profile-checks.json"), json.encodeToString(verified))
+        val observation = observeSpring(work, endpoint, password, httpPort, objectHash)
+        val (cli, window, rows) = observation
         if (args.drop(1) == listOf("--recovery")) {
-            verifySpringRecovery(
-                work,
-                port,
-                password,
-                httpPort,
-                window,
-                rows,
-                stopCollector = {
-                    collector.destroy()
-                    if (!collector.waitFor(10, TimeUnit.SECONDS)) collector.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
-                    check(!collector.isAlive)
-                },
+            SpringRecoveryCheck(work, port, password, httpPort, observation).verify(
+                stopCollector = { stopSpringCollector(collector) },
                 restartCollector = {
                     collector = startCollector()
                     awaitSpring("Collector login after restart") {
-                        CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-spring-smoke" }
+                        CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                            it.info.serverId ==
+                                "scouterctl-spring-smoke"
+                        }
                     }
                 },
             )
@@ -159,29 +88,7 @@ fun main(args: Array<String>) {
         offline.capture(cli, window)
         comparison.capture(cli, httpPort, objectHash)
         verifySpringPrivacy(work, password)
-        Files.writeString(
-            work.resolve("summary.json"),
-            buildJsonObject {
-                put("requests", 15)
-                put("uniqueXLogs", rows.size)
-                put("profiles", verified.size)
-                put("errorDispatches", 6)
-                put("applicationErrors", 3)
-                put("sqlErrors", 3)
-                put("sqlProfiles", 12)
-                put("slowSqlProfiles", 3)
-                put("servletAutomaticInstrumentation", true)
-                put("customServiceHooks", false)
-                put("credentialsExcluded", true)
-                put("defaultFreeTextExcluded", true)
-                put("textProfilesVerified", verified.size)
-                put("sqlTextProfilesVerified", 12)
-                put("springBoot", SpringBootVersion.getVersion())
-                put("tomcat", ServerInfo.getServerNumber())
-                put("agentJvm", System.getProperty("java.version"))
-            }.toString(),
-        )
-        println("PASS: 15 real Spring MVC requests, 21 Servlet XLogs/profiles, 12 SQL texts including 3 slow queries, 3 application and 3 SQL errors")
+        writeSpringReport(work, rows.size, observation.profileCount)
     } finally {
         stopSpringFixture(work, service, collector)
     }
@@ -272,7 +179,9 @@ private fun verifySpringSql(route: String, row: XLogRecord, profile: ProfileReco
         check(sql.single().hash == HashUtil.hash(expectedSql)) { "$route SQL identity differs: $profile" }
         check(sql.single().elapsedMs >= 0)
         if (route == "/poc/slow-sql") check(sql.single().elapsedMs >= 300 && row.elapsed >= 300)
-        check((sql.single().errorHash != 0) == (route == "/poc/sql-error")) { "$route SQL error flag differs: $profile" }
+        check((sql.single().errorHash != 0) == (route == "/poc/sql-error")) {
+            "$route SQL error flag differs: $profile"
+        }
         if (route == "/poc/sql-error") {
             check(sql.single().errorHash == row.errorHash)
             check(sql.single().updated == -3)
@@ -344,7 +253,170 @@ private fun startSpringService(upstream: Path, java: String, work: Path): Proces
 
 private fun springRows(cli: AgentCli, window: List<String>): List<XLogRecord> {
     val rows = cli.run("xlogs", listOf("xlog", "search") + window)
-        .filter { it["type"]?.jsonPrimitive?.content == "record" }.map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
+        .filter {
+            it["type"]?.jsonPrimitive?.content == "record"
+        }.map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
     check(rows.size == 21 && rows.map { it.txid }.toSet().size == 21)
     return rows
+}
+
+private fun writeSpringReport(work: Path, rowCount: Int, profileCount: Int) {
+    Files.writeString(
+        work.resolve("summary.json"),
+        buildJsonObject {
+            put("requests", 15)
+            put("uniqueXLogs", rowCount)
+            put("profiles", profileCount)
+            put("errorDispatches", 6)
+            put("applicationErrors", 3)
+            put("sqlErrors", 3)
+            put("sqlProfiles", 12)
+            put("slowSqlProfiles", 3)
+            put("servletAutomaticInstrumentation", true)
+            put("customServiceHooks", false)
+            put("credentialsExcluded", true)
+            put("defaultFreeTextExcluded", true)
+            put("textProfilesVerified", profileCount)
+            put("sqlTextProfilesVerified", 12)
+            put("springBoot", SpringBootVersion.getVersion())
+            put("tomcat", ServerInfo.getServerNumber())
+            put("agentJvm", System.getProperty("java.version"))
+        }.toString(),
+    )
+    println(
+        "PASS: 15 real Spring MVC requests, 21 Servlet XLogs/profiles, 12 " +
+            "SQL texts including 3 slow queries, 3 application and 3 SQL errors",
+    )
+}
+
+private fun observeSpring(
+    work: Path,
+    endpoint: Endpoint,
+    password: String,
+    httpPort: Int,
+    objectHash: Int,
+): SpringObservation {
+    val expected =
+        linkedMapOf(
+            "/poc/ok" to 200,
+            "/poc/sql" to 200,
+            "/poc/app-error" to 500,
+            "/poc/sql-error" to 500,
+            "/poc/slow-sql" to 200,
+        )
+    val from = System.currentTimeMillis()
+    exerciseRoutes(work, httpPort, expected)
+    var to = System.currentTimeMillis() + 1
+    val date = Instant.ofEpochMilli(
+        from,
+    ).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
+    awaitSpring("21 Servlet-generated XLogs including error dispatches persisted") {
+        to = System.currentTimeMillis() + 1
+        CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+            val observed = it.page(Query(date, from, to, "UTC", objectHash, 100), Cursor()).records
+            Files.writeString(
+                work.resolve("ingestion-observed.json"),
+                json.encodeToString(
+                    observed.map {
+                        it.toDto()
+                    },
+                ),
+            )
+            observed.size == 21
+        }
+    }
+    val cli = AgentCli(work, endpoint.port, password)
+    cli.run("doctor", listOf("doctor"))
+    cli.run("objects", listOf("object", "list"))
+    val window = listOf(
+        "--date", date, "--from",
+        Instant.ofEpochMilli(
+            from,
+        ).toString(),
+        "--to", Instant.ofEpochMilli(to).toString(),
+        "--timezone", "UTC", "--object-hash", objectHash.toString(), "--page-size", "5",
+    )
+    val rows = springRows(cli, window)
+    val verified = verifyProfiles(cli, date, expected, rows)
+    Files.writeString(work.resolve("profile-checks.json"), json.encodeToString(verified))
+    return SpringObservation(cli, window, rows, verified.size)
+}
+
+internal data class SpringObservation(
+    val cli: AgentCli,
+    val window: List<String>,
+    val rows: List<XLogRecord>,
+    val profileCount: Int,
+)
+
+private fun configureSpringFixture(work: Path, port: Int, udp: Int, password: String) {
+    Files.writeString(
+        work.resolve("conf/account.xml"),
+        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(
+            password,
+        )}\" group=\"guest\"><Email></Email></Account></Accounts>",
+    )
+    Files.writeString(
+        work.resolve("conf/scouter.conf"),
+        """
+        net_tcp_listen_ip=127.0.0.1
+        net_tcp_listen_port=$port
+        net_udp_listen_ip=127.0.0.1
+        net_udp_listen_port=$udp
+        net_http_server_enabled=false
+        net_http_api_enabled=false
+        server_id=scouterctl-spring-smoke
+        db_dir=${work.resolve("database")}
+        log_dir=${work.resolve("logs")}
+        mgr_purge_enabled=false
+        """.trimIndent(),
+    )
+    Files.writeString(
+        work.resolve("agent.conf"),
+        """
+        net_collector_ip=127.0.0.1
+        net_collector_tcp_port=$port
+        net_collector_udp_port=$udp
+        # Leave room for Scouter framing and UDP/IP headers on 1500-byte MTU networks.
+        net_udp_packet_max_bytes=1400
+        obj_name=scouterctl-spring
+        obj_host_name=scouterctl-test
+        log_dir=${work.resolve("agent-logs")}
+        hook_jdbc_pstmt_classes=org.h2.jdbc.JdbcPreparedStatement
+        hook_jdbc_stmt_classes=org.h2.jdbc.JdbcStatement
+        hook_jdbc_rs_classes=org.h2.jdbc.JdbcResultSet
+        _trace_auto_service_enabled=false
+        xlog_sampling_enabled=false
+        # Keep error text in one datagram so a lost fragment cannot discard the dictionary entry.
+        profile_fullstack_max_lines=5
+        profile_fullstack_service_error_enabled=true
+        profile_fullstack_sql_error_enabled=true
+        """.trimIndent(),
+    )
+}
+
+private fun stopSpringCollector(collector: Process) {
+    collector.destroy()
+    if (!collector.waitFor(10, TimeUnit.SECONDS)) {
+        collector.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
+    }
+    check(!collector.isAlive)
+}
+
+private fun springCollectorLauncher(work: Path, upstream: Path, java: String): () -> Process {
+    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
+    val cp = System.getenv("SCOUTER_COLLECTOR_CLASSPATH") ?: listOf(
+        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
+        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
+        upstream.resolve("scouter.server/target/lib/*"),
+    ).joinToString(":")
+    var collectorStarts = 0
+    fun startCollector(): Process =
+        ProcessBuilder(collectorJava, "-Xmx256m", "-Duser.timezone=UTC", "-cp", cp, "scouter.server.Main")
+            .directory(
+                work.toFile(),
+            ).redirectErrorStream(
+                true,
+            ).redirectOutput(work.resolve("collector-${++collectorStarts}.log").toFile()).start()
+    return ::startCollector
 }

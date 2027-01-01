@@ -31,11 +31,27 @@ fun verifyInitialConnection(work: Path, endpoint: Endpoint, password: String) {
     }
     record("missing-password", cli.run(listOf("doctor") + flags, null), 2)
     record("wrong-password", cli.run(listOf("doctor") + flags, "incorrect-$password"), 3)
-    record("wrong-account", cli.run(listOf("doctor", "--port", endpoint.port.toString(), "--user", "missing-account"), password), 3)
-    record("url-instead-of-host", cli.run(listOf("doctor", "--host", "http://127.0.0.1", "--user", endpoint.user), password), 2)
-    record("unresolved-host", cli.run(listOf("doctor", "--host", "scouterctl.invalid", "--user", endpoint.user), password), 5)
+    record(
+        "wrong-account",
+        cli.run(listOf("doctor", "--port", endpoint.port.toString(), "--user", "missing-account"), password),
+        3,
+    )
+    record(
+        "url-instead-of-host",
+        cli.run(listOf("doctor", "--host", "http://127.0.0.1", "--user", endpoint.user), password),
+        2,
+    )
+    record(
+        "unresolved-host",
+        cli.run(listOf("doctor", "--host", "scouterctl.invalid", "--user", endpoint.user), password),
+        5,
+    )
     val closedPort = ServerSocket(0).use { it.localPort }
-    record("refused-port", cli.run(listOf("doctor", "--port", closedPort.toString(), "--user", endpoint.user), password), 5)
+    record(
+        "refused-port",
+        cli.run(listOf("doctor", "--port", closedPort.toString(), "--user", endpoint.user), password),
+        5,
+    )
     record("authenticated", cli.run(listOf("doctor") + flags, password), 0)
     val empty = cli.run(listOf("object", "list") + flags, password)
     check(empty.events.single()["data"]!!.jsonArray.isEmpty()) { "Fresh Collector should have no Agent yet" }
@@ -47,6 +63,11 @@ fun verifyInitialConnection(work: Path, endpoint: Endpoint, password: String) {
     check(!Files.readString(work.resolve("config.json")).contains(password))
     Files.writeString(work.resolve("connection-checks.json"), json.encodeToString(checks))
 
+    verifyBashQuickStart(work, endpoint, password)
+    println("PASS: 12 initial/saved connection cases and Bash quick start before Agent discovery")
+}
+
+private fun verifyBashQuickStart(work: Path, endpoint: Endpoint, password: String) {
     val stdout = work.resolve("quickstart-shell.jsonl")
     val stderr = work.resolve("quickstart-shell.stderr")
     val script = """
@@ -72,12 +93,13 @@ fun verifyInitialConnection(work: Path, endpoint: Endpoint, password: String) {
         check(process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0) { "Quick-start Bash flow failed" }
         val text = Files.readString(stdout)
         check(!text.contains(password) && Files.readString(stderr).isEmpty())
-        val events = text.lineSequence().filter(String::isNotBlank).map { json.parseToJsonElement(it).jsonObject }.toList()
+        val events = text.lineSequence().filter(String::isNotBlank).map {
+            json.parseToJsonElement(it).jsonObject
+        }.toList()
         check(events.size == 2 && events.all { it["ok"]!!.jsonPrimitive.boolean })
         check(events.first()["data"]!!.jsonObject["serverId"]!!.jsonPrimitive.content == "scouterctl-spring-smoke")
         check(events.last()["data"]!!.jsonArray.isEmpty())
     } finally {
         process.destroyForcibly()
     }
-    println("PASS: 12 initial/saved connection cases and Bash quick start before Agent discovery")
 }

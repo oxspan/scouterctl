@@ -43,4 +43,5 @@ fun ActiveRequests.toDto(source: ServerInfo): ActiveRequestsDto = ActiveRequests
     textIncluded,
 )
 
-fun AgentThreadDump.toDto(source: ServerInfo): AgentThreadDumpDto = AgentThreadDumpDto(source.toDto(), agent.toDto(), lines)
+fun AgentThreadDump.toDto(source: ServerInfo): AgentThreadDumpDto =
+    AgentThreadDumpDto(source.toDto(), agent.toDto(), lines)

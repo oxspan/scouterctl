@@ -42,72 +42,33 @@ fun main(args: Array<String>) {
     val port = ServerSocket(0).use { it.localPort }
     val udpPort = DatagramSocket(0).use { it.localPort }
     val password = UUID.randomUUID().toString()
-    Files.writeString(
-        work.resolve("conf/account.xml"),
-        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>",
-    )
-    Files.writeString(
-        work.resolve("conf/scouter.conf"),
-        """
-        net_tcp_listen_ip=127.0.0.1
-        net_tcp_listen_port=$port
-        net_udp_listen_ip=127.0.0.1
-        net_udp_listen_port=$udpPort
-        net_http_server_enabled=false
-        net_http_api_enabled=false
-        server_id=scouterctl-smoke
-        db_dir=${work.resolve("database")}
-        log_dir=${work.resolve("logs")}
-        mgr_purge_enabled=false
-        """.trimIndent(),
-    )
+    configureRealCollector(work, port, udpPort, password)
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
-    val classpath = listOf(
-        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
-        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*"),
-    ).joinToString(":")
-    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
-    val server = ProcessBuilder(collectorJava, "-Xmx256m", "-Duser.timezone=UTC", "-cp", classpath, "scouter.server.Main")
-        .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
+    val server = startRealCollector(work, upstream, java)
     try {
         val endpoint = Endpoint("127.0.0.1", port, "poc", 1000)
-        await("Collector login", server) { CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.serverId == "scouterctl-smoke" } }
+        await("Collector login", server) {
+            CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                it.info.serverId ==
+                    "scouterctl-smoke"
+            }
+        }
         val now = System.currentTimeMillis()
         val from = now / 1000 * 1000
         val to = from + 10_000
-        val date = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
+        val date = Instant.ofEpochMilli(
+            now,
+        ).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
         sendTelemetry(udpPort, from)
         val query = Query(date, from, to, "UTC", 42, 2)
         await("persisted telemetry", server) {
             CollectorSource.connect(endpoint, password, BuildInfo.version).use { source ->
-                source.objects().any { it.objHash == 42 } && source.page(query.copy(pageSize = 10), Cursor()).records.size == 3 &&
+                source.objects().any { it.objHash == 42 } &&
+                    source.page(query.copy(pageSize = 10), Cursor()).records.size == 3 &&
                     WireFixture.ids.all { source.profile(date, it).steps.size == 1 }
             }
         }
-        val window = listOf(
-            "--date", date, "--from", Instant.ofEpochMilli(from).toString(), "--to", Instant.ofEpochMilli(to).toString(),
-            "--timezone", "UTC", "--object-hash", "42", "--page-size", "2",
-        )
-        val cli = CollectorCli(work, java, port, password)
-        cli("doctor", listOf("doctor"), 0)
-        val objects = cli("objects", listOf("object", "list"), 0).single()["data"]!!.jsonArray
-        check(objects.any { it.jsonObject["objName"]?.jsonPrimitive?.content == "/scouterctl/poc" })
-        val xlogs = cli("xlogs", listOf("xlog", "search") + window, 0)
-        val ids = xlogs.filter { it["type"]?.jsonPrimitive?.content == "record" }.map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content }
-        check(ids.sorted() == WireFixture.ids.map(Long::toString).sorted())
-        val profile = cli("profile", listOf("profile", "get", "--date", date, "--txid", ids.first()), 0)
-        check(profile.single()["data"]!!.jsonObject["steps"]!!.jsonArray.size == 1)
-        val captureArgs = listOf("capture", "--directory", work.resolve("capture").toString(), "--max-pages", "1") + window
-        cli("capture-first", captureArgs, 8)
-        cli("capture-resume", captureArgs + "--resume", 0)
-        val manifest = EvidenceStore(work.resolve("capture")).loadTransactions()
-        val capturedIds = manifest.pages.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
-            .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
-        check(capturedIds == ids)
-        cli.verifyReference(query, ids)
-        println("PASS: real Collector 2.21.3 login/object/3 XLogs/profile/capture-resume + independent Java probe")
-        println("Evidence: $work")
+        verifyRealCli(work, CollectorCli(work, java, port, password), query)
     } finally {
         server.destroy()
         if (!server.waitFor(10, TimeUnit.SECONDS)) {
@@ -226,4 +187,84 @@ private class CollectorCli(
             probe.destroyForcibly()
         }
     }
+}
+
+private fun verifyRealCli(work: Path, cli: CollectorCli, query: Query) {
+    val date = query.date
+    val from = query.from
+    val to = query.to
+    val window = listOf(
+        "--date", date, "--from",
+        Instant.ofEpochMilli(
+            from,
+        ).toString(),
+        "--to", Instant.ofEpochMilli(to).toString(),
+        "--timezone", "UTC", "--object-hash", "42", "--page-size", "2",
+    )
+    cli("doctor", listOf("doctor"), 0)
+    val objects = cli("objects", listOf("object", "list"), 0).single()["data"]!!.jsonArray
+    check(objects.any { it.jsonObject["objName"]?.jsonPrimitive?.content == "/scouterctl/poc" })
+    val xlogs = cli("xlogs", listOf("xlog", "search") + window, 0)
+    val ids = xlogs.filter {
+        it["type"]?.jsonPrimitive?.content == "record"
+    }.map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content }
+    check(ids.sorted() == WireFixture.ids.map(Long::toString).sorted())
+    val profile = cli("profile", listOf("profile", "get", "--date", date, "--txid", ids.first()), 0)
+    check(profile.single()["data"]!!.jsonObject["steps"]!!.jsonArray.size == 1)
+    val captureArgs =
+        listOf("capture", "--directory", work.resolve("capture").toString(), "--max-pages", "1") + window
+    cli("capture-first", captureArgs, 8)
+    cli("capture-resume", captureArgs + "--resume", 0)
+    val manifest = EvidenceStore(work.resolve("capture")).loadTransactions()
+    val capturedIds = manifest.pages.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
+        .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
+    check(capturedIds == ids)
+    cli.verifyReference(query, ids)
+    println("PASS: real Collector 2.21.3 login/object/3 XLogs/profile/capture-resume + independent Java probe")
+    println("Evidence: $work")
+}
+
+private fun configureRealCollector(work: Path, port: Int, udpPort: Int, password: String) {
+    Files.writeString(
+        work.resolve("conf/account.xml"),
+        "<Accounts><Account id=\"poc\" pass=\"${CipherUtil.sha256(
+            password,
+        )}\" group=\"guest\"><Email></Email></Account></Accounts>",
+    )
+    Files.writeString(
+        work.resolve("conf/scouter.conf"),
+        """
+        net_tcp_listen_ip=127.0.0.1
+        net_tcp_listen_port=$port
+        net_udp_listen_ip=127.0.0.1
+        net_udp_listen_port=$udpPort
+        net_http_server_enabled=false
+        net_http_api_enabled=false
+        server_id=scouterctl-smoke
+        db_dir=${work.resolve("database")}
+        log_dir=${work.resolve("logs")}
+        mgr_purge_enabled=false
+        """.trimIndent(),
+    )
+}
+
+private fun startRealCollector(work: Path, upstream: Path, java: String): Process {
+    val classpath = listOf(
+        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
+        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
+        upstream.resolve("scouter.server/target/lib/*"),
+    ).joinToString(":")
+    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
+    val server = ProcessBuilder(
+        collectorJava,
+        "-Xmx256m",
+        "-Duser.timezone=UTC",
+        "-cp",
+        classpath,
+        "scouter.server.Main",
+    )
+        .directory(
+            work.toFile(),
+        ).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
+    return server
 }

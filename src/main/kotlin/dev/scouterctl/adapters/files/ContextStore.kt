@@ -28,7 +28,10 @@ class ContextStore(private val path: Path) : ContextRepository {
         try {
             json.decodeFromString<ContextConfigDto>(text).toModel().also { it.validate() }
         } catch (_: SerializationException) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid context config; repair it or select another SCOUTERCTL_CONFIG file")
+            throw OperationFailure(
+                ErrorCode.INVALID_ARGUMENT,
+                "Invalid context config; repair it or select another SCOUTERCTL_CONFIG file",
+            )
         }
     }
 
@@ -36,16 +39,18 @@ class ContextStore(private val path: Path) : ContextRepository {
         val parent = path.toAbsolutePath().parent
         Files.createDirectories(parent)
         FileChannel.open(path.resolveSibling("${path.fileName}.lock"), CREATE, WRITE).use { channel ->
-            val lock = channel.tryLock() ?: throw OperationFailure(ErrorCode.IO_ERROR, "Context config is busy; retry the command")
+            val lock =
+                channel.tryLock()
+                    ?: throw OperationFailure(ErrorCode.IO_ERROR, "Context config is busy; retry the command")
             lock.use {
                 val updated = change(read())
                 updated.validate()
-                val attributes = if (Files.getFileStore(parent).supportsFileAttributeView("posix")) {
-                    arrayOf(PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                val temporary = if (Files.getFileStore(parent).supportsFileAttributeView("posix")) {
+                    val permissions = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+                    Files.createTempFile(parent, ".scouterctl-", ".tmp", permissions)
                 } else {
-                    emptyArray()
+                    Files.createTempFile(parent, ".scouterctl-", ".tmp")
                 }
-                val temporary = Files.createTempFile(parent, ".scouterctl-", ".tmp", *attributes)
                 try {
                     Files.writeString(temporary, json.encodeToString(updated.toDto()) + "\n")
                     replaceAtomically(temporary, path)

@@ -9,12 +9,18 @@ import picocli.CommandLine.Spec
 import java.nio.file.Path
 import java.util.concurrent.Callable
 
+internal const val MAX_PAGES_PER_RUN = 40
+
 @Command(
     name = "scouterctl",
     mixinStandardHelpOptions = true,
     showAtFileInUsageHelp = true,
     description = [
-        "Scouter Collector CLI. Commands: counter list, counter get, counter history, counter export, collector status, collector config, agent status, agent config, agent active-requests, agent thread-dump, doctor, object list, xlog search, profile get, capture, inspect, inspect search, inspect summary, inspect compare.",
+        "Scouter Collector CLI. Commands: counter list, counter get, counter " +
+            "history, counter export, collector status, collector config, agent " +
+            "status, agent config, agent active-requests, agent thread-dump, " +
+            "doctor, object list, xlog search, profile get, capture, inspect, " +
+            "inspect search, inspect summary, inspect compare.",
         "Connect: doctor --host HOST --port PORT --user ACCOUNT, then object list with the same options.",
         "Save/select connections: context add/list/use --name NAME. Check credentials: auth login.",
         "Password: SCOUTERCTL_PASSWORD, or --interactive for hidden terminal input. Passwords are never saved.",
@@ -38,16 +44,25 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     @Option(names = ["--key"], description = ["collector config / agent config: exact setting name"])
     var settingKey: String? = null
 
-    @Option(names = ["--chunk-minutes"], description = ["counter export: 1..1440; default 60, split at Collector midnight"])
+    @Option(
+        names = ["--chunk-minutes"],
+        description = ["counter export: 1..1440; default 60, split at Collector midnight"],
+    )
     var chunkMinutes: Int? = null
 
     @Option(names = ["--max-chunks"], description = ["counter export: chunks per invocation; default 24"])
     var maxChunks: Int? = null
 
-    @Option(names = ["--date"], description = ["Collector date (YYYYMMDD). For xlog search, the local date of the time window."])
+    @Option(
+        names = ["--date"],
+        description = ["Collector date (YYYYMMDD). For xlog search, the local date of the time window."],
+    )
     var date: String? = null
 
-    @Option(names = ["--storage-date"], description = ["xlog search: storage partition (YYYYMMDD). Defaults to --date."])
+    @Option(
+        names = ["--storage-date"],
+        description = ["xlog search: storage partition (YYYYMMDD). Defaults to --date."],
+    )
     var storageDate: String? = null
 
     @Option(names = ["--from"])
@@ -66,9 +81,12 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     var pageSize: Int? = null
 
     @Option(names = ["--max-pages"], defaultValue = "40")
-    var maxPages: Int = 40
+    var maxPages: Int = MAX_PAGES_PER_RUN
 
-    @Option(names = ["--max-total-pages"], description = ["Profile capture: continue in one process up to this total page budget (maximum 10000)"])
+    @Option(
+        names = ["--max-total-pages"],
+        description = ["Profile capture: continue in one process up to this total page budget (maximum 10000)"],
+    )
     var maxTotalPages: Int? = null
 
     @Option(names = ["--txid"])
@@ -86,7 +104,10 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     @Option(names = ["--resume"])
     var resume: Boolean = false
 
-    @Option(names = ["--include-service-names"], description = ["Capture potentially sensitive service names without profiles, SQL or error text"])
+    @Option(
+        names = ["--include-service-names"],
+        description = ["Capture potentially sensitive service names without profiles, SQL or error text"],
+    )
     var includeServiceNames: Boolean = false
 
     @Option(
@@ -98,13 +119,25 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     )
     var includeProfiles: Boolean = false
 
-    @Option(names = ["--include-text"], description = ["Include potentially sensitive dictionary text in xlog search, profile get, profile capture or inspect"])
+    @Option(
+        names = ["--include-text"],
+        description = [
+            "Include potentially sensitive dictionary text in xlog search, " +
+                "profile get, profile capture or inspect",
+        ],
+    )
     var includeText: Boolean = false
 
-    @Option(names = ["--group-sql"], description = ["profile get / inspect: aggregate decoded SQL steps by hash instead of returning steps"])
+    @Option(
+        names = ["--group-sql"],
+        description = ["profile get / inspect: aggregate decoded SQL steps by hash instead of returning steps"],
+    )
     var groupSql: Boolean = false
 
-    @Option(names = ["--limit"], description = ["inspect search/summary/compare: 1..1000 requests/services; default 20"])
+    @Option(
+        names = ["--limit"],
+        description = ["inspect search/summary/compare: 1..1000 requests/services; default 20"],
+    )
     var limit: Int? = null
 
     @Option(names = ["--sort"], description = ["inspect summary: errors, elapsed (maximum), requests; default errors"])

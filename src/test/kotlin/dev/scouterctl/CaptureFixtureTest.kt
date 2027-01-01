@@ -47,8 +47,8 @@ private fun expectedSecondRow(original: JsonObject): JsonObject {
     val updated = JsonObject(xlog + id + ("endTime" to JsonPrimitive(1767225600002L)))
     if ("xlog" !in original) return updated
     val row = original + ("xlog" to updated)
-    val profile = original["profile"] as? JsonObject ?: return JsonObject(row)
-    return JsonObject(row + ("profile" to JsonObject(profile + id)))
+    val profile = original["profile"] as? JsonObject
+    return if (profile == null) JsonObject(row) else JsonObject(row + ("profile" to JsonObject(profile + id)))
 }
 
 class CaptureFixtureTest :
@@ -85,7 +85,10 @@ class CaptureFixtureTest :
                         shouldThrow<OperationFailure> { captureEvidence(source, portQuery, options, store) }
                             .code shouldBe ErrorCode.INVALID_ARGUMENT
                         Files.readAllBytes(dir.resolve("manifest.json")) shouldBe manifestBytes
-                        Files.list(dir).use { files -> files.filter { it.toString().endsWith(".jsonl") }.count() } shouldBe 1L
+                        Files.list(dir).use { files ->
+                            files.filter { it.toString().endsWith(".jsonl") }.count()
+                        } shouldBe
+                            1L
                     }
 
                     else -> captureEvidence(source, portQuery, options, store)
@@ -101,7 +104,8 @@ class CaptureFixtureTest :
                 val next = Files.readAllBytes(dir.resolve(second.getValue("name").jsonPrimitive.content))
                 val hash = sha256(next)
                 val name = if (transactions) "page-000002.jsonl" else "page-000002-$hash.jsonl"
-                second shouldBe JsonObject(first + mapOf("name" to JsonPrimitive(name), "sha256" to JsonPrimitive(hash)))
+                second shouldBe
+                    JsonObject(first + mapOf("name" to JsonPrimitive(name), "sha256" to JsonPrimitive(hash)))
                 updated shouldBe JsonObject(
                     original + mapOf(
                         index to pages,

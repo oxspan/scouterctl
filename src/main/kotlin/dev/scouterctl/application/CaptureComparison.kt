@@ -13,8 +13,14 @@ import dev.scouterctl.core.ServicePresence
 import dev.scouterctl.core.ServiceSummary
 import dev.scouterctl.core.ServiceSummaryOptions
 
-fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, options: ComparisonOptions): CaptureComparison {
-    if (options.limit !in 1..1000) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")
+private const val PERCENTAGE_POINTS = 100.0
+
+fun compareCaptures(
+    before: EvidenceRepository,
+    after: EvidenceRepository,
+    options: ComparisonOptions,
+): CaptureComparison {
+    if (options.limit !in 1..MAX_RESULT_LIMIT) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")
     val baseline = comparisonSummary(before, options.includeText)
     val candidate = comparisonSummary(after, options.includeText)
     val beforeByHash = baseline.services.associateBy { it.serviceHash }
@@ -40,10 +46,20 @@ fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, optio
 
 private fun comparisonSummary(store: EvidenceRepository, includeText: Boolean): ServiceSummary {
     val manifest = store.load()
-    if (includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in both captures")
+    if (includeText &&
+        !manifest.textIncluded
+    ) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in both captures")
+    }
     // Resolve stored names even for structural output so conflicting hash identities never receive a delta.
-    val summary = summarizeCapture(store, ServiceSummaryOptions(limit = 1000, includeText = manifest.textIncluded))
-    if (summary.truncated) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Comparison exceeds 1000 services per capture; use smaller captures")
+    val summary =
+        summarizeCapture(store, ServiceSummaryOptions(limit = MAX_RESULT_LIMIT, includeText = manifest.textIncluded))
+    if (summary.truncated) {
+        throw OperationFailure(
+            ErrorCode.PARTIAL_RESULT,
+            "Comparison exceeds 1000 services per capture; use smaller captures",
+        )
+    }
     return summary
 }
 
@@ -74,7 +90,7 @@ private fun compareService(
         ServiceDelta(
             right.requests - left.requests,
             right.errors - left.errors,
-            (right.errorRate - left.errorRate) * 100.0,
+            (right.errorRate - left.errorRate) * PERCENTAGE_POINTS,
             right.elapsedTotalMs - left.elapsedTotalMs,
             right.averageElapsedMs - left.averageElapsedMs,
             right.maxElapsedMs.toLong() - left.maxElapsedMs.toLong(),
@@ -107,7 +123,12 @@ private fun comparisonWarnings(
 }
 
 private fun coverageWarnings(left: ComparisonCapture, right: ComparisonCapture): List<ComparisonWarning> = buildList {
-    if (listOf(left, right).any { !it.captureExecutionComplete || it.lastFailure != null }) add(ComparisonWarning.INCOMPLETE_CAPTURE)
+    if (listOf(left, right).any {
+            !it.captureExecutionComplete || it.lastFailure != null
+        }
+    ) {
+        add(ComparisonWarning.INCOMPLETE_CAPTURE)
+    }
     if (left.unavailableProfiles > 0 || right.unavailableProfiles > 0) add(ComparisonWarning.UNAVAILABLE_PROFILES)
     if (left.unknownServiceNames > 0 || right.unknownServiceNames > 0) add(ComparisonWarning.UNRESOLVED_SERVICE_NAMES)
 }

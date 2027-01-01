@@ -4,6 +4,7 @@ import dev.scouterctl.adapters.serialization.json
 import dev.scouterctl.application.ContextRepository
 import dev.scouterctl.application.EvidenceRepository
 import dev.scouterctl.application.ObservationSource
+import dev.scouterctl.cli.CaptureStores
 import dev.scouterctl.cli.Cli
 import dev.scouterctl.cli.CommandDispatcher
 import dev.scouterctl.cli.ConnectionOptions
@@ -33,7 +34,15 @@ class CommandDispatchTest :
     FunSpec({
         test("offline interpretation and execution never open configuration credentials or collector") {
             val store = MemoryEvidence()
-            store.save(EvidenceManifest(source = portSource, endpoint = "memory", query = portQuery, textIncluded = false, executionComplete = true))
+            store.save(
+                EvidenceManifest(
+                    source = portSource,
+                    endpoint = "memory",
+                    query = portQuery,
+                    textIncluded = false,
+                    executionComplete = true,
+                ),
+            )
             val bytes = ByteArrayOutputStream()
             val output = JsonOutput(PrintStream(bytes, true, Charsets.UTF_8))
             val contexts: () -> ContextRepository = { error("Offline command opened config") }
@@ -44,8 +53,14 @@ class CommandDispatchTest :
                 PasswordInput { _, _, _ -> error("Offline command requested password") },
                 output,
             )
-            CommandLine(Cli(dispatcher, output)).execute("inspect", "search", "--directory", "unused", "--limit", "1") shouldBe 0
-            json.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject["data"]!!.jsonObject["records"]!!.jsonArray.size shouldBe 0
+            CommandLine(
+                Cli(dispatcher, output),
+            ).execute("inspect", "search", "--directory", "unused", "--limit", "1") shouldBe
+                0
+            json.parseToJsonElement(
+                bytes.toString(Charsets.UTF_8),
+            ).jsonObject["data"]!!.jsonObject["records"]!!.jsonArray.size shouldBe
+                0
         }
         test("context commands persist through their port without opening the collector") {
             val store = MemoryContexts()
@@ -107,5 +122,13 @@ private fun dispatchForTest(
 ): CommandDispatcher = CommandDispatcher(
     ContextCommands(contexts, output),
     OfflineCommands(evidence, output),
-    OnlineCommands(contexts, source, { error("Unexpected v1 capture") }, evidence, { error("Unexpected counter export") }, password, output),
+    OnlineCommands(
+        contexts,
+        source,
+        CaptureStores({
+            error("Unexpected v1 capture")
+        }, evidence, { error("Unexpected counter export") }),
+        password,
+        output,
+    ),
 )

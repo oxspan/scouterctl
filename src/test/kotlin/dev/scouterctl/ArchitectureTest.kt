@@ -13,7 +13,9 @@ import java.util.spi.ToolProvider
 class ArchitectureTest :
     FunSpec({
         test("every compiled production class follows inward dependencies") {
-            val roots = System.getProperty("architecture.main.classes").split(File.pathSeparator).map(Path::of).filter(Files::isDirectory)
+            val roots = System.getProperty(
+                "architecture.main.classes",
+            ).split(File.pathSeparator).map(Path::of).filter(Files::isDirectory)
             check(roots.isNotEmpty()) { "Missing production class directories" }
             val classes = roots.flatMap { root ->
                 Files.walk(root).use { paths ->
@@ -27,11 +29,17 @@ class ArchitectureTest :
             classes.filter { layer(it) == null } shouldBe emptyList()
             val edges = dependencies(roots)
             val violations = edges.mapNotNull(::violation)
-            println("Architecture: ${classes.size} production classes, ${edges.size} dependency edges, ${violations.size} violations")
+            println(
+                "Architecture: ${classes.size} production classes, ${edges.size} " +
+                    "dependency edges, ${violations.size} violations",
+            )
             violations shouldBe emptyList()
         }
         test("compiled fully qualified I/O adapter properties and serialization annotations are rejected") {
-            val fixtureRoot = Path.of(dev.scouterctl.architecturefixtures.core.InnerOnly::class.java.protectionDomain.codeSource.location.toURI())
+            val fixtureRoot = Path.of(
+                dev.scouterctl.architecturefixtures.core.InnerOnly::class.java
+                    .protectionDomain.codeSource.location.toURI(),
+            )
             val directory = fixtureRoot.resolve("dev/scouterctl/architecturefixtures/core")
             val edges = dependencies(listOf(directory))
             val normalized = edges.map { it.copy(from = it.from.replace(".architecturefixtures.core.", ".core.")) }
@@ -41,7 +49,8 @@ class ArchitectureTest :
                 shouldContain("dev.scouterctl.core.AdapterProperty")
                 shouldContain("dev.scouterctl.core.WireAnnotation")
             }
-            normalized.filter { it.from == "dev.scouterctl.core.InnerOnly" }.mapNotNull(::violation) shouldBe emptyList()
+            normalized.filter { it.from == "dev.scouterctl.core.InnerOnly" }.mapNotNull(::violation) shouldBe
+                emptyList()
             violations.any { it.endsWith(" -> java.nio.file.Files") } shouldBe true
             violations.any { it.endsWith(" -> dev.scouterctl.adapters.files.EvidenceStore") } shouldBe true
             violations.any { it.endsWith(" -> kotlinx.serialization.Serializable") } shouldBe true
@@ -56,7 +65,9 @@ private data class Dependency(val from: String, val to: String)
 private fun dependencies(paths: List<Path>): List<Dependency> {
     val output = StringWriter()
     val errors = StringWriter()
-    val tool = ToolProvider.findFirst("jdeps").orElseThrow { IllegalStateException("Tests require the JDK dependency analyzer") }
+    val tool = ToolProvider.findFirst("jdeps").orElseThrow {
+        IllegalStateException("Tests require the JDK dependency analyzer")
+    }
     val args = listOf("-verbose:class", "-filter:none", "--multi-release", "21") + paths.map(Path::toString)
     val exit = tool.run(PrintWriter(output), PrintWriter(errors), *args.toTypedArray())
     check(exit == 0) { "jdeps failed ($exit): $errors" }
@@ -81,23 +92,37 @@ private fun layer(name: String): String? = when {
 }
 
 private val storedDocuments = setOf(
-    "BundleDto", "BundleOptionsDto", "CheckpointDto", "CaptureManifestDto", "EvidenceManifestDto", "CounterCaptureManifestDto", "ContextConfigDto",
-    "PageFileDto", "EvidencePageDto", "CounterChunkDto", "CounterChunkFileDto", "CounterExportQueryDto", "SavedConnectionDto",
+    "BundleDto",
+    "BundleOptionsDto",
+    "CheckpointDto",
+    "CaptureManifestDto",
+    "EvidenceManifestDto",
+    "CounterCaptureManifestDto",
+    "ContextConfigDto",
+    "PageFileDto",
+    "EvidencePageDto",
+    "CounterChunkDto",
+    "CounterChunkFileDto",
+    "CounterExportQueryDto",
+    "SavedConnectionDto",
 )
 
 private fun violation(edge: Dependency): String? {
     val from = layer(edge.from) ?: return "${edge.from} -> ${edge.to}"
     val to = layer(edge.to)
-    if (from == "cli" && to == "serialization" &&
-        edge.to.substringAfterLast('.').substringBefore('$') in storedDocuments
-    ) {
-        return "${edge.from} -> ${edge.to}"
+    val forbidden = when {
+        from == "cli" && to == "serialization" ->
+            edge.to.substringAfterLast('.').substringBefore('$') in storedDocuments
+
+        to != null -> to !in allowedLayers(from)
+
+        edge.to.startsWith("dev.scouterctl.") -> true
+
+        from in setOf("core", "application") -> !isValueUtility(edge.to)
+
+        else -> false
     }
-    val allowed = allowedLayers(from)
-    if (to != null) return if (to in allowed) null else "${edge.from} -> ${edge.to}"
-    if (edge.to.startsWith("dev.scouterctl.")) return "${edge.from} -> ${edge.to}"
-    if (from !in setOf("core", "application")) return null
-    return if (isValueUtility(edge.to)) null else "${edge.from} -> ${edge.to}"
+    return if (forbidden) "${edge.from} -> ${edge.to}" else null
 }
 
 private fun allowedLayers(from: String): Set<String> = when (from) {

@@ -1,5 +1,6 @@
 package dev.scouterctl.cli
 
+import dev.scouterctl.core.DEFAULT_TIMEOUT_MS
 import picocli.CommandLine.Option
 
 class ConnectionOptions {
@@ -16,7 +17,7 @@ class ConnectionOptions {
     var context: String? = null
 
     @Option(names = ["--timeout-ms"], defaultValue = "5000")
-    var timeoutMs: Int = 5000
+    var timeoutMs: Int = DEFAULT_TIMEOUT_MS
 
     @Option(names = ["--interactive"], description = ["Allow hidden password input on a terminal"])
     var interactive: Boolean = false

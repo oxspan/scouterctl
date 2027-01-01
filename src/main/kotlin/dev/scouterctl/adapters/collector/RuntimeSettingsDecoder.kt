@@ -11,6 +11,9 @@ import scouter.lang.value.ListValue
 import scouter.lang.value.TextValue
 import scouter.lang.value.Value
 
+private const val MAX_SETTINGS = 5000
+private const val MAX_KEY_LENGTH = 256
+
 internal fun decodeRuntimeSettings(
     response: List<Pack>,
     valueIsVisible: (String) -> Boolean,
@@ -18,21 +21,15 @@ internal fun decodeRuntimeSettings(
 ): List<RuntimeSetting> {
     val pack = response.singleOrNull() as? MapPack
         ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected one runtime settings response")
-    fun items(key: String): ListValue = pack.get(key) as? ListValue
-        ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid runtime settings fields")
-    val keys = items("key")
-    val values = items("value")
-    val defaults = items("default")
-    if (keys.size() > 5000 || keys.size() != values.size() || keys.size() != defaults.size()) {
+    val keys = pack.items("key")
+    val values = pack.items("value")
+    val defaults = pack.items("default")
+    if (keys.size() > MAX_SETTINGS || keys.size() != values.size() || keys.size() != defaults.size()) {
         throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Inconsistent runtime settings lists")
     }
     val seen = mutableSetOf<String>()
     return (0 until keys.size()).map { index ->
-        val key = (keys.get(index) as? TextValue)?.value
-            ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid runtime setting key")
-        if (key.isEmpty() || key.length > 256 || !seen.add(key)) {
-            throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid or duplicate runtime setting key")
-        }
+        val key = settingKey(keys.get(index), seen)
         if (valueIsVisible(key)) {
             val text = textValueIsVisible(key)
             RuntimeSetting(key, visibleValue(values.get(index), text), visibleValue(defaults.get(index), text), false)
@@ -51,3 +48,15 @@ private fun visibleValue(value: Value, text: Boolean): String {
         else -> invalidValue()
     }
 }
+
+private fun settingKey(value: Value?, seen: MutableSet<String>): String {
+    val key = (value as? TextValue)?.value
+        ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid runtime setting key")
+    if (key.isEmpty() || key.length > MAX_KEY_LENGTH || !seen.add(key)) {
+        throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid or duplicate runtime setting key")
+    }
+    return key
+}
+
+private fun MapPack.items(key: String): ListValue = get(key) as? ListValue
+    ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid runtime settings fields")

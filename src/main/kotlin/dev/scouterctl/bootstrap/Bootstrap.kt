@@ -5,6 +5,7 @@ import dev.scouterctl.adapters.files.CaptureStore
 import dev.scouterctl.adapters.files.ContextStore
 import dev.scouterctl.adapters.files.CounterCaptureStore
 import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.cli.CaptureStores
 import dev.scouterctl.cli.Cli
 import dev.scouterctl.cli.CommandDispatcher
 import dev.scouterctl.cli.ContextCommands
@@ -30,9 +31,7 @@ fun runCli(args: Array<String>) {
         OnlineCommands(
             contexts,
             { endpoint, password -> CollectorSource.connect(endpoint, password, BuildInfo.version) },
-            ::CaptureStore,
-            ::EvidenceStore,
-            ::CounterCaptureStore,
+            CaptureStores(::CaptureStore, ::EvidenceStore, ::CounterCaptureStore),
             TerminalPasswordInput(),
             output,
         ),
@@ -42,7 +41,7 @@ fun runCli(args: Array<String>) {
     cli.configureHelp(command)
     command.commandSpec.version("scouterctl ${BuildInfo.version}")
     command.setParameterExceptionHandler { error, _ -> output.failure(argumentFailure(error)) }
-    exitProcess(command.execute(*args))
+    exitProcess(args.let(command::execute))
 }
 
 private fun configPath(): Path {

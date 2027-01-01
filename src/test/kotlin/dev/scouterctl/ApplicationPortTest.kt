@@ -42,10 +42,16 @@ class ApplicationPortTest :
             val store = MemoryEvidence()
             val checkpoint = Cursor(portQuery.from + 1, "1")
             val source = MemorySource({ cursor ->
-                if (cursor != Cursor()) throw UnexpectedFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded")
+                if (cursor !=
+                    Cursor()
+                ) {
+                    throw UnexpectedFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded")
+                }
                 XLogPage(listOf(portRow(1)), checkpoint, true)
             })
-            shouldThrow<OperationFailure> { captureEvidence(source, portQuery, CaptureOptions(false, 2, "memory"), store) }
+            shouldThrow<OperationFailure> {
+                captureEvidence(source, portQuery, CaptureOptions(false, 2, "memory"), store)
+            }
             store.load().cursor shouldBe checkpoint
             store.load().lastFailure shouldBe null
         }
@@ -78,17 +84,37 @@ class ApplicationPortTest :
         test("bounded search still traverses and rejects a damaged later page") {
             val store = MemoryEvidence()
             val pages = listOf(1L, 2L).mapIndexed { index, id ->
-                store.writePage(index, listOf(EvidenceRecord(portRow(id, 100), ProfileAvailability.AVAILABLE, ProfileRecord(id.toString(), emptyList()))))
+                store.writePage(
+                    index,
+                    listOf(
+                        EvidenceRecord(
+                            portRow(id, 100),
+                            ProfileAvailability.AVAILABLE,
+                            ProfileRecord(id.toString(), emptyList()),
+                        ),
+                    ),
+                )
             }
-            store.save(EvidenceManifest(source = portSource, endpoint = "memory", query = portQuery, textIncluded = false, pages = pages, executionComplete = true))
+            store.save(
+                EvidenceManifest(
+                    source = portSource,
+                    endpoint = "memory",
+                    query = portQuery,
+                    textIncluded = false,
+                    pages = pages,
+                    executionComplete = true,
+                ),
+            )
             store.brokenPage = 1
-            shouldThrow<OperationFailure> { searchCapture(store, EvidenceFilter(limit = 1), false) }.message shouldBe "broken late page"
+            shouldThrow<OperationFailure> { searchCapture(store, EvidenceFilter(limit = 1), false) }.message shouldBe
+                "broken late page"
         }
         test("context mutation evaluates its rules against the value provided by the transaction") {
             val existing = SavedConnection("existing", 6100, "guest")
             val repository = object : ContextRepository {
                 override fun read() = ContextConfig()
-                override fun update(change: (ContextConfig) -> ContextConfig) = change(ContextConfig(contexts = mapOf("existing" to existing)))
+                override fun update(change: (ContextConfig) -> ContextConfig) =
+                    change(ContextConfig(contexts = mapOf("existing" to existing)))
             }
             val updated = Contexts(repository).add("new", SavedConnection("new", 6101, "reader"))
             updated.contexts.keys shouldBe setOf("existing", "new")

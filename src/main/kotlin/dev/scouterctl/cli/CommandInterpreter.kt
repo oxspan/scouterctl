@@ -1,7 +1,9 @@
 package dev.scouterctl.cli
 
 import dev.scouterctl.core.ComparisonOptions
+import dev.scouterctl.core.DEFAULT_COLLECTOR_PORT
 import dev.scouterctl.core.EvidenceFilter
+import dev.scouterctl.core.MAX_PROFILE_PAGE_SIZE
 import dev.scouterctl.core.Query
 import dev.scouterctl.core.ServiceSort
 import dev.scouterctl.core.ServiceSummaryOptions
@@ -9,6 +11,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+
+private const val DEFAULT_RESULT_LIMIT = 20
+private const val DEFAULT_PROFILE_PAGE_SIZE = 25
+private const val DEFAULT_PAGE_SIZE = 1000
 
 internal fun Cli.interpret(): CommandRequest {
     val command = words.joinToString(" ")
@@ -23,7 +29,7 @@ internal fun Cli.interpret(): CommandRequest {
             OfflineRequest.Compare(
                 required(before, "--before"),
                 required(after, "--after"),
-                ComparisonOptions(limit ?: 20, includeText),
+                ComparisonOptions(limit ?: DEFAULT_RESULT_LIMIT, includeText),
             )
         }
 
@@ -64,7 +70,11 @@ private fun Cli.generalRequest(command: String): CommandRequest {
         allowedOptions()
         OfflineRequest.Summary(
             required(directory, "--directory"),
-            ServiceSummaryOptions(limit ?: 20, ServiceSort.parse(summarySort ?: "errors"), includeText),
+            ServiceSummaryOptions(
+                limit ?: DEFAULT_RESULT_LIMIT,
+                ServiceSort.parse(summarySort ?: "errors"),
+                includeText,
+            ),
         )
     } else {
         if (summarySort != null) invalid("--sort requires inspect summary")
@@ -81,7 +91,7 @@ private fun Cli.offlineRequest(command: String): OfflineRequest = when (command)
         if (resume || txid != null) invalid("inspect search does not accept --resume or --txid")
         OfflineRequest.Search(
             required(directory, "--directory"),
-            EvidenceFilter(limit ?: 20, minElapsedMs ?: 0, errorsOnly, serviceHash, serviceName),
+            EvidenceFilter(limit ?: DEFAULT_RESULT_LIMIT, minElapsedMs ?: 0, errorsOnly, serviceHash, serviceName),
             includeText,
         )
     }
@@ -95,27 +105,43 @@ private fun Cli.offlineRequest(command: String): OfflineRequest = when (command)
 private fun Cli.contextRequest(command: String): ContextRequest {
     allowedOptions()
     return when (command) {
-        "context add" -> ContextRequest.Add(name, connection.host ?: "127.0.0.1", connection.port ?: 6100, connection.user)
+        "context add" -> ContextRequest.Add(
+            name,
+            connection.host ?: "127.0.0.1",
+            connection.port ?: DEFAULT_COLLECTOR_PORT,
+            connection.user,
+        )
+
         "context use" -> ContextRequest.Use(name)
+
         else -> ContextRequest.ListContexts
     }
 }
 
 private fun Cli.onlineRequest(command: String): OnlineRequest {
-    if (maxPages !in 1..40) invalid("Use --max-pages 1..40")
+    if (maxPages !in 1..MAX_PAGES_PER_RUN) invalid("Use --max-pages 1..40")
     val query = if (command in setOf("xlog search", "capture")) query() else null
     if (command == "profile get") {
         validateStorageDate(required(date, "--date"))
         required(txid, "--txid")
     }
     if (command == "capture") required(directory, "--directory")
-    if (includeProfiles && required(query, "query").pageSize > 100) invalid("Profile capture page-size must be 1..100")
+    if (includeProfiles &&
+        required(query, "query").pageSize > MAX_PROFILE_PAGE_SIZE
+    ) {
+        invalid("Profile capture page-size must be 1..100")
+    }
     return when (command) {
         "doctor", "auth login" -> OnlineRequest.Doctor(command == "auth login")
 
         "object list" -> OnlineRequest.Objects(date?.also(::validateStorageDate))
 
-        "profile get" -> OnlineRequest.Profile(required(date, "--date"), required(txid, "--txid"), includeText, groupSql)
+        "profile get" -> OnlineRequest.Profile(
+            required(date, "--date"),
+            required(txid, "--txid"),
+            includeText,
+            groupSql,
+        )
 
         "xlog search" -> OnlineRequest.Search(
             required(query, "query"),
@@ -159,5 +185,5 @@ private fun Cli.query(): Query = Query(
     Instant.parse(required(to, "--to")).toEpochMilli(),
     required(timezone, "--timezone"),
     required(objHash, "--object-hash"),
-    pageSize ?: if (includeProfiles) 25 else 1000,
+    pageSize ?: if (includeProfiles) DEFAULT_PROFILE_PAGE_SIZE else DEFAULT_PAGE_SIZE,
 ).also { it.validate() }
