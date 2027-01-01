@@ -55,6 +55,8 @@ fun main(args: Array<String>) {
         net_collector_ip=127.0.0.1
         net_collector_tcp_port=$port
         net_collector_udp_port=$udp
+        # Leave room for Scouter framing and UDP/IP headers on 1500-byte MTU networks.
+        net_udp_packet_max_bytes=1400
         obj_name=scouterctl-spring
         obj_host_name=scouterctl-test
         log_dir=${work.resolve("agent-logs")}
@@ -65,6 +67,8 @@ fun main(args: Array<String>) {
         xlog_sampling_enabled=false
         profile_fullstack_service_error_enabled=true
         profile_fullstack_sql_error_enabled=true
+        # Keep error text in one datagram so a lost fragment cannot discard the dictionary entry.
+        profile_fullstack_max_lines=5
     """.trimIndent())
     val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
     val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
