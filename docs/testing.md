@@ -39,6 +39,8 @@ Use an isolated Collector installation and data directory. The optional smoke to
 
 The normal Kotest suite uses protocol fixtures; it does not download Collector distributions or run these integrations automatically.
 
+The smoke tasks execute the JDKs, classpath entries, and Agent JARs selected by the operator with that operator's permissions. Use a trusted local build or a verified upstream distribution in a directory writable only by trusted users. This also applies to the Windows JDK and CLI JAR used from WSL. To evaluate third-party builds, use a disposable environment without personal credentials.
+
 On Linux, select a Collector from an extracted official release archive:
 
 ```bash
@@ -112,7 +114,7 @@ The task prints its temporary evidence directory, including `recovery-summary.js
 
 The HTTP/JDBC and Spring services are test-only, loopback-bound fixtures and are excluded from command packages. The Java8 fixture uses H2 2.2.224; modern fixture tests use H2 2.3.232, which requires Java11 or later. Keep the Java8 bytecode check and real JDBC smoke when changing the legacy dependency.
 
-Spring Boot remains on the public 3.5 line. Test dependency platforms explicitly select patched Jackson/Log4j versions, and all embedded Tomcat modules share one patch version. These overrides require the real Spring instrumentation smoke after updates. The Spring MVC advisories [CVE-2026-47884](https://spring.io/security/cve-2026-47884) and [CVE-2026-47890](https://spring.io/security/cve-2026-47890) have no public Framework 6.2 patch as of 2026-11-15; this fixture does not configure XsltView or SSE fragments. Do not suppress the alerts or claim an unavailable public fix. Reassess when a compatible public patch is available.
+Spring Boot remains on the public 3.5 line. Test dependency platforms explicitly select patched Jackson/Log4j versions, and all embedded Tomcat modules share one patch version. These overrides require the real Spring instrumentation smoke after updates. The Spring MVC advisories [CVE-2026-47884](https://spring.io/security/cve-2026-47884) and [CVE-2026-47890](https://spring.io/security/cve-2026-47890) have no public Framework 6.2 patch as of 2026-12-04; this fixture does not configure XsltView or SSE fragments. Do not suppress the alerts or claim an unavailable public fix. Reassess when a compatible public patch is available.
 
 ## Offline scale measurements
 

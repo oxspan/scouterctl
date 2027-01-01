@@ -5,14 +5,17 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
 
 /** Opt-in checks for the actual command archives; never modifies a user's installation or PATH. */
 fun main(args: Array<String>) {
     val mode = args[0]
-    val version = args[1]
+    val version = checkedPackageVersion(args[1])
     val directory = Path.of(args[2]).toAbsolutePath()
     val libraries = System.getProperty("release.libraries").split('|').toSet()
     val prefix = "scouterctl-$version"
@@ -48,6 +51,13 @@ fun main(args: Array<String>) {
     println("PASS: command package $mode / $version on ${System.getProperty("os.name")}")
 }
 
+private val releaseVersion = Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""")
+
+internal fun checkedPackageVersion(value: String): String {
+    require(releaseVersion.matches(value)) { "Expected a major.minor.patch package version" }
+    return value
+}
+
 internal data class CommandArchive(val source: Path, val version: String, val files: Map<String, ByteArray>)
 internal fun readCommandArchive(file: Path, version: String, libraries: Set<String>): CommandArchive = ZipFile(file.toFile()).use { zip ->
     val prefix = "scouterctl-$version/"
@@ -67,6 +77,16 @@ internal fun readCommandArchive(file: Path, version: String, libraries: Set<Stri
     check(files.keys.filter { it.startsWith("lib/") }.map { it.removePrefix("lib/") }.toSet() == libraries) { "Unexpected runtime libraries" }
     CommandArchive(file, version, files)
 }
+internal fun writePackageFiles(archive: CommandArchive, install: Path) {
+    Files.createDirectory(install)
+    for ((name, bytes) in archive.files) {
+        val target = install.resolve(name).normalize()
+        require(target.startsWith(install) && target != install) { "Entry outside installation directory" }
+        Files.createDirectories(target.parent)
+        Files.write(target, bytes, StandardOpenOption.CREATE_NEW)
+    }
+}
+
 private fun common(archive: CommandArchive) = archive.files.filterKeys { !it.startsWith("bin/") && !it.startsWith("vendor/windows-launcher/") }
     .mapValues { sha256(it.value) }
 private fun verifySums(directory: Path, names: Set<String>) {
@@ -80,26 +100,27 @@ private fun verifySums(directory: Path, names: Set<String>) {
     }
     check(seen == names)
 }
+@OptIn(ExperimentalPathApi::class)
 internal fun <T> withInstalled(archive: CommandArchive, block: (Path, Path) -> T): T {
     val work = Files.createTempDirectory("scouterctl-command-check-")
     try {
-        val install = work.resolve("한글 설치 폴더").resolve("scouterctl-${archive.version}")
-        if (System.getProperty("os.name").startsWith("Windows")) {
-            for ((name, bytes) in archive.files) {
-                val target = install.resolve(name)
-                Files.createDirectories(target.parent)
-                Files.write(target, bytes)
-            }
+        val destination = Files.createDirectory(work.resolve("한글 설치 폴더"))
+        val install = if (System.getProperty("os.name").startsWith("Windows")) {
+            val path = destination.resolve("package")
+            writePackageFiles(archive, path)
+            path
         } else {
-            Files.createDirectories(install.parent)
-            val process = ProcessBuilder("unzip", "-q", archive.source.toString(), "-d", install.parent.toString())
+            val process = ProcessBuilder("unzip", "-q", archive.source.toString(), "-d", destination.toString())
                 .redirectErrorStream(true).redirectOutput(work.resolve("extract.log").toFile()).start()
             try { check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0) { "ZIP extraction failed" } }
             finally { process.destroyForcibly() }
-            check(Files.isExecutable(install.resolve("bin/scouterctl"))) { "ZIP lost launcher execution permission" }
+            val path = Files.list(destination).use { it.toList().single() }
+            check(path.fileName.toString() == "scouterctl-${archive.version}") { "Unexpected package directory" }
+            check(Files.isExecutable(path.resolve("bin/scouterctl"))) { "ZIP lost launcher execution permission" }
+            path
         }
         return block(install, work)
-    } finally { work.toFile().deleteRecursively() }
+    } finally { work.deleteRecursively() }
 }
 internal fun command(executable: Path, work: Path, arguments: List<String>, config: Path = work.resolve("연결 설정.json")): String {
     val stdout = work.resolve("command.stdout")
