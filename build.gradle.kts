@@ -8,6 +8,7 @@ plugins {
 }
 
 apply(from = "gradle/coverage.gradle.kts")
+apply(from = "gradle/quality.gradle.kts")
 group = "dev.scouterctl"
 version = providers.gradleProperty("candidateVersion").orElse(providers.fileContents(layout.projectDirectory.file("version.txt")).asText.map(String::trim)).get()
 require(version.toString().matches(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {

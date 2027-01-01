@@ -67,12 +67,12 @@ jobs:
         env:
           EXPECTED_TAG: ${{ inputs.release_tag }}
         run: |
-          coverage_args=()
+          verification_args=()
           if [[ -z "${EXPECTED_TAG:-}" ]]; then
-            coverage_args=(-Pcoverage=true coverageCheck)
+            verification_args=(ktlintCheck detekt -Pcoverage=true coverageCheck)
           fi
           if [[ -f .github/scripts/verify-release-files.sh ]]; then
-            ./gradlew --no-daemon test "${coverage_args[@]}" verifyReleaseInputs
+            ./gradlew --no-daemon test "${verification_args[@]}" verifyReleaseInputs
             printf 'format=commands\n' >> "$GITHUB_OUTPUT"
             printf 'package_path=build/release-inputs\n' >> "$GITHUB_OUTPUT"
           else
