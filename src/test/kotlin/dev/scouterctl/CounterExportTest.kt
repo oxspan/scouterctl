@@ -51,6 +51,11 @@ class CounterExportTest : FunSpec({
             val first = cli.run(server, args + listOf("--max-chunks", "1"))
             first.exit shouldBe 8
             first.data()["executionComplete"] shouldBe JsonPrimitive(false)
+            first.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.counter-capture/v1")
+            first.data()["intervalMs"] shouldBe JsonNull
+            first.data()["metadataScope"] shouldBe JsonPrimitive("current-collector-definition")
+            first.data()["resolution"] shouldBe JsonPrimitive("stored-realtime")
+            first.data()["missingValues"] shouldBe JsonPrimitive("omitted")
             first.data()["chunks"]!!.jsonArray.single().jsonObject["status"] shouldBe JsonPrimitive("object_unavailable")
             Files.readString(dir.resolve("chunk-000001.jsonl")) shouldBe ""
             val committed = Files.readAllBytes(dir.resolve("chunk-000001.jsonl")).toList()

@@ -34,6 +34,10 @@ Core and application use Kotlin/JDK value, time and collection utilities. They d
 
 Capture writes each page before publishing its manifest checkpoint. Resume validates the stored source/query/text policy and all referenced pages before updating anything. Offline traversal continues through every page even after a search limit is filled. Search keeps a bounded priority queue; summary and comparison retain the existing service limits and full integrity checks. Atomic moves, profile-capture no-follow file access and per-page size limits remain in the file adapters.
 
+## CLI document responses
+
+[DocumentResponses.kt](../src/main/kotlin/dev/scouterctl/cli/DocumentResponses.kt) maps context settings, XLog captures and counter exports directly from core values to public response DTOs. Stored manifest and configuration DTOs belong to the file boundary. The CLI preserves the 1.x payload identifiers and fields independently. Shared value types such as server information, queries and cursors still need compatibility review for both uses.
+
 ## Wire formats and failures
 
 Inner models have no serialization annotations. The serialization adapter owns `Json { encodeDefaults = true }`, explicit `Dto` classes and bidirectional mappings. Stored records and CLI output share those DTOs. Field order, nulls, enum wire labels and string transaction IDs remain compatible with existing captures. No format migration occurs.

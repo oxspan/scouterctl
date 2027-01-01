@@ -42,7 +42,7 @@ class OnlineCommands(
                 is OnlineRequest.CounterExport -> counterCaptures(request.directory).use { store ->
                     val manifest = exportCounters(observation, request.query,
                         CounterExportOptions(request.resume, request.maxChunks, "${endpoint.host}:${endpoint.port}"), store)
-                    output.result(json.encodeToJsonElement(manifest.toDto()), manifest.executionComplete, timezoneCheck = timezoneCheck)
+                    output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.executionComplete, timezoneCheck = timezoneCheck)
                 }
                 is OnlineRequest.CounterHistory -> {
                     streamCounterHistory(observation, request.query) { output.counterHistoryEvent(it, timezoneCheck) }
@@ -75,11 +75,11 @@ class OnlineCommands(
                     request.includeText, request.maxTotalPages, cancellation::cancelled, request.includeServiceNames)
                 captureEvidence(source, request.query, options, evidence(request.directory))
             }
-            output.result(json.encodeToJsonElement(manifest.toDto()), manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
+            output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
         } else {
             val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}", request.includeText)
             val manifest = capture(source, request.query, options, captures(request.directory))
-            output.result(json.encodeToJsonElement(manifest.toDto()), manifest.executionComplete, xlogCapture = true, timezoneCheck = timezoneCheck)
+            output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.executionComplete, xlogCapture = true, timezoneCheck = timezoneCheck)
         }
     }
 }
