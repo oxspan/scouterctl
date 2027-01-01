@@ -71,7 +71,22 @@ class CliOutputContractTest : FunSpec({
                 result.exit shouldBe 0
                 result.events.single()["storageDateVerification"] shouldBe JsonPrimitive("unverified")
                 val manifest = Json.parseToJsonElement(Files.readString(destination.resolve("manifest.json"))).jsonObject
-                result.data() shouldBe manifest
+                result.data()["schemaVersion"] shouldBe JsonPrimitive(if (includeProfiles) "scouterctl.capture/v3" else "scouterctl.capture/v1")
+                manifest.containsKey("schemaVersion") shouldBe false
+                for (key in listOf("source", "query", "endpoint", "sampling", "upstreamCoverage", "timezoneVerification")) {
+                    result.data().getValue(key) shouldBe manifest.getValue(key)
+                }
+                val checkpoint = manifest.getValue("checkpoint").jsonObject
+                result.data().getValue("cursor") shouldBe checkpoint.getValue("cursor")
+                result.data().getValue("executionComplete") shouldBe checkpoint.getValue("executionComplete")
+                val pages = manifest.getValue("pages").jsonArray
+                if (includeProfiles) {
+                    result.data()["pages"] shouldBe pages
+                    result.data()["lastFailure"] shouldBe checkpoint["lastFailure"]
+                    result.data()["textIncluded"] shouldBe JsonPrimitive(false)
+                } else {
+                    result.data()["files"] shouldBe JsonArray(pages.map { JsonObject(it.jsonObject - "unavailableProfiles") })
+                }
                 manifest.containsKey("storageDateVerification") shouldBe false
             }
         }

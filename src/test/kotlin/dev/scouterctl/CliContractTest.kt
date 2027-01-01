@@ -1,5 +1,7 @@
 package dev.scouterctl
 
+import dev.scouterctl.adapters.files.EvidenceStore
+
 import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
 
@@ -115,13 +117,13 @@ class CliContractTest : FunSpec({
             changed.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldBe
                 "Resume source or query differs from manifest"
             cli.run(server, args + "--resume").exit shouldBe 0
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
-            val rows = manifest.files.flatMap { Files.readAllLines(directory.resolve(it.name)) }
-                .map { json.decodeFromString<XLogRecordDto>(it).toModel().txid }
+            val manifest = EvidenceStore(directory).loadTransactions()
+            val rows = manifest.pages.flatMap { Files.readAllLines(directory.resolve(it.name)) }
+                .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
             rows shouldContainExactly WireFixture.ids.map(Long::toString)
             manifest.executionComplete.shouldBeTrue()
             manifest.sampling shouldBe "unknown"
-            Files.writeString(directory.resolve(manifest.files.first().name), "corrupted")
+            Files.writeString(directory.resolve(manifest.pages.first().name), "corrupted")
             cli.run(server, args + "--resume").exit shouldBe 10
         }
     }
@@ -146,9 +148,9 @@ class CliContractTest : FunSpec({
         val directory = work.resolve("empty")
         WireFixture(Fault.EMPTY_XLOG).use { server ->
             ContractCli(work).run(server, listOf("capture", "--directory", directory.toString()) + window).exit shouldBe 0
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
+            val manifest = EvidenceStore(directory).loadTransactions()
             manifest.executionComplete shouldBe true
-            manifest.files.sumOf { it.records } shouldBe 0
+            manifest.pages.sumOf { it.records } shouldBe 0
         }
     }
 
@@ -167,8 +169,8 @@ class CliContractTest : FunSpec({
                 "Collector ended XLog results unexpectedly after reporting more records"
             Files.readString(manifest) shouldBe checkpoint
             cli.run(server, args + "--resume").exit shouldBe 0
-            val resumed = json.decodeFromString<CaptureManifestDto>(Files.readString(manifest)).toModel()
-            resumed.files.map { it.records } shouldBe listOf(2, 1)
+            val resumed = EvidenceStore(directory).loadTransactions()
+            resumed.pages.map { it.records } shouldBe listOf(2, 1)
             resumed.executionComplete shouldBe true
         }
     }
@@ -180,12 +182,12 @@ class CliContractTest : FunSpec({
         WireFixture(Fault.DISCONNECT).use { server ->
             val args = listOf("capture", "--directory", directory.toString()) + window
             cli.run(server, args).exit shouldBe 10
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
+            val manifest = EvidenceStore(directory).loadTransactions()
             manifest.executionComplete.shouldBeFalse()
-            manifest.files.sumOf { it.records } shouldBe 2
+            manifest.pages.sumOf { it.records } shouldBe 2
             cli.run(server, args + "--resume").exit shouldBe 0
-            val resumed = json.decodeFromString<CaptureManifestDto>(Files.readString(directory.resolve("manifest.json"))).toModel()
-            resumed.files.sumOf { it.records } shouldBe 3
+            val resumed = EvidenceStore(directory).loadTransactions()
+            resumed.pages.sumOf { it.records } shouldBe 3
             resumed.executionComplete.shouldBeTrue()
         }
     }

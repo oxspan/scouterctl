@@ -19,7 +19,7 @@ This guide describes the output consumed by scripts and other tools. Output sche
 {"schemaVersion":"scouterctl.result/v1","ok":true,"data":{},"executionComplete":true}
 ```
 
-`data` is command-specific: an array for `object list`, otherwise an object. An empty array or an empty context map is a valid successful result. Nested `data.schemaVersion` values describe that payload (for example contexts or captures); they do not replace the outer result schema.
+`data` is command-specific: an array for `object list`, otherwise an object. An empty array or an empty context map is a valid successful result. Nested `data.schemaVersion` values describe that payload (for example contexts or captures); they do not replace the outer result schema. XLog capture responses preserve the released transaction (`files`) and evidence (`pages`) payload identifiers. These describe the CLI response only. Read the actual manifest for recovery. New [on-disk bundles](capture-compatibility.md) use options and a checkpoint without a version field.
 
 `ok: true` means data was produced. It does **not** imply exit 0. A partial result retains its data, has `executionComplete: false`, and exits 8. For example, an explicitly truncated `profile get` produces this result shape rather than an error object. Capture completion means the requested export finished; a completed capture can store a truncated profile and exit 0, while inspecting that profile exits 8. Inspect the operation's scope and the profile's `completeness` separately.
 

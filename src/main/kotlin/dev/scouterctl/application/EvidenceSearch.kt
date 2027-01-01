@@ -13,7 +13,7 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
     }
     val manifest = store.loadForSearch()
     if (includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
-    val names = if (manifest.schemaVersion == SERVICE_NAMES_SCHEMA) resolveServiceNames(store, manifest) else null
+    val names = if (manifest.mode == CaptureMode.SERVICE_NAMES) resolveServiceNames(store, manifest) else null
     val order = compareByDescending<SearchRecord> { it.xlog.elapsed }
         .thenBy { it.xlog.endTime }.thenBy { it.xlog.txid.toLong() }
     val selected = PriorityQueue(filter.limit, order.reversed())
