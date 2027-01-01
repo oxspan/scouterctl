@@ -7,7 +7,9 @@ import kotlinx.serialization.json.*
 // Required fields distinguish a new bundle from a damaged legacy manifest.
 @Serializable
 internal data class BundleOptionsDto(
-    val includeProfiles: Boolean, val includeServiceNames: Boolean, val includeText: Boolean,
+    val includeProfiles: Boolean,
+    val includeServiceNames: Boolean,
+    val includeText: Boolean,
 ) {
     fun mode(): CaptureMode = when {
         includeProfiles && !includeServiceNames -> CaptureMode.PROFILES
@@ -21,9 +23,15 @@ internal data class CheckpointDto(val cursor: CursorDto, val executionComplete: 
 
 @Serializable
 internal data class BundleDto(
-    val source: ServerInfoDto, val endpoint: String, val query: QueryDto, val options: BundleOptionsDto,
-    val checkpoint: CheckpointDto, val pages: List<EvidencePageDto>,
-    val upstreamCoverage: String, val sampling: String, val timezoneVerification: String,
+    val source: ServerInfoDto,
+    val endpoint: String,
+    val query: QueryDto,
+    val options: BundleOptionsDto,
+    val checkpoint: CheckpointDto,
+    val pages: List<EvidencePageDto>,
+    val upstreamCoverage: String,
+    val sampling: String,
+    val timezoneVerification: String,
 ) {
     fun toModel() = EvidenceManifest(
         source = source.toModel(), endpoint = endpoint, query = query.toModel(), mode = options.mode(),
@@ -37,12 +45,14 @@ internal data class BundleDto(
 internal fun EvidenceManifest.encodeManifest(): String {
     if (legacyProfiles != null) return json.encodeToString(toLegacyDto())
     val profiles = mode == CaptureMode.PROFILES
-    return json.encodeToString(BundleDto(
-        source.toDto(), endpoint, query.toDto(),
-        BundleOptionsDto(profiles, mode == CaptureMode.SERVICE_NAMES, profiles && textIncluded),
-        CheckpointDto(cursor.toDto(), executionComplete, lastFailure?.toDto()),
-        pages.map { it.toDto() }, upstreamCoverage, sampling, timezoneVerification,
-    ))
+    return json.encodeToString(
+        BundleDto(
+            source.toDto(), endpoint, query.toDto(),
+            BundleOptionsDto(profiles, mode == CaptureMode.SERVICE_NAMES, profiles && textIncluded),
+            CheckpointDto(cursor.toDto(), executionComplete, lastFailure?.toDto()),
+            pages.map { it.toDto() }, upstreamCoverage, sampling, timezoneVerification,
+        ),
+    )
 }
 
 internal fun decodeManifest(content: String): EvidenceManifest {
@@ -56,5 +66,4 @@ internal fun decodeManifest(content: String): EvidenceManifest {
     return json.decodeFromJsonElement<BundleDto>(root).toModel()
 }
 
-internal fun unsupportedCapture(): Nothing =
-    throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema or capture mode")
+internal fun unsupportedCapture(): Nothing = throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema or capture mode")

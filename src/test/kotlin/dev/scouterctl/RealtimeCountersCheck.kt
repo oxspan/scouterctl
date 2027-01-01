@@ -47,8 +47,11 @@ internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: St
                     while (running.get() && System.nanoTime() < deadline) {
                         val routes = List(12) { "/poc/slow" } + List(4) { "/poc/sql" } + List(4) { "/poc/error" }
                         val pending = routes.map { route ->
-                            route to http.sendAsync(HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
-                                .timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.discarding())
+                            route to http.sendAsync(
+                                HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort$route"))
+                                    .timeout(Duration.ofSeconds(5)).GET().build(),
+                                HttpResponse.BodyHandlers.discarding(),
+                            )
                         }
                         for ((route, future) in pending) {
                             val status = future.get(8, TimeUnit.SECONDS).statusCode()
@@ -69,7 +72,10 @@ internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: St
                         val row = result["counters"]!!.jsonArray.map { it.jsonObject }.single { it["name"] == JsonPrimitive(name) }
                         check(row["availability"] == JsonPrimitive("available") && row["value"]!!.jsonPrimitive.double > 0)
                     }
-                } finally { running.set(false); task.get(12, TimeUnit.SECONDS) }
+                } finally {
+                    running.set(false)
+                    task.get(12, TimeUnit.SECONDS)
+                }
             }
         }
         check(requests.get() > 0 && errors.get() > 0)
@@ -79,17 +85,30 @@ internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: St
         val text = Files.readString(work.resolve("$label.jsonl"))
         check(!text.contains(password) && !text.contains(work.toString()))
     }
-    Files.writeString(work.resolve("counter-summary.json"), buildJsonObject {
-        put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })
-        put("agentJava", Files.readString(work.resolve("http-port.java-version")))
-        put("baselineCounters", observed.counters.size); put("heapUnit", "MB"); put("heapAvailable", true)
-        put("missingCounterExit", 7); put("missingTargetExit", 7); put("invalidCredentialsExit", 3)
-        put("configurationUnchanged", true); put("trafficChecked", load); put("httpRequests", requests.get()); put("httpErrors", errors.get())
-        if (loaded != null) for (name in listOf("TPS", "ElapsedTime", "ErrorRate")) {
-            val row = loaded.counters.single { it.name == name }
-            put(name, row.value); put(name + "Unit", row.unit)
-        }
-    }.toString())
+    Files.writeString(
+        work.resolve("counter-summary.json"),
+        buildJsonObject {
+            put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })
+            put("agentJava", Files.readString(work.resolve("http-port.java-version")))
+            put("baselineCounters", observed.counters.size)
+            put("heapUnit", "MB")
+            put("heapAvailable", true)
+            put("missingCounterExit", 7)
+            put("missingTargetExit", 7)
+            put("invalidCredentialsExit", 3)
+            put("configurationUnchanged", true)
+            put("trafficChecked", load)
+            put("httpRequests", requests.get())
+            put("httpErrors", errors.get())
+            if (loaded != null) {
+                for (name in listOf("TPS", "ElapsedTime", "ErrorRate")) {
+                    val row = loaded.counters.single { it.name == name }
+                    put(name, row.value)
+                    put(name + "Unit", row.unit)
+                }
+            }
+        }.toString(),
+    )
     println("PASS: counter list/get, units, heap, missing targets/keys, authentication, unchanged files; traffic=$load")
 }
 

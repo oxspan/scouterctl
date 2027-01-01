@@ -1,9 +1,8 @@
 package dev.scouterctl.adapters.files
 
-import dev.scouterctl.core.*
-import dev.scouterctl.application.ContextRepository
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.application.ContextRepository
+import dev.scouterctl.core.*
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import java.nio.channels.FileChannel
@@ -38,12 +37,16 @@ class ContextStore(private val path: Path) : ContextRepository {
                 updated.validate()
                 val attributes = if (Files.getFileStore(parent).supportsFileAttributeView("posix")) {
                     arrayOf(PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-                } else emptyArray()
+                } else {
+                    emptyArray()
+                }
                 val temporary = Files.createTempFile(parent, ".scouterctl-", ".tmp", *attributes)
                 try {
                     Files.writeString(temporary, json.encodeToString(updated.toDto()) + "\n")
                     replaceAtomically(temporary, path)
-                } finally { Files.deleteIfExists(temporary) }
+                } finally {
+                    Files.deleteIfExists(temporary)
+                }
                 return@fileOperation updated
             }
         }

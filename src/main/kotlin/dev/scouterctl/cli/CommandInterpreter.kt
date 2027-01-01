@@ -1,7 +1,6 @@
 package dev.scouterctl.cli
 
 import dev.scouterctl.core.*
-
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -41,18 +40,30 @@ internal fun Cli.interpret(): CommandRequest {
         allowedOptions()
         val budget = maxChunks ?: 24
         if (budget !in 1..10000) invalid("Use max-chunks 1..10000")
-        val query = CounterExportQuery(Instant.parse(required(from, "--from")).toEpochMilli(),
-            Instant.parse(required(to, "--to")).toEpochMilli(), required(timezone, "--timezone"),
-            required(objHash, "--object-hash"), required(counterName, "--counter"), chunkMinutes ?: 60)
+        val query = CounterExportQuery(
+            Instant.parse(required(from, "--from")).toEpochMilli(),
+            Instant.parse(required(to, "--to")).toEpochMilli(),
+            required(timezone, "--timezone"),
+            required(objHash, "--object-hash"),
+            required(counterName, "--counter"),
+            chunkMinutes ?: 60,
+        )
         query.windows()
         return OnlineRequest.CounterExport(query, required(directory, "--directory"), resume, budget)
     }
     if (chunkMinutes != null || maxChunks != null) invalid("--chunk-minutes and --max-chunks require counter export")
     if (command == "counter history") {
         allowedOptions()
-        return OnlineRequest.CounterHistory(CounterHistoryQuery(required(date, "--date"),
-            Instant.parse(required(from, "--from")).toEpochMilli(), Instant.parse(required(to, "--to")).toEpochMilli(),
-            required(timezone, "--timezone"), required(objHash, "--object-hash"), required(counterName, "--counter")).also { it.validate() })
+        return OnlineRequest.CounterHistory(
+            CounterHistoryQuery(
+                required(date, "--date"),
+                Instant.parse(required(from, "--from")).toEpochMilli(),
+                Instant.parse(required(to, "--to")).toEpochMilli(),
+                required(timezone, "--timezone"),
+                required(objHash, "--object-hash"),
+                required(counterName, "--counter"),
+            ).also { it.validate() },
+        )
     }
     if (command in setOf("counter list", "counter get")) {
         allowedOptions()
@@ -75,21 +86,28 @@ internal fun Cli.interpret(): CommandRequest {
     if (before != null || after != null) invalid("--before and --after require inspect compare")
     if (command == "inspect summary") {
         allowedOptions()
-        return OfflineRequest.Summary(required(directory, "--directory"),
-            ServiceSummaryOptions(limit ?: 20, ServiceSort.parse(summarySort ?: "errors"), includeText))
+        return OfflineRequest.Summary(
+            required(directory, "--directory"),
+            ServiceSummaryOptions(limit ?: 20, ServiceSort.parse(summarySort ?: "errors"), includeText),
+        )
     }
     if (summarySort != null) invalid("--sort requires inspect summary")
     validateGeneralOptions(command)
     return when (command) {
         "inspect search" -> {
             if (resume || txid != null) invalid("inspect search does not accept --resume or --txid")
-            OfflineRequest.Search(required(directory, "--directory"),
-                EvidenceFilter(limit ?: 20, minElapsedMs ?: 0, errorsOnly, serviceHash, serviceName), includeText)
+            OfflineRequest.Search(
+                required(directory, "--directory"),
+                EvidenceFilter(limit ?: 20, minElapsedMs ?: 0, errorsOnly, serviceHash, serviceName),
+                includeText,
+            )
         }
+
         "inspect" -> {
             if (resume) invalid("--resume requires capture")
             OfflineRequest.Inspect(required(directory, "--directory"), required(txid, "--txid"), includeText, groupSql)
         }
+
         else -> onlineRequest(command)
     }
 }
@@ -132,14 +150,29 @@ private fun Cli.onlineRequest(command: String): OnlineRequest {
     if (includeProfiles && required(query, "query").pageSize > 100) invalid("Profile capture page-size must be 1..100")
     return when (command) {
         "doctor", "auth login" -> OnlineRequest.Doctor(command == "auth login")
+
         "object list" -> OnlineRequest.Objects(date?.also(::validateStorageDate))
+
         "profile get" -> OnlineRequest.Profile(required(date, "--date"), required(txid, "--txid"), includeText, groupSql)
-        "xlog search" -> OnlineRequest.Search(required(query, "query"), maxPages, includeText,
-            storageDate?.let(::parseXLogStorageDate))
-        "capture" -> OnlineRequest.Capture(
-            required(query, "query"), required(directory, "--directory"), resume, maxPages, includeProfiles, includeText,
-            maxTotalPages, includeServiceNames,
+
+        "xlog search" -> OnlineRequest.Search(
+            required(query, "query"),
+            maxPages,
+            includeText,
+            storageDate?.let(::parseXLogStorageDate),
         )
+
+        "capture" -> OnlineRequest.Capture(
+            required(query, "query"),
+            required(directory, "--directory"),
+            resume,
+            maxPages,
+            includeProfiles,
+            includeText,
+            maxTotalPages,
+            includeServiceNames,
+        )
+
         else -> invalid("Unknown command")
     }
 }
@@ -158,9 +191,14 @@ private fun parseXLogStorageDate(date: String): LocalDate {
     }
 }
 
-private fun Cli.query(): Query = Query(required(date, "--date"),
-    Instant.parse(required(from, "--from")).toEpochMilli(), Instant.parse(required(to, "--to")).toEpochMilli(),
-    required(timezone, "--timezone"), required(objHash, "--object-hash"), pageSize ?: if (includeProfiles) 25 else 1000).also { it.validate() }
+private fun Cli.query(): Query = Query(
+    required(date, "--date"),
+    Instant.parse(required(from, "--from")).toEpochMilli(),
+    Instant.parse(required(to, "--to")).toEpochMilli(),
+    required(timezone, "--timezone"),
+    required(objHash, "--object-hash"),
+    pageSize ?: if (includeProfiles) 25 else 1000,
+).also { it.validate() }
 
 private fun Cli.allowedOptions() {
     val allowed = commandGuides.getValue(words.joinToString(" ")).allowed

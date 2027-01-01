@@ -20,8 +20,7 @@ internal fun decodeDatedObjects(response: List<Pack>): List<CounterTarget> {
     }
 }
 
-private fun invalidDatedObjects(): Nothing =
-    throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid dated object list response")
+private fun invalidDatedObjects(): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid dated object list response")
 
 internal fun decodeCounterTarget(objHash: Int, targets: List<CounterTarget>): CounterTarget {
     val matches = targets.filter { it.objHash == objHash }
@@ -33,9 +32,11 @@ internal fun decodeCounterTarget(objHash: Int, targets: List<CounterTarget>): Co
 internal fun decodeCounterHistory(query: CounterHistoryQuery, target: CounterTarget, metadata: List<Pack>, response: List<Pack>): CounterHistory {
     val engine = decodeCounterEngine(metadata)
     val known = engine.isCounterOf(query.counter, target.objType)
-    val definition = CounterDefinition(query.counter,
+    val definition = CounterDefinition(
+        query.counter,
         if (known) engine.getCounterDisplayName(target.objType, query.counter) else null,
-        if (known) engine.getCounterUnit(target.objType, query.counter) else null)
+        if (known) engine.getCounterUnit(target.objType, query.counter) else null,
+    )
     val pack = response.singleOrNull() as? MapPack ?: invalidHistory()
     val times = pack.get("time") as? ListValue ?: invalidHistory()
     val values = pack.get("value") as? ListValue ?: invalidHistory()

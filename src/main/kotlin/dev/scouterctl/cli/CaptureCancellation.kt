@@ -12,13 +12,17 @@ internal class CaptureCancellation : AutoCloseable {
         finished.await(5, TimeUnit.SECONDS)
     }, "scouterctl-capture-checkpoint")
 
-    init { Runtime.getRuntime().addShutdownHook(hook) }
+    init {
+        Runtime.getRuntime().addShutdownHook(hook)
+    }
 
     fun cancelled(): Boolean = requested.get() || Thread.currentThread().isInterrupted
 
     override fun close() {
         finished.countDown()
-        try { Runtime.getRuntime().removeShutdownHook(hook) } catch (_: IllegalStateException) {
+        try {
+            Runtime.getRuntime().removeShutdownHook(hook)
+        } catch (_: IllegalStateException) {
             // Shutdown already owns the hook; its bounded wait has been released.
         }
     }

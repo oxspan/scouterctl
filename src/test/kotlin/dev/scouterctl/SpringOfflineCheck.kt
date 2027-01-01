@@ -1,9 +1,8 @@
 package dev.scouterctl
 
-import dev.scouterctl.application.*
 import dev.scouterctl.adapters.files.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.application.*
 import kotlinx.serialization.json.*
 import java.nio.file.Files
 import java.nio.file.Path
@@ -36,11 +35,18 @@ internal class SpringOfflineCheck(private val work: Path) {
             check(structural.exit == 0 && structural.stderr.isEmpty())
             check(!structural.output.contains("private-bind-marker") && !structural.output.contains("private-application-error-marker"))
         }
-        Files.writeString(work.resolve("offline-summary.json"), buildJsonObject {
-            put("inspectedTransactions", 21); put("textInspections", 21); put("structuralInspections", 21)
-            put("collectorStoppedBeforeInspect", true); put("credentialsProvided", false)
-            put("resumedCapture", true); put("matchesOnlineProfiles", true)
-        }.toString())
+        Files.writeString(
+            work.resolve("offline-summary.json"),
+            buildJsonObject {
+                put("inspectedTransactions", 21)
+                put("textInspections", 21)
+                put("structuralInspections", 21)
+                put("collectorStoppedBeforeInspect", true)
+                put("credentialsProvided", false)
+                put("resumedCapture", true)
+                put("matchesOnlineProfiles", true)
+            }.toString(),
+        )
         SpringSearchCheck(work, directory).verify()
         SpringSummaryCheck(work, directory).verify()
         println("PASS: 21 captured profiles match online data after Collector shutdown; 42 offline inspections without credentials")

@@ -20,11 +20,18 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
             CaptureMode.SERVICE_NAMES -> store.loadForSearch()
         }
         if (existing.mode != request.mode) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")
-        if (existing.legacyProfiles == LegacyProfiles.READ_ONLY) throw OperationFailure(ErrorCode.INVALID_ARGUMENT,
-            "This profile capture is read-only; preserve this capture and start a new directory")
+        if (existing.legacyProfiles == LegacyProfiles.READ_ONLY) {
+            throw OperationFailure(
+                ErrorCode.INVALID_ARGUMENT,
+                "This profile capture is read-only; preserve this capture and start a new directory",
+            )
+        }
         if (existing.source != source.info || existing.query != query || existing.endpoint != request.endpoint || existing.textIncluded != storeText) {
-            val reason = if (request.mode == CaptureMode.TRANSACTIONS) "Resume source or query differs from manifest"
-                else "Resume source, query or text policy differs from manifest"
+            val reason = if (request.mode == CaptureMode.TRANSACTIONS) {
+                "Resume source or query differs from manifest"
+            } else {
+                "Resume source, query or text policy differs from manifest"
+            }
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, reason)
         }
         store.forEachRecord(existing) { record -> ids.add(record.xlog.txid) }
@@ -41,8 +48,9 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
                 if (record.profileStatus == ProfileAvailability.UNAVAILABLE) {
                     checkCancellation(request)
                     reader.fetch(record.xlog)
+                } else {
+                    record
                 }
-                else record
             }
             val updated = store.writePage(index, records)
             manifest = manifest.copy(pages = manifest.pages.mapIndexed { i, page -> if (i == index) updated else page }, lastFailure = null)
@@ -60,17 +68,26 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
             // Store one dictionary entry per hash on its first row in each checksummed page.
             val names = if (request.mode == CaptureMode.SERVICE_NAMES) {
                 source.serviceNames(query.date, page.records.map { it.serviceHash }).toMutableMap()
-            } else null
+            } else {
+                null
+            }
             val records = page.records.map { row ->
                 checkCancellation(request)
                 if (!ids.add(row.txid)) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate transaction in capture")
-                if (request.mode != CaptureMode.PROFILES) EvidenceRecord(row, ProfileAvailability.NOT_REQUESTED, serviceName = names?.remove(row.serviceHash))
-                else reader.fetch(if (manifest.legacyProfiles == null) row else row.copy(metrics = null))
+                if (request.mode != CaptureMode.PROFILES) {
+                    EvidenceRecord(row, ProfileAvailability.NOT_REQUESTED, serviceName = names?.remove(row.serviceHash))
+                } else {
+                    reader.fetch(if (manifest.legacyProfiles == null) row else row.copy(metrics = null))
+                }
             }
             checkCancellation(request)
             val saved = store.writePage(manifest.pages.size, records)
-            manifest = manifest.copy(pages = manifest.pages + saved, cursor = page.cursor,
-                executionComplete = !page.hasMore, lastFailure = null)
+            manifest = manifest.copy(
+                pages = manifest.pages + saved,
+                cursor = page.cursor,
+                executionComplete = !page.hasMore,
+                lastFailure = null,
+            )
             store.save(manifest)
             if (!page.hasMore) return manifest
         }
@@ -78,7 +95,6 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
     } catch (error: OperationFailure) {
         if (request.mode != CaptureMode.TRANSACTIONS && error !is UnexpectedFailure) store.save(manifest.copy(lastFailure = error.code))
         throw error
-
     }
 }
 
@@ -87,12 +103,10 @@ private fun checkCancellation(request: CaptureOptions) {
 }
 
 private class EvidenceReader(private val source: ObservationSource, private val date: String, private val includeText: Boolean) {
-    fun fetch(xlog: XLogRecord): EvidenceRecord {
-        return try {
-            EvidenceRecord(xlog, ProfileAvailability.AVAILABLE, source.profile(date, xlog.txid.toLong(), includeText))
-        } catch (error: OperationFailure) {
-            if (error.code != ErrorCode.NOT_FOUND) throw error
-            EvidenceRecord(xlog, ProfileAvailability.UNAVAILABLE)
-        }
+    fun fetch(xlog: XLogRecord): EvidenceRecord = try {
+        EvidenceRecord(xlog, ProfileAvailability.AVAILABLE, source.profile(date, xlog.txid.toLong(), includeText))
+    } catch (error: OperationFailure) {
+        if (error.code != ErrorCode.NOT_FOUND) throw error
+        EvidenceRecord(xlog, ProfileAvailability.UNAVAILABLE)
     }
 }

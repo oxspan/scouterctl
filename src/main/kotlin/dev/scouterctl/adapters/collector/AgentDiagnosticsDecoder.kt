@@ -47,7 +47,9 @@ internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, in
         val state = text(states, index)
         if (id < 0 || duration < 0 || cpu < -1 || state !in threadStates) invalidDiagnostics("Invalid active-request values")
         val rawTxid = text(transactions, index)
-        val txid = try { Hexa32.toLong32(rawTxid) } catch (_: NumberFormatException) {
+        val txid = try {
+            Hexa32.toLong32(rawTxid)
+        } catch (_: NumberFormatException) {
             invalidDiagnostics("Invalid active-request transaction ID")
         }
         if (rawTxid.isEmpty() || Hexa32.toString32(txid) != rawTxid) {
@@ -61,8 +63,15 @@ internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, in
         if (previouslyDeferred != null && (previouslyDeferred || !deferred)) {
             invalidDiagnostics("Invalid or duplicate active-request transaction ID")
         }
-        txid to ActiveRequest(txid.toString(), id.toString(), state, duration,
-            cpu.takeIf { it >= 0 }?.toString(), service.takeIf { includeText }, name.takeIf { includeText })
+        txid to ActiveRequest(
+            txid.toString(),
+            id.toString(),
+            state,
+            duration,
+            cpu.takeIf { it >= 0 }?.toString(),
+            service.takeIf { includeText },
+            name.takeIf { includeText },
+        )
     }
     return ActiveRequests(agent, requests.values.sortedWith(compareByDescending<ActiveRequest> { it.elapsedMs }.thenBy { it.txid }), complete, includeText)
 }
@@ -94,7 +103,6 @@ private fun diagnosticPack(response: List<Pack>, label: String): MapPack {
     return response.singleOrNull() as? MapPack ?: invalidDiagnostics("Expected one $label response")
 }
 
-private fun unavailableDiagnostics(label: String): Nothing =
-    throw OperationFailure(ErrorCode.NOT_FOUND, "$label unavailable; the Agent may not support this diagnostic or may have disconnected")
+private fun unavailableDiagnostics(label: String): Nothing = throw OperationFailure(ErrorCode.NOT_FOUND, "$label unavailable; the Agent may not support this diagnostic or may have disconnected")
 
 private fun invalidDiagnostics(message: String): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, message)

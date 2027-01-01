@@ -1,22 +1,21 @@
 package dev.scouterctl.adapters.files
 
-import dev.scouterctl.core.*
-import dev.scouterctl.application.EvidenceRepository
-import dev.scouterctl.adapters.serialization.*
-
-import kotlinx.serialization.encodeToString
-import java.nio.file.Files
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.nio.file.Path
-import java.nio.file.OpenOption
-import java.nio.file.FileSystemException
-import java.nio.channels.FileChannel
-import java.nio.channels.OverlappingFileLockException
-import java.nio.file.StandardOpenOption.CREATE
-import java.nio.file.StandardOpenOption.WRITE
+import com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE
 import com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ
 import com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE
-import com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE
+import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.application.EvidenceRepository
+import dev.scouterctl.core.*
+import kotlinx.serialization.encodeToString
+import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.FileSystemException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.OpenOption
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
 
 class EvidenceStore(private val directory: Path) : EvidenceRepository {
@@ -28,17 +27,24 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         val windows = System.getProperty("os.name").startsWith("Windows")
         val options = mutableSetOf<OpenOption>(CREATE, WRITE, NOFOLLOW_LINKS)
         if (windows) options.addAll(listOf(NOSHARE_READ, NOSHARE_WRITE, NOSHARE_DELETE))
-        val opened = try { FileChannel.open(directory.resolve(".writer.lock"), options) }
-            catch (_: FileSystemException) { writerUnavailable() }
+        val opened = try {
+            FileChannel.open(directory.resolve(".writer.lock"), options)
+        } catch (_: FileSystemException) {
+            writerUnavailable()
+        }
         opened.use { channel ->
-            if (!windows) try {
-                if (channel.tryLock() == null) writerUnavailable()
-            } catch (_: OverlappingFileLockException) {
-                writerUnavailable()
+            if (!windows) {
+                try {
+                    if (channel.tryLock() == null) writerUnavailable()
+                } catch (_: OverlappingFileLockException) {
+                    writerUnavailable()
+                }
             }
             writing = true
             expectedManifest = null
-            try { action() } finally {
+            try {
+                action()
+            } finally {
                 writing = false
                 expectedManifest = null
             }
@@ -60,7 +66,9 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         manifest.query.validate()
         if (manifest.mode == CaptureMode.PROFILES) {
             if (manifest.query.pageSize > 100) damaged()
-        } else if (manifest.pages.any { it.unavailableProfiles != 0 }) damaged()
+        } else if (manifest.pages.any { it.unavailableProfiles != 0 }) {
+            damaged()
+        }
         if (manifest.pages.size > 10000) damaged()
         if (manifest.cursor.txid.toLongOrNull() == null || manifest.cursor.bucketTime < 0) damaged()
         manifest
@@ -69,8 +77,11 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
     override fun save(manifest: EvidenceManifest) = fileOperation(checkpointDirectory = directory) {
         if (writing) {
             val exists = Files.exists(directory.resolve("manifest.json"), NOFOLLOW_LINKS)
-            if ((expectedManifest == null && exists) || (expectedManifest != null &&
-                    (!exists || read("manifest.json", 8_388_608) != expectedManifest))) {
+            if ((expectedManifest == null && exists) || (
+                    expectedManifest != null &&
+                        (!exists || read("manifest.json", 8_388_608) != expectedManifest)
+                    )
+            ) {
                 throw OperationFailure(ErrorCode.IO_ERROR, "Capture checkpoint changed during this invocation; stop other writers and validate before resuming")
             }
         }
@@ -95,16 +106,25 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
     override fun readPage(manifest: EvidenceManifest, index: Int): List<EvidenceRecord> = fileOperation {
         val page = manifest.pages[index]
         if (!page.sha256.matches(Regex("[0-9a-f]{64}")) ||
-            page.name != "page-%06d-%s.jsonl".format(index + 1, page.sha256)) damaged()
+            page.name != "page-%06d-%s.jsonl".format(index + 1, page.sha256)
+        ) {
+            damaged()
+        }
         val content = read(page.name, 16_777_216)
         if (digest(content.toByteArray(Charsets.UTF_8)) != page.sha256) damaged()
         val records = content.lineSequence().filter { it.isNotEmpty() }.map { json.decodeFromString<EvidenceRecordDto>(it).toModel() }.toList()
         if (records.size != page.records || records.size > manifest.query.pageSize ||
-            records.count { it.profileStatus == ProfileAvailability.UNAVAILABLE } != page.unavailableProfiles) damaged()
+            records.count { it.profileStatus == ProfileAvailability.UNAVAILABLE } != page.unavailableProfiles
+        ) {
+            damaged()
+        }
         records.forEach { record ->
             val xlog = record.xlog
             if (xlog.txid.toLongOrNull() == null || xlog.objHash != manifest.query.objHash ||
-                xlog.endTime !in manifest.query.from until manifest.query.to) damaged()
+                xlog.endTime !in manifest.query.from until manifest.query.to
+            ) {
+                damaged()
+            }
             val withoutProfiles = manifest.mode != CaptureMode.PROFILES
             if (withoutProfiles != (record.profileStatus == ProfileAvailability.NOT_REQUESTED)) damaged()
             if (manifest.mode != CaptureMode.SERVICE_NAMES && record.serviceName != null) damaged()
@@ -141,8 +161,13 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
 
     private fun write(name: String, content: String) {
         val partial = directory.resolve("$name.partial")
-        Files.newOutputStream(partial, NOFOLLOW_LINKS, java.nio.file.StandardOpenOption.CREATE,
-            java.nio.file.StandardOpenOption.TRUNCATE_EXISTING, java.nio.file.StandardOpenOption.WRITE).use {
+        Files.newOutputStream(
+            partial,
+            NOFOLLOW_LINKS,
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.TRUNCATE_EXISTING,
+            java.nio.file.StandardOpenOption.WRITE,
+        ).use {
             it.write(content.toByteArray(Charsets.UTF_8))
         }
         replaceAtomically(partial, directory.resolve(name))
@@ -151,6 +176,8 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
     private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it) }
     private fun damaged(): Nothing = throw OperationFailure(ErrorCode.IO_ERROR, "Capture integrity or record validation failed")
-    private fun writerUnavailable(): Nothing = throw OperationFailure(ErrorCode.IO_ERROR,
-        "Profile capture writer lock is unavailable; stop other writers and check write permissions")
+    private fun writerUnavailable(): Nothing = throw OperationFailure(
+        ErrorCode.IO_ERROR,
+        "Profile capture writer lock is unavailable; stop other writers and check write permissions",
+    )
 }

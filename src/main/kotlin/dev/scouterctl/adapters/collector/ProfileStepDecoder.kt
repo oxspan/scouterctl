@@ -20,8 +20,15 @@ internal fun Step.toProfileStep(includeStepDetails: Boolean, includeText: Boolea
 
 private fun StepSingle.details(includeText: Boolean): ProfileStepDetails = when (this) {
     is SocketStep -> ProfileStepDetails(start_time, parent, elapsed, error, if (includeText) target() else null)
-    is ApiCallStep -> ProfileStepDetails(start_time, parent, elapsed, error,
-        if (includeText) address?.takeIf { it.isNotBlank() }?.let { ProfileTarget(it) } else null)
+
+    is ApiCallStep -> ProfileStepDetails(
+        start_time,
+        parent,
+        elapsed,
+        error,
+        if (includeText) address?.takeIf { it.isNotBlank() }?.let { ProfileTarget(it) } else null,
+    )
+
     else -> ProfileStepDetails(start_time, parent)
 }
 

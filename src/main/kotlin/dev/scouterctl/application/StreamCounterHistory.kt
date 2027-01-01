@@ -3,8 +3,12 @@ package dev.scouterctl.application
 import dev.scouterctl.core.*
 
 sealed interface CounterHistoryEvent {
-    data class Start(val source: ServerInfo, val query: CounterHistoryQuery,
-        val target: CounterTarget, val counter: CounterDefinition) : CounterHistoryEvent
+    data class Start(
+        val source: ServerInfo,
+        val query: CounterHistoryQuery,
+        val target: CounterTarget,
+        val counter: CounterDefinition,
+    ) : CounterHistoryEvent
     data class Record(val point: CounterPoint) : CounterHistoryEvent
     data class Complete(val records: Int) : CounterHistoryEvent
 }

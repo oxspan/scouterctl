@@ -1,8 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 import kotlin.math.abs
 

@@ -4,6 +4,7 @@ class FullyQualifiedIo {
     fun exists(path: String): Boolean = java.nio.file.Files.exists(java.nio.file.Path.of(path))
 }
 class AdapterProperty(val store: dev.scouterctl.adapters.files.EvidenceStore)
+
 @kotlinx.serialization.Serializable
 class WireAnnotation(val value: String)
 class InnerOnly(val endpoint: dev.scouterctl.core.Endpoint)

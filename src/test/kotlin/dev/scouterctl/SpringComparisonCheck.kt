@@ -1,10 +1,9 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
-import dev.scouterctl.application.*
 import dev.scouterctl.adapters.files.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.application.*
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 import scouter.util.HashUtil
 import java.net.URI
@@ -31,15 +30,19 @@ internal class SpringComparisonCheck(private val work: Path) {
                     val fail = index < failures
                     val delay = if (phase == "before") 0 else 80
                     val uri = URI("http://127.0.0.1:$httpPort/poc/comparison?fail=$fail&delayMs=$delay")
-                    val response = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
-                        HttpResponse.BodyHandlers.ofString())
+                    val response = http.send(
+                        HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
+                        HttpResponse.BodyHandlers.ofString(),
+                    )
                     check(response.statusCode() == if (fail) 500 else 200)
                 }
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
                 var window: List<String>
                 while (true) {
-                    window = listOf("--date", date, "--from", Instant.ofEpochMilli(from).toString(),
-                        "--to", Instant.now().plusMillis(1).toString(), "--timezone", "UTC", "--object-hash", objectHash.toString())
+                    window = listOf(
+                        "--date", date, "--from", Instant.ofEpochMilli(from).toString(),
+                        "--to", Instant.now().plusMillis(1).toString(), "--timezone", "UTC", "--object-hash", objectHash.toString(),
+                    )
                     val rows = cli.run("comparison-$phase-xlogs", listOf("xlog", "search") + window)
                         .filter { it["type"]?.jsonPrimitive?.content == "record" }
                         .map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
@@ -51,8 +54,16 @@ internal class SpringComparisonCheck(private val work: Path) {
                     check(System.nanoTime() < deadline) { "Comparison $phase XLogs did not arrive" }
                     Thread.sleep(100)
                 }
-                cli.run("comparison-$phase-capture", listOf("capture", "--include-profiles", "--include-text",
-                    "--directory", work.resolve("comparison-$phase").toString()) + window)
+                cli.run(
+                    "comparison-$phase-capture",
+                    listOf(
+                        "capture",
+                        "--include-profiles",
+                        "--include-text",
+                        "--directory",
+                        work.resolve("comparison-$phase").toString(),
+                    ) + window,
+                )
             }
         }
     }
@@ -86,22 +97,36 @@ internal class SpringComparisonCheck(private val work: Path) {
         check(structural.exit == 0 && !structural.output.contains("/poc/comparison"))
         val identity = runOfflineCli(work, listOf("inspect", "compare", "--before", before.toString(), "--after", before.toString()))
         check(identity.exit == 0)
-        check(json.decodeFromJsonElement<CaptureComparisonDto>(identity.data()).toModel().services.all {
-            it.delta == ServiceDelta(0, 0, 0.0, 0L, 0.0, 0L)
-        })
+        check(
+            json.decodeFromJsonElement<CaptureComparisonDto>(identity.data()).toModel().services.all {
+                it.delta == ServiceDelta(0, 0, 0.0, 0L, 0.0, 0L)
+            },
+        )
         check(listOf(before, after).all { fingerprints(it) == original[it] })
         Files.writeString(work.resolve("comparison-result.json"), resolved.output)
-        Files.writeString(work.resolve("comparison-checks.json"), buildJsonObject {
-            put("collectorStopped", true); put("credentialsProvided", false)
-            put("httpRequests", 8); put("beforeXLogs", 5); put("afterXLogs", 7)
-            put("beforeErrorRate", 0.25); put("afterErrorRate", 0.75); put("errorRatePercentagePoints", 50)
-            put("sqlProfiles", 8); put("offlineComparisons", 3); put("capturesUnchanged", true)
-        }.toString())
+        Files.writeString(
+            work.resolve("comparison-checks.json"),
+            buildJsonObject {
+                put("collectorStopped", true)
+                put("credentialsProvided", false)
+                put("httpRequests", 8)
+                put("beforeXLogs", 5)
+                put("afterXLogs", 7)
+                put("beforeErrorRate", 0.25)
+                put("afterErrorRate", 0.75)
+                put("errorRatePercentagePoints", 50)
+                put("sqlProfiles", 8)
+                put("offlineComparisons", 3)
+                put("capturesUnchanged", true)
+            }.toString(),
+        )
         println("PASS: two real Spring captures, 25% -> 75% errors (+50 percentage points), 8 SQL profiles, 3 offline comparisons")
     }
 
     private fun fingerprints(directory: Path): Map<String, List<Byte>> = Files.list(directory).use { paths ->
-        paths.toList().associate { it.fileName.toString() to
-            java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(it)).toList() }
+        paths.toList().associate {
+            it.fileName.toString() to
+                java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(it)).toList()
+        }
     }
 }

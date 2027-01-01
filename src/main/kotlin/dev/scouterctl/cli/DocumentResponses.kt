@@ -11,9 +11,16 @@ internal data class FileResponse(val name: String, val sha256: String, val recor
 
 @Serializable
 internal data class CaptureResponse(
-    val schemaVersion: String, val source: ServerInfoDto, val endpoint: String, val query: QueryDto,
-    val cursor: CursorDto, val executionComplete: Boolean, val upstreamCoverage: String,
-    val sampling: String, val timezoneVerification: String, val files: List<FileResponse>,
+    val schemaVersion: String,
+    val source: ServerInfoDto,
+    val endpoint: String,
+    val query: QueryDto,
+    val cursor: CursorDto,
+    val executionComplete: Boolean,
+    val upstreamCoverage: String,
+    val sampling: String,
+    val timezoneVerification: String,
+    val files: List<FileResponse>,
 )
 
 internal fun CaptureManifest.toResponse() = CaptureResponse(
@@ -29,15 +36,26 @@ internal fun EvidenceManifest.toTransactionResponse() = CaptureResponse(
 
 @Serializable
 internal data class EvidencePageResponse(
-    val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int,
+    val name: String,
+    val sha256: String,
+    val records: Int,
+    val unavailableProfiles: Int,
 )
 
 @Serializable
 internal data class EvidenceResponse(
-    val schemaVersion: String, val source: ServerInfoDto, val endpoint: String, val query: QueryDto,
-    val textIncluded: Boolean, val cursor: CursorDto, val executionComplete: Boolean,
-    val pages: List<EvidencePageResponse>, val lastFailure: ErrorCodeDto?,
-    val upstreamCoverage: String, val sampling: String, val timezoneVerification: String,
+    val schemaVersion: String,
+    val source: ServerInfoDto,
+    val endpoint: String,
+    val query: QueryDto,
+    val textIncluded: Boolean,
+    val cursor: CursorDto,
+    val executionComplete: Boolean,
+    val pages: List<EvidencePageResponse>,
+    val lastFailure: ErrorCodeDto?,
+    val upstreamCoverage: String,
+    val sampling: String,
+    val timezoneVerification: String,
 )
 
 internal fun EvidenceManifest.toResponse() = EvidenceResponse(
@@ -48,30 +66,53 @@ internal fun EvidenceManifest.toResponse() = EvidenceResponse(
 
 @Serializable
 internal data class CounterExportQueryResponse(
-    val from: Long, val to: Long, val timezone: String, val objHash: Int, val counter: String, val chunkMinutes: Int,
+    val from: Long,
+    val to: Long,
+    val timezone: String,
+    val objHash: Int,
+    val counter: String,
+    val chunkMinutes: Int,
 )
 
 @Serializable
 internal data class CounterChunkResponse(
-    val query: CounterHistoryQueryDto, val target: CounterTargetDto?, val counter: CounterDefinitionDto?,
-    val status: String, val file: FileResponse,
+    val query: CounterHistoryQueryDto,
+    val target: CounterTargetDto?,
+    val counter: CounterDefinitionDto?,
+    val status: String,
+    val file: FileResponse,
 )
 
 @Serializable
 internal data class CounterExportResponse(
-    val schemaVersion: String, val source: ServerInfoDto, val endpoint: String, val query: CounterExportQueryResponse,
-    val chunks: List<CounterChunkResponse>, val executionComplete: Boolean,
-    val resolution: String = "stored-realtime", val intervalMs: Long? = null,
-    val missingValues: String = "omitted", val metadataScope: String = "current-collector-definition",
-    val timezoneVerification: String = "operator-declared", val upstreamCoverage: String = "unknown", val sampling: String = "unknown",
+    val schemaVersion: String,
+    val source: ServerInfoDto,
+    val endpoint: String,
+    val query: CounterExportQueryResponse,
+    val chunks: List<CounterChunkResponse>,
+    val executionComplete: Boolean,
+    val resolution: String = "stored-realtime",
+    val intervalMs: Long? = null,
+    val missingValues: String = "omitted",
+    val metadataScope: String = "current-collector-definition",
+    val timezoneVerification: String = "operator-declared",
+    val upstreamCoverage: String = "unknown",
+    val sampling: String = "unknown",
 )
 
 internal fun CounterCaptureManifest.toResponse() = CounterExportResponse(
-    schemaVersion, source.toDto(), endpoint,
+    schemaVersion,
+    source.toDto(),
+    endpoint,
     CounterExportQueryResponse(query.from, query.to, query.timezone, query.objHash, query.counter, query.chunkMinutes),
     chunks.map { chunk ->
-        CounterChunkResponse(chunk.query.toDto(), chunk.target?.toDto(), chunk.counter?.toDto(),
-            chunk.status.name.lowercase(), FileResponse(chunk.file.name, chunk.file.sha256, chunk.file.records))
+        CounterChunkResponse(
+            chunk.query.toDto(),
+            chunk.target?.toDto(),
+            chunk.counter?.toDto(),
+            chunk.status.name.lowercase(),
+            FileResponse(chunk.file.name, chunk.file.sha256, chunk.file.records),
+        )
     },
     executionComplete,
 )
@@ -81,9 +122,15 @@ internal data class ConnectionResponse(val host: String, val port: Int, val user
 
 @Serializable
 internal data class ContextResponse(
-    val schemaVersion: String, val current: String?, val contexts: Map<String, ConnectionResponse>,
+    val schemaVersion: String,
+    val current: String?,
+    val contexts: Map<String, ConnectionResponse>,
 )
 
-internal fun ContextConfig.toResponse() = ContextResponse(schemaVersion, current, contexts.mapValues { (_, connection) ->
-    ConnectionResponse(connection.host, connection.port, connection.user)
-})
+internal fun ContextConfig.toResponse() = ContextResponse(
+    schemaVersion,
+    current,
+    contexts.mapValues { (_, connection) ->
+        ConnectionResponse(connection.host, connection.port, connection.user)
+    },
+)

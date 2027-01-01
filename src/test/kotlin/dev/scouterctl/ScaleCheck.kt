@@ -1,7 +1,6 @@
 package dev.scouterctl
 
 import dev.scouterctl.adapters.serialization.*
-
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.nio.file.Files
@@ -16,8 +15,14 @@ private data class ScaleResult(val scenario: ScaleScenario, val repetition: Int,
 
 @Serializable
 private data class ScaleReport(
-    val os: String, val architecture: String, val javaVersion: String, val processors: Int,
-    val jarSha256: String, val fingerprintsSha256: String, val heap: String, val results: List<ScaleResult>,
+    val os: String,
+    val architecture: String,
+    val javaVersion: String,
+    val processors: Int,
+    val jarSha256: String,
+    val fingerprintsSha256: String,
+    val heap: String,
+    val results: List<ScaleResult>,
 )
 
 @Serializable
@@ -42,9 +47,11 @@ fun main(args: Array<String>) {
         val bytes = Files.walk(pair).use { paths -> paths.filter(Files::isRegularFile).mapToLong(Files::size).sum() }
         repeat(if (scenario.expectedExit == 0) 3 else 1) { repetition ->
             val prefix = resultsDirectory.resolve("${scenario.name}-${repetition + 1}")
-            val arguments = listOf("-Xms32m", "-Xmx512m", "-jar", jar.toString(), "inspect", "compare",
+            val arguments = listOf(
+                "-Xms32m", "-Xmx512m", "-jar", jar.toString(), "inspect", "compare",
                 "--before", pair.resolve("before").toString(), "--after", pair.resolve("after").toString(),
-                "--limit", if (scenario.corruptLastPage) "1" else "1000", "--no-input")
+                "--limit", if (scenario.corruptLastPage) "1" else "1000", "--no-input",
+            )
             val measured = measureScaleProcess(arguments, prefix)
             check(measured.exit == scenario.expectedExit) { "${scenario.name}: expected exit ${scenario.expectedExit}, got ${measured.exit}" }
             verifyScaleOutput(scenario, Files.readString(Path.of("$prefix.stdout")))
@@ -53,10 +60,21 @@ fun main(args: Array<String>) {
         }
     }
     check(scaleFingerprints(root) == expected) { "Inputs changed during execution" }
-    Files.writeString(resultsDirectory.resolve("report.json"), json.encodeToString(ScaleReport(
-        System.getProperty("os.name") + " " + System.getProperty("os.version"), System.getProperty("os.arch"),
-        System.getProperty("java.runtime.version"), Runtime.getRuntime().availableProcessors(), scaleSha(jar),
-        scaleSha(root.resolve("fingerprints.json")), "-Xms32m -Xmx512m", results)))
+    Files.writeString(
+        resultsDirectory.resolve("report.json"),
+        json.encodeToString(
+            ScaleReport(
+                System.getProperty("os.name") + " " + System.getProperty("os.version"),
+                System.getProperty("os.arch"),
+                System.getProperty("java.runtime.version"),
+                Runtime.getRuntime().availableProcessors(),
+                scaleSha(jar),
+                scaleSha(root.resolve("fingerprints.json")),
+                "-Xms32m -Xmx512m",
+                results,
+            ),
+        ),
+    )
 }
 
 private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMeasurement {
@@ -68,10 +86,22 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
     val metrics = Path.of("$prefix.metrics")
     val command = if (windows) {
         val request = Path.of("$prefix.request.json")
-        Files.writeString(request, json.encodeToString(WindowsMeasurementRequest(executable, arguments,
-            output.toString(), error.toString(), metrics.toString())))
-        listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", Path.of(".github/scripts/measure-windows-cli.ps1").toAbsolutePath().toString(), "-Request", request.toString())
+        Files.writeString(
+            request,
+            json.encodeToString(
+                WindowsMeasurementRequest(
+                    executable,
+                    arguments,
+                    output.toString(),
+                    error.toString(),
+                    metrics.toString(),
+                ),
+            ),
+        )
+        listOf(
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+            "-File", Path.of(".github/scripts/measure-windows-cli.ps1").toAbsolutePath().toString(), "-Request", request.toString(),
+        )
     } else {
         check(mac || System.getProperty("os.name") == "Linux") { "Measurement supports Linux, macOS and Windows" }
         listOf("/usr/bin/time") + (if (mac) listOf("-l") else listOf("-f", "%M", "-o", metrics.toString())) + executable + arguments
@@ -91,9 +121,12 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
             check(process.exitValue() == 0) { "Windows measurement failed; see $prefix.wrapper.stderr" }
             return json.decodeFromString<ScaleMeasurement>(Files.readString(metrics)).also { check(it.peakBytes > 0) }
         }
-        val peak = if (mac) Regex("(?m)^\\s*(\\d+)\\s+maximum resident set size\\s*$")
-            .find(Files.readString(error))!!.groupValues[1].toLong()
-        else Files.readAllLines(metrics).last().trim().toLong() * 1024L
+        val peak = if (mac) {
+            Regex("(?m)^\\s*(\\d+)\\s+maximum resident set size\\s*$")
+                .find(Files.readString(error))!!.groupValues[1].toLong()
+        } else {
+            Files.readAllLines(metrics).last().trim().toLong() * 1024L
+        }
         check(peak > 0)
         return ScaleMeasurement(process.exitValue(), elapsed, peak, if (mac) "BSD time maximum RSS (bytes)" else "GNU time maximum RSS (KiB converted to bytes)")
     } finally {

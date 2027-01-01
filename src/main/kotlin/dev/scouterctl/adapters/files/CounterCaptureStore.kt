@@ -1,8 +1,8 @@
 package dev.scouterctl.adapters.files
 
-import dev.scouterctl.core.*
-import dev.scouterctl.application.CounterCaptureRepository
 import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.application.CounterCaptureRepository
+import dev.scouterctl.core.*
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import java.nio.channels.FileChannel
@@ -89,8 +89,11 @@ class CounterCaptureStore(private val directory: Path) : CounterCaptureRepositor
         }
     }
 
-    private inline fun <reified T> decode(content: String): T = try { json.decodeFromString<T>(content) }
-        catch (_: SerializationException) { damaged() }
+    private inline fun <reified T> decode(content: String): T = try {
+        json.decodeFromString<T>(content)
+    } catch (_: SerializationException) {
+        damaged()
+    }
 
     private fun read(name: String, limit: Int): String {
         val file = directory.resolve(name)

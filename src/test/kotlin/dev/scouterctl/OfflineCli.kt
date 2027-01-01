@@ -13,5 +13,7 @@ internal fun runOfflineCli(work: Path, args: List<String>): Outcome {
     try {
         check(child.waitFor(20, TimeUnit.SECONDS)) { "Offline CLI did not terminate" }
         return Outcome(child.exitValue(), Files.readString(output), Files.readString(stderr))
-    } finally { child.destroyForcibly() }
+    } finally {
+        child.destroyForcibly()
+    }
 }

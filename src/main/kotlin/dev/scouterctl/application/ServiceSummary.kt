@@ -22,10 +22,12 @@ fun summarizeCapture(store: EvidenceRepository, options: ServiceSummaryOptions):
         ServiceSort.ELAPSED -> compareByDescending<ServiceAggregate> { it.maxElapsedMs }.thenByDescending { it.errors }
         ServiceSort.REQUESTS -> compareByDescending<ServiceAggregate> { it.requests }.thenByDescending { it.errors }
     }.thenBy { it.serviceHash }
-    return ServiceSummary(manifest.source, manifest.query, manifest.executionComplete, manifest.lastFailure,
+    return ServiceSummary(
+        manifest.source, manifest.query, manifest.executionComplete, manifest.lastFailure,
         manifest.textIncluded, options.includeText, manifest.upstreamCoverage, manifest.sampling,
         all.sumOf { it.requests }, all.sumOf { it.errors }, all.sumOf { it.unavailableProfiles }, all.sumOf { it.unknownServiceNames },
-        all.size, options.limit, options.sort, all.sortedWith(order).take(options.limit), all.size > options.limit)
+        all.size, options.limit, options.sort, all.sortedWith(order).take(options.limit), all.size > options.limit,
+    )
 }
 
 private val representativeOrder = compareByDescending<RepresentativeRequest> { it.elapsedMs }
@@ -49,9 +51,13 @@ private class ServiceAccumulator(private val hash: Int) {
         if (row.errorHash != 0) errors++
         if (record.profileStatus == ProfileAvailability.UNAVAILABLE) unavailable++
         val resolvedName = record.profile?.transaction?.service?.takeIf { it.hash == hash }?.text
-        if (resolvedName == null) unknownNames++
-        else if (name == null) name = resolvedName
-        else if (name != resolvedName) nameConflict = true
+        if (resolvedName == null) {
+            unknownNames++
+        } else if (name == null) {
+            name = resolvedName
+        } else if (name != resolvedName) {
+            nameConflict = true
+        }
         val candidate = RepresentativeRequest(row.txid, row.endTime, row.elapsed, record.profileStatus)
         if (slowest?.let { representativeOrder.compare(candidate, it) < 0 } != false) slowest = candidate
         if (row.errorHash != 0 && slowestError?.let { representativeOrder.compare(candidate, it) < 0 } != false) slowestError = candidate
@@ -59,8 +65,10 @@ private class ServiceAccumulator(private val hash: Int) {
 
     fun finish(includeText: Boolean): ServiceAggregate {
         val longest = checkNotNull(slowest)
-        return ServiceAggregate(hash, if (includeText && !nameConflict) name else null, nameConflict,
+        return ServiceAggregate(
+            hash, if (includeText && !nameConflict) name else null, nameConflict,
             requests, errors, errors.toDouble() / requests, elapsed, elapsed.toDouble() / requests,
-            longest.elapsedMs, unavailable, unknownNames, longest, slowestError)
+            longest.elapsedMs, unavailable, unknownNames, longest, slowestError,
+        )
     }
 }

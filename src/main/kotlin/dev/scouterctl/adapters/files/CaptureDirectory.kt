@@ -22,7 +22,7 @@ internal fun createCaptureDirectory(directory: Path): Unit = fileOperation {
     } catch (_: FileAlreadyExistsException) {
         throw OperationFailure(
             ErrorCode.INVALID_ARGUMENT,
-            "Capture destination already exists. Choose an unused path, or use --resume for a compatible capture."
+            "Capture destination already exists. Choose an unused path, or use --resume for a compatible capture.",
         )
     } catch (_: NoSuchFileException) {
         throw OperationFailure(ErrorCode.INVALID_ARGUMENT, MISSING_PARENT)
@@ -32,7 +32,7 @@ internal fun createCaptureDirectory(directory: Path): Unit = fileOperation {
 internal fun requireCaptureDirectory(directory: Path) = requireDirectory(
     directory,
     "Capture directory does not exist. Specify the path to an existing capture.",
-    "Capture path is not a directory. Specify the path to an existing capture."
+    "Capture path is not a directory. Specify the path to an existing capture.",
 )
 
 private fun requireDirectory(path: Path, missing: String, invalid: String) {

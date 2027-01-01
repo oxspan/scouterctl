@@ -1,7 +1,6 @@
 package dev.scouterctl.cli
 
 import dev.scouterctl.core.*
-
 import java.nio.file.Path
 import java.time.LocalDate
 
@@ -30,9 +29,20 @@ sealed interface OnlineRequest : CommandRequest {
     data class Counters(val objHash: Int, val name: String?) : OnlineRequest
     data class Objects(val date: String?) : OnlineRequest
     data class Profile(val date: String, val txid: Long, val includeText: Boolean, val groupSql: Boolean = false) : OnlineRequest
-    data class Search(val query: Query, val maxPages: Int, val includeText: Boolean = false,
-        val storageDate: LocalDate? = null) : OnlineRequest
-    data class Capture(val query: Query, val directory: Path, val resume: Boolean,
-        val maxPages: Int, val includeProfiles: Boolean, val includeText: Boolean,
-        val maxTotalPages: Int? = null, val includeServiceNames: Boolean = false) : OnlineRequest
+    data class Search(
+        val query: Query,
+        val maxPages: Int,
+        val includeText: Boolean = false,
+        val storageDate: LocalDate? = null,
+    ) : OnlineRequest
+    data class Capture(
+        val query: Query,
+        val directory: Path,
+        val resume: Boolean,
+        val maxPages: Int,
+        val includeProfiles: Boolean,
+        val includeText: Boolean,
+        val maxTotalPages: Int? = null,
+        val includeServiceNames: Boolean = false,
+    ) : OnlineRequest
 }

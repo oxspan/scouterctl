@@ -1,7 +1,6 @@
 package dev.scouterctl
 
 import dev.scouterctl.adapters.serialization.*
-
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
@@ -13,8 +12,10 @@ class AgentCli(private val work: Path, private val port: Int, private val passwo
         val java = Path.of(System.getProperty("java.home"), "bin/java").toString()
         val out = work.resolve("$label.jsonl")
         val err = work.resolve("$label.stderr")
-        val child = ProcessBuilder(listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
-            listOf("--port", port.toString(), "--user", "poc")).apply {
+        val child = ProcessBuilder(
+            listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
+                listOf("--port", port.toString(), "--user", "poc"),
+        ).apply {
             environment()["SCOUTERCTL_PASSWORD"] = password
             environment()["SCOUTERCTL_CONFIG"] = work.resolve("smoke-contexts.json").toString()
         }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
@@ -23,6 +24,8 @@ class AgentCli(private val work: Path, private val port: Int, private val passwo
             check(child.exitValue() == expected) { "$label exit ${child.exitValue()}: ${Files.readString(out)}" }
             check(Files.readString(err).isEmpty()) { "$label wrote stderr" }
             return Files.readAllLines(out).map { json.parseToJsonElement(it).jsonObject }
-        } finally { child.destroyForcibly() }
+        } finally {
+            child.destroyForcibly()
+        }
     }
 }

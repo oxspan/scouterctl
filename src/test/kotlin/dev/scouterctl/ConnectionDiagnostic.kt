@@ -1,15 +1,23 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 
 // Project only known fields and reasons; raw output, arguments and exception messages can contain secrets.
-internal fun connectionDiagnostic(exit: Int?, elapsedMs: Long, output: String, stderr: String,
-                                  fixture: JsonObject? = null): JsonObject {
+internal fun connectionDiagnostic(
+    exit: Int?,
+    elapsedMs: Long,
+    output: String,
+    stderr: String,
+    fixture: JsonObject? = null,
+): JsonObject {
     val error = output.lineSequence().filter { it.length <= 65_536 }.mapNotNull { line ->
-        try { json.parseToJsonElement(line) as? JsonObject } catch (_: IllegalArgumentException) { null }
+        try {
+            json.parseToJsonElement(line) as? JsonObject
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }.lastOrNull { (it["type"] as? JsonPrimitive)?.contentOrNull == "error" }
         ?.get("error") as? JsonObject
     val code = (error?.get("code") as? JsonPrimitive)?.contentOrNull
@@ -27,10 +35,13 @@ internal fun connectionDiagnostic(exit: Int?, elapsedMs: Long, output: String, s
         put("elapsedMs", elapsedMs)
         put("stdoutBytes", output.toByteArray(Charsets.UTF_8).size)
         put("stderrBytes", stderr.toByteArray(Charsets.UTF_8).size)
-        put("error", buildJsonObject {
-            put("code", code?.let(::JsonPrimitive) ?: JsonNull)
-            put("reason", reason)
-        })
+        put(
+            "error",
+            buildJsonObject {
+                put("code", code?.let(::JsonPrimitive) ?: JsonNull)
+                put("reason", reason)
+            },
+        )
         put("fixture", fixture ?: JsonNull)
     }
 }

@@ -6,8 +6,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 data class CounterHistoryQuery(
-    val date: String, val from: Long, val to: Long, val timezone: String,
-    val objHash: Int, val counter: String,
+    val date: String,
+    val from: Long,
+    val to: Long,
+    val timezone: String,
+    val objHash: Int,
+    val counter: String,
 ) {
     fun validate() {
         try {

@@ -6,8 +6,11 @@ import kotlinx.serialization.json.*
 
 @Serializable
 data class CollectorTimezoneDto(
-    val id: String, val utcOffsetSeconds: Int, val referenceTimeEpochMs: Long,
-    val idSource: String = "jvm-property", val offsetSource: String = "client-zone-rules",
+    val id: String,
+    val utcOffsetSeconds: Int,
+    val referenceTimeEpochMs: Long,
+    val idSource: String = "jvm-property",
+    val offsetSource: String = "client-zone-rules",
 )
 
 private fun CollectorTimezone?.toJson(): JsonElement = this?.let {
@@ -19,8 +22,6 @@ fun QueryTimezoneCheck.toJson(): JsonObject = buildJsonObject {
     put("collectorTimezone", collectorTimezone.toJson())
 }
 
-fun ServerInfo.toLiveJson(timezone: CollectorTimezone?): JsonObject =
-    JsonObject(json.encodeToJsonElement(toDto()).jsonObject + ("timezone" to timezone.toJson()))
+fun ServerInfo.toLiveJson(timezone: CollectorTimezone?): JsonObject = JsonObject(json.encodeToJsonElement(toDto()).jsonObject + ("timezone" to timezone.toJson()))
 
-fun CollectorStatus.toLiveJson(info: ServerInfo, timezone: CollectorTimezone?): JsonObject =
-    JsonObject(json.encodeToJsonElement(toDto(info)).jsonObject + ("collector" to info.toLiveJson(timezone)))
+fun CollectorStatus.toLiveJson(info: ServerInfo, timezone: CollectorTimezone?): JsonObject = JsonObject(json.encodeToJsonElement(toDto(info)).jsonObject + ("collector" to info.toLiveJson(timezone)))

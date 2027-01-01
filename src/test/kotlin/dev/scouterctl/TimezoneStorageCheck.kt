@@ -25,9 +25,11 @@ fun main(args: Array<String>) {
     val evidence = Path.of(args[1]).toAbsolutePath().normalize()
     Files.createDirectory(evidence)
     val collectorJava = requireNotNull(System.getenv("SCOUTER_COLLECTOR_JAVA"))
-    val classpath = listOf(upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
+    val classpath = listOf(
+        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
         upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*")).joinToString(java.io.File.pathSeparator)
+        upstream.resolve("scouter.server/target/lib/*"),
+    ).joinToString(java.io.File.pathSeparator)
     val outcomes = listOf("UTC", "America/Chicago").map { zone ->
         verifyStorageCalendar(evidence.resolve(zone.replace('/', '-')), zone, collectorJava, classpath)
     }
@@ -43,7 +45,9 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
     val password = UUID.randomUUID().toString()
     val account = work.resolve("conf/account.xml")
     Files.writeString(account, "<Accounts><Account id=\"timezone-check\" pass=\"${CipherUtil.sha256(password)}\" group=\"guest\"><Email></Email></Account></Accounts>")
-    Files.writeString(work.resolve("conf/scouter.conf"), """
+    Files.writeString(
+        work.resolve("conf/scouter.conf"),
+        """
         net_tcp_listen_ip=127.0.0.1
         net_tcp_listen_port=$tcp
         net_udp_listen_ip=127.0.0.1
@@ -54,9 +58,18 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
         mgr_purge_enabled=false
         db_dir=${work.resolve("database")}
         log_dir=${work.resolve("logs")}
-    """.trimIndent())
-    val collector = ProcessBuilder(collectorJava, "-XX:-UsePerfData", "-Xmx128m", "-Duser.timezone=$zone",
-        "-Djava.io.tmpdir=${work.resolve("tmp")}", "-cp", classpath, "scouter.server.Main")
+        """.trimIndent(),
+    )
+    val collector = ProcessBuilder(
+        collectorJava,
+        "-XX:-UsePerfData",
+        "-Xmx128m",
+        "-Duser.timezone=$zone",
+        "-Djava.io.tmpdir=${work.resolve("tmp")}",
+        "-cp",
+        classpath,
+        "scouter.server.Main",
+    )
         .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("collector.log").toFile()).start()
     try {
         val endpoint = Endpoint("127.0.0.1", tcp, "timezone-check", 2000)
@@ -68,8 +81,18 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
         val storageDate = if (zone == "UTC") "20260701" else "20260630"
         val storageZone = if (zone == "UTC") "UTC" else "-06:00"
         DatagramSocket().use { socket ->
-            val pack = XLogPack().apply { objHash = 42; txid = 57001; gxid = 57001; endTime = from; service = 10; elapsed = 30 }
-            val bytes = DataOutputX().apply { write(NetCafe.CAFE); writePack(pack) }.toByteArray()
+            val pack = XLogPack().apply {
+                objHash = 42
+                txid = 57001
+                gxid = 57001
+                endTime = from
+                service = 10
+                elapsed = 30
+            }
+            val bytes = DataOutputX().apply {
+                write(NetCafe.CAFE)
+                writePack(pack)
+            }.toByteArray()
             socket.send(DatagramPacket(bytes, bytes.size, InetAddress.getLoopbackAddress(), udp))
         }
         val storedQuery = Query(storageDate, from, from + 1000, storageZone, 42, 10)
@@ -81,15 +104,25 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
         val stored = CollectorSource.connect(endpoint, password, BuildInfo.version).use {
             it.page(storedQuery, Cursor()).records.map(XLogRecord::txid)
         }
-        Files.writeString(work.resolve("stored-partition.json"), buildJsonObject {
-            put("date", storageDate); put("from", from); put("to", from + 1000)
-            put("txids", JsonArray(stored.map(::JsonPrimitive)))
-        }.toString())
+        Files.writeString(
+            work.resolve("stored-partition.json"),
+            buildJsonObject {
+                put("date", storageDate)
+                put("from", from)
+                put("to", from + 1000)
+                put("txids", JsonArray(stored.map(::JsonPrimitive)))
+            }.toString(),
+        )
         fun cli(label: String, arguments: List<String>, exit: Int): List<JsonObject> {
             val output = work.resolve("$label.jsonl")
             val errors = work.resolve("$label.stderr")
-            val command = listOf(Path.of(System.getProperty("java.home"), "bin/java").toString(), "-XX:-UsePerfData",
-                "-Djava.io.tmpdir=${work.resolve("tmp")}", "-jar", System.getProperty("cli.jar")) + arguments +
+            val command = listOf(
+                Path.of(System.getProperty("java.home"), "bin/java").toString(),
+                "-XX:-UsePerfData",
+                "-Djava.io.tmpdir=${work.resolve("tmp")}",
+                "-jar",
+                System.getProperty("cli.jar"),
+            ) + arguments +
                 listOf("--port", tcp.toString(), "--user", "timezone-check", "--no-input")
             Files.writeString(work.resolve("$label.command.json"), JsonArray(command.map(::JsonPrimitive)).toString())
             val child = ProcessBuilder(command).directory(work.toFile()).redirectOutput(output.toFile())
@@ -103,12 +136,16 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
                 check(child.exitValue() == exit) { "$label: ${Files.readString(output)}" }
                 check(Files.readString(errors).isEmpty())
                 return Files.readAllLines(output).map { json.parseToJsonElement(it).jsonObject }
-            } finally { if (child.isAlive) child.destroyForcibly().waitFor(5, TimeUnit.SECONDS) }
+            } finally {
+                if (child.isAlive) child.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
+            }
         }
         val doctor = cli("doctor", listOf("doctor"), 0).single()
         check(doctor["data"]!!.jsonObject["timezone"]!!.jsonObject["id"] == JsonPrimitive(zone))
-        val window = listOf("--date", "20260701", "--from", instant.toString(), "--to", instant.plusSeconds(1).toString(),
-            "--timezone", zone, "--object-hash", "42")
+        val window = listOf(
+            "--date", "20260701", "--from", instant.toString(), "--to", instant.plusSeconds(1).toString(),
+            "--timezone", zone, "--object-hash", "42",
+        )
         val events = cli("civil-query", listOf("xlog", "search") + window, 0)
         val rows = events.count { it["type"] == JsonPrimitive("record") }
         check(rows == if (zone == "UTC") 1 else 0)
@@ -121,17 +158,28 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
             val recovered = cli("storage-query", listOf("xlog", "search") + window + explicitDate, 0)
             check(recovered.first()["storageDate"] == JsonPrimitive(storageDate))
             check(recovered.first()["query"]!!.jsonObject["date"] == JsonPrimitive("20260701"))
-            check(recovered.filter { it["type"] == JsonPrimitive("record") }
-                .map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content } == stored)
+            check(
+                recovered.filter { it["type"] == JsonPrimitive("record") }
+                    .map { it["data"]!!.jsonObject["txid"]!!.jsonPrimitive.content } == stored,
+            )
             check(recovered.last()["type"] == JsonPrimitive("complete"))
-            val failure = cli("mismatch", listOf("xlog", "search") +
-                window.map { if (it == zone) "UTC" else it } + explicitDate, 2).single()
+            val failure = cli(
+                "mismatch",
+                listOf("xlog", "search") +
+                    window.map { if (it == zone) "UTC" else it } + explicitDate,
+                2,
+            ).single()
             check(failure["error"]!!.jsonObject["code"] == JsonPrimitive("INVALID_ARGUMENT"))
         }
         return buildJsonObject {
-            put("collectorZone", zone); put("instant", instant.toString()); put("civilDate", "20260701")
-            put("storageDate", storageDate); put("storedRecords", stored.size); put("cliRecords", rows)
-            put("timezoneCheck", "reported-offset-match"); put("storageDateVerification", "unverified")
+            put("collectorZone", zone)
+            put("instant", instant.toString())
+            put("civilDate", "20260701")
+            put("storageDate", storageDate)
+            put("storedRecords", stored.size)
+            put("cliRecords", rows)
+            put("timezoneCheck", "reported-offset-match")
+            put("storageDateVerification", "unverified")
         }
     } finally {
         collector.destroy()
@@ -145,7 +193,9 @@ private fun verifyStorageCalendar(work: Path, zone: String, collectorJava: Strin
 private fun awaitTimezoneCollector(label: String, collector: Process, ready: () -> Boolean) {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
     while (System.nanoTime() < deadline && collector.isAlive) {
-        try { if (ready()) return } catch (_: OperationFailure) { }
+        try {
+            if (ready()) return
+        } catch (_: OperationFailure) { }
         Thread.sleep(100)
     }
     error("Collector $label did not become ready")

@@ -16,8 +16,16 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
-internal fun verifyCounterHistory(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int,
-    stopService: () -> Unit, stopCollector: () -> Unit, startCollector: () -> Unit) {
+internal fun verifyCounterHistory(
+    work: Path,
+    endpoint: Endpoint,
+    password: String,
+    objHash: Int,
+    httpPort: Int,
+    stopService: () -> Unit,
+    stopCollector: () -> Unit,
+    startCollector: () -> Unit,
+) {
     val settings = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith { Files.readAllBytes(work.resolve(it)).toList() }
     HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
         for (route in listOf("/poc/ok", "/poc/sql", "/poc/error", "/poc/slow")) {
@@ -48,8 +56,16 @@ internal fun verifyCounterHistory(work: Path, endpoint: Endpoint, password: Stri
     }
     val target = listOf("--object-hash", objHash.toString(), "--counter", "HeapUsed")
     val date = Instant.ofEpochMilli(midnight).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
-    fun window(from: Long, end: Long) = listOf("--date", date, "--from", Instant.ofEpochMilli(from).toString(),
-        "--to", Instant.ofEpochMilli(end).toString(), "--timezone", "UTC")
+    fun window(from: Long, end: Long) = listOf(
+        "--date",
+        date,
+        "--from",
+        Instant.ofEpochMilli(from).toString(),
+        "--to",
+        Instant.ofEpochMilli(end).toString(),
+        "--timezone",
+        "UTC",
+    )
     val history = listOf("counter", "history") + target + window(midnight, to)
     val full = run("samples", history)
     check(full.first()["schemaVersion"] == JsonPrimitive("scouterctl.counter-stream/v1"))
@@ -70,8 +86,10 @@ internal fun verifyCounterHistory(work: Path, endpoint: Endpoint, password: Stri
     AgentCli(work, endpoint.port, "wrong-$password").run("history-bad-auth", history + "--no-input", 3)
     commands++
     val directory = work.resolve("지표 자료")
-    val export = listOf("counter", "export") + target + listOf("--from", Instant.ofEpochMilli(midnight - 30_000).toString(),
-        "--to", Instant.ofEpochMilli(to).toString(), "--timezone", "UTC", "--chunk-minutes", "1440", "--directory", directory.toString())
+    val export = listOf("counter", "export") + target + listOf(
+        "--from", Instant.ofEpochMilli(midnight - 30_000).toString(),
+        "--to", Instant.ofEpochMilli(to).toString(), "--timezone", "UTC", "--chunk-minutes", "1440", "--directory", directory.toString(),
+    )
     val first = run("export-first", export + listOf("--max-chunks", "1"), 8).single()["data"]!!.jsonObject
     check(first["executionComplete"] == JsonPrimitive(false))
     check(first["chunks"]!!.jsonArray.single().jsonObject["status"] == JsonPrimitive("object_unavailable"))
@@ -121,14 +139,27 @@ internal fun verifyCounterHistory(work: Path, endpoint: Endpoint, password: Stri
     }
     for ((name, bytes) in settings) check(Files.readAllBytes(work.resolve(name)).toList() == bytes)
     val version = complete["source"]!!.jsonObject["version"]!!.jsonPrimitive.content
-    Files.writeString(work.resolve("counter-history-summary.json"), buildJsonObject {
-        put("collectorVersion", version); put("agentJava", Files.readString(work.resolve("http-port.java-version")))
-        put("httpRequests", 4); put("historySamples", reference.size); put("capturedSamples", captured.size)
-        put("chunks", chunks.size); put("commands", commands); put("heapUnit", "MB")
-        put("halfOpenBoundary", true); put("emptyWindow", true); put("missingCounter", true)
-        put("referenceMatch", true); put("checkpointBytesUnchanged", true); put("completedResumeUnchanged", true)
-        put("configurationUnchanged", true); put("recoveryChecked", recovery)
-    }.toString())
+    Files.writeString(
+        work.resolve("counter-history-summary.json"),
+        buildJsonObject {
+            put("collectorVersion", version)
+            put("agentJava", Files.readString(work.resolve("http-port.java-version")))
+            put("httpRequests", 4)
+            put("historySamples", reference.size)
+            put("capturedSamples", captured.size)
+            put("chunks", chunks.size)
+            put("commands", commands)
+            put("heapUnit", "MB")
+            put("halfOpenBoundary", true)
+            put("emptyWindow", true)
+            put("missingCounter", true)
+            put("referenceMatch", true)
+            put("checkpointBytesUnchanged", true)
+            put("completedResumeUnchanged", true)
+            put("configurationUnchanged", true)
+            put("recoveryChecked", recovery)
+        }.toString(),
+    )
     println("PASS: counter history/export, $commands CLI commands, ${reference.size} stored samples match reference, 2 chunks; recovery=$recovery")
 }
 

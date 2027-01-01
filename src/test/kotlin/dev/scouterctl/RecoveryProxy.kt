@@ -26,8 +26,11 @@ internal class RecoveryProxy(
     private val entered = CountDownLatch(1)
     private val released = CountDownLatch(1)
     private val executor = Executors.newSingleThreadExecutor()
+
     @Volatile private var client: Socket? = null
+
     @Volatile private var upstream: Socket? = null
+
     @Volatile var transportFailures: Int = 0
         private set
     private var matches = 0
@@ -37,13 +40,20 @@ internal class RecoveryProxy(
         check(entered.await(15, TimeUnit.SECONDS)) { "Capture did not reach recovery boundary" }
     }
 
-    fun release() { released.countDown() }
+    fun release() {
+        released.countDown()
+    }
 
-    fun disconnectUpstream() { checkNotNull(upstream).close(); release() }
+    fun disconnectUpstream() {
+        checkNotNull(upstream).close()
+        release()
+    }
 
     private fun serve() {
         while (!listener.isClosed) {
-            val accepted = try { listener.accept() } catch (_: SocketException) {
+            val accepted = try {
+                listener.accept()
+            } catch (_: SocketException) {
                 check(listener.isClosed)
                 break
             }
@@ -68,14 +78,30 @@ internal class RecoveryProxy(
         targetOutput.writeInt(NetCafe.TCP_CLIENT)
         targetOutput.flush()
         while (!listener.isClosed) {
-            val command = try { input.readText() } catch (_: EOFException) { return }
-            check(command in setOf(RequestCmd.LOGIN, RequestCmd.TRANX_LOAD_TIME_GROUP_V2,
-                RequestCmd.TRANX_PROFILE, RequestCmd.XLOG_READ_BY_TXID, RequestCmd.GET_TEXT_PACK,
-                RequestCmd.OBJECT_LIST_LOAD_DATE, RequestCmd.GET_XML_COUNTER, RequestCmd.COUNTER_PAST_TIME,
-                RequestCmd.SERVER_ENV, RequestCmd.SERVER_TIME))
+            val command = try {
+                input.readText()
+            } catch (_: EOFException) {
+                return
+            }
+            check(
+                command in setOf(
+                    RequestCmd.LOGIN, RequestCmd.TRANX_LOAD_TIME_GROUP_V2,
+                    RequestCmd.TRANX_PROFILE, RequestCmd.XLOG_READ_BY_TXID, RequestCmd.GET_TEXT_PACK,
+                    RequestCmd.OBJECT_LIST_LOAD_DATE, RequestCmd.GET_XML_COUNTER, RequestCmd.COUNTER_PAST_TIME,
+                    RequestCmd.SERVER_ENV, RequestCmd.SERVER_TIME,
+                ),
+            )
             val session = input.readLong()
-            val request = if (command in setOf(RequestCmd.GET_XML_COUNTER, RequestCmd.SERVER_ENV,
-                    RequestCmd.SERVER_TIME)) null else input.readMapPack()
+            val request = if (command in setOf(
+                    RequestCmd.GET_XML_COUNTER,
+                    RequestCmd.SERVER_ENV,
+                    RequestCmd.SERVER_TIME,
+                )
+            ) {
+                null
+            } else {
+                input.readMapPack()
+            }
             if (command == commandToPause && ++matches == occurrence) {
                 entered.countDown()
                 check(released.await(15, TimeUnit.SECONDS)) { "Recovery boundary was not released" }
@@ -88,8 +114,9 @@ internal class RecoveryProxy(
                 while (true) {
                     val flag = targetInput.readByte()
                     output.writeByte(flag.toInt())
-                    if (flag == TcpFlag.HasNEXT) output.writePack(targetInput.readPack())
-                    else {
+                    if (flag == TcpFlag.HasNEXT) {
+                        output.writePack(targetInput.readPack())
+                    } else {
                         check(flag == TcpFlag.NoNEXT || flag == TcpFlag.INVALID_SESSION)
                         break
                     }
@@ -107,6 +134,10 @@ internal class RecoveryProxy(
         release()
         client?.close()
         upstream?.close()
-        try { future.get(25, TimeUnit.SECONDS) } finally { executor.shutdownNow() }
+        try {
+            future.get(25, TimeUnit.SECONDS)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 }

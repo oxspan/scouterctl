@@ -1,16 +1,15 @@
 package dev.scouterctl.adapters.files
 
 import dev.scouterctl.core.*
-
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.nio.file.Path
 import java.nio.file.AccessDeniedException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.FileSystemException
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.NoSuchFileException
+import java.nio.file.Path
 
 internal inline fun <T> fileOperation(checkpointDirectory: Path? = null, block: () -> T): T = try {
     block()
@@ -25,8 +24,11 @@ internal inline fun <T> fileOperation(checkpointDirectory: Path? = null, block: 
         is FileSystemException -> "FileSystemException"
         else -> "IOException"
     }
-    val hint = if (checkpointDirectory != null && Files.isRegularFile(checkpointDirectory.resolve("manifest.json"), NOFOLLOW_LINKS))
-        ". After resolving the file error, retry the same capture with --resume" else ""
+    val hint = if (checkpointDirectory != null && Files.isRegularFile(checkpointDirectory.resolve("manifest.json"), NOFOLLOW_LINKS)) {
+        ". After resolving the file error, retry the same capture with --resume"
+    } else {
+        ""
+    }
     throw OperationFailure(ErrorCode.IO_ERROR, "Local file I/O failed ($category); check the path, permissions and available disk space$hint")
 } catch (_: IllegalArgumentException) {
     throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest")

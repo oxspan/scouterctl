@@ -1,7 +1,6 @@
 package dev.scouterctl.application
 
 import dev.scouterctl.core.*
-
 import java.util.PriorityQueue
 
 fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText: Boolean): EvidenceSearch {
@@ -27,28 +26,38 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
     var maxElapsed: Int? = null
     store.forEachRecord(manifest) { record ->
         val row = record.xlog
-        val service = if (names == null) record.profile?.transaction?.service
-            else DictionaryText(row.serviceHash, names[row.serviceHash])
+        val service = if (names == null) {
+            record.profile?.transaction?.service
+        } else {
+            DictionaryText(row.serviceHash, names[row.serviceHash])
+        }
         captured++
         if (row.errorHash != 0) errors++
         if (record.profileStatus == ProfileAvailability.UNAVAILABLE) unavailable++
         if (service?.text == null) unknownNames++
         if (row.elapsed >= filter.minElapsedMs && (!filter.errorsOnly || row.errorHash != 0) &&
             (filter.serviceHash == null || row.serviceHash == filter.serviceHash) &&
-            (filter.serviceName == null || service?.text == filter.serviceName)) {
+            (filter.serviceName == null || service?.text == filter.serviceName)
+        ) {
             matched++
             if (row.errorHash != 0) matchedErrors++
             elapsedTotal += row.elapsed.toLong()
             maxElapsed = maxOf(maxElapsed ?: row.elapsed, row.elapsed)
             val candidate = SearchRecord(row, record.profileStatus, if (includeText) service else null)
-            if (selected.size < filter.limit) selected.add(candidate)
-            else if (order.compare(candidate, selected.peek()) < 0) { selected.poll(); selected.add(candidate) }
+            if (selected.size < filter.limit) {
+                selected.add(candidate)
+            } else if (order.compare(candidate, selected.peek()) < 0) {
+                selected.poll()
+                selected.add(candidate)
+            }
         }
     }
-    return EvidenceSearch(manifest.source, manifest.query, filter, manifest.executionComplete, manifest.lastFailure,
+    return EvidenceSearch(
+        manifest.source, manifest.query, filter, manifest.executionComplete, manifest.lastFailure,
         manifest.textIncluded, includeText, manifest.upstreamCoverage, manifest.sampling,
         EvidenceSummary(captured, errors, unavailable, unknownNames, matched, matchedErrors, elapsedTotal, maxElapsed),
-        selected.sortedWith(order), matched > selected.size)
+        selected.sortedWith(order), matched > selected.size,
+    )
 }
 
 // A later page can invalidate a name used by an earlier match. Resolve before filtering or ranking.
@@ -60,8 +69,11 @@ private fun resolveServiceNames(store: EvidenceRepository, manifest: EvidenceMan
             val hash = record.xlog.serviceHash
             if (!seen.add(hash) && record.serviceName == null) continue
             val name = record.serviceName?.takeUnless { it.isBlank() }
-            if (hash !in names) names[hash] = name
-            else if (names[hash] != name) names[hash] = null
+            if (hash !in names) {
+                names[hash] = name
+            } else if (names[hash] != name) {
+                names[hash] = null
+            }
         }
     }
     return names

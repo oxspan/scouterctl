@@ -1,8 +1,8 @@
 package dev.scouterctl.adapters.collector
 
-import dev.scouterctl.core.*
 import dev.scouterctl.application.agentSettingValueIsVisible
 import dev.scouterctl.application.agentTextSettingValueIsVisible
+import dev.scouterctl.core.*
 import scouter.lang.pack.MapPack
 import scouter.lang.pack.ObjectPack
 import scouter.lang.pack.Pack
@@ -25,8 +25,19 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
         val javaVersion = text("java.version")
             ?: return AgentStatus(agent, AgentJvmAvailability.UNAVAILABLE, null)
         if (javaVersion.isBlank()) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Invalid Agent Java version")
-        return AgentStatus(agent, AgentJvmAvailability.AVAILABLE, AgentJvm(javaVersion, text("java.runtime.version"),
-            text("java.vm.name"), text("java.vm.version"), text("java.vendor"), text("os.name"), text("os.arch")))
+        return AgentStatus(
+            agent,
+            AgentJvmAvailability.AVAILABLE,
+            AgentJvm(
+                javaVersion,
+                text("java.runtime.version"),
+                text("java.vm.name"),
+                text("java.vm.version"),
+                text("java.vendor"),
+                text("os.name"),
+                text("os.arch"),
+            ),
+        )
     }
 
     fun settings(objHash: Int): AgentConfiguration {
@@ -39,14 +50,25 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
 
     fun activeRequests(objHash: Int, includeText: Boolean): ActiveRequests {
         val target = diagnosticAgent(objHash)
-        return decodeActiveRequests(target, exchange(RequestCmd.OBJECT_ACTIVE_SERVICE_LIST,
-            MapPack().apply { put("objHash", objHash.toLong()) }), includeText)
+        return decodeActiveRequests(
+            target,
+            exchange(
+                RequestCmd.OBJECT_ACTIVE_SERVICE_LIST,
+                MapPack().apply { put("objHash", objHash.toLong()) },
+            ),
+            includeText,
+        )
     }
 
     fun threadDump(objHash: Int): AgentThreadDump {
         val target = diagnosticAgent(objHash)
-        return decodeThreadDump(target, exchange(RequestCmd.OBJECT_THREAD_DUMP,
-            MapPack().apply { put("objHash", objHash.toLong()) }))
+        return decodeThreadDump(
+            target,
+            exchange(
+                RequestCmd.OBJECT_THREAD_DUMP,
+                MapPack().apply { put("objHash", objHash.toLong()) },
+            ),
+        )
     }
 
     private fun diagnosticAgent(objHash: Int): AgentIdentity {

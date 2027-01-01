@@ -1,8 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
 import dev.scouterctl.adapters.serialization.*
-
+import dev.scouterctl.core.*
 import kotlinx.serialization.json.*
 import scouter.util.HashUtil
 import java.nio.file.Files
@@ -14,8 +13,14 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
             .map { json.parseToJsonElement(it).jsonObject }
             .filter { it["type"]?.jsonPrimitive?.content == "record" }
             .map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
-        val counts = mapOf("/poc/ok<GET>" to 3, "/poc/sql<GET>" to 3, "/poc/app-error<GET>" to 3,
-            "/poc/sql-error<GET>" to 3, "/poc/slow-sql<GET>" to 3, "/error" to 6)
+        val counts = mapOf(
+            "/poc/ok<GET>" to 3,
+            "/poc/sql<GET>" to 3,
+            "/poc/app-error<GET>" to 3,
+            "/poc/sql-error<GET>" to 3,
+            "/poc/slow-sql<GET>" to 3,
+            "/error" to 6,
+        )
         val summary = summarize("errors", listOf("--include-text"))
         check(summary.basis == "captured-xlogs" && summary.capturedRecords == 21 && summary.capturedErrors == 6)
         check(summary.totalServices == 6 && summary.unavailableProfiles == 0 && summary.unknownServiceNames == 0)
@@ -36,8 +41,17 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
             check(actual.slowest.txid in rows.filter { it.elapsed == actual.maxElapsedMs }.map { it.txid })
             if (name == "/poc/slow-sql<GET>") check(actual.averageElapsedMs >= 300)
             listOfNotNull(actual.slowest, actual.slowestError).forEach { representative ->
-                val result = runOfflineCli(work, listOf("inspect", "--directory", directory.toString(),
-                    "--txid", representative.txid, "--include-text"))
+                val result = runOfflineCli(
+                    work,
+                    listOf(
+                        "inspect",
+                        "--directory",
+                        directory.toString(),
+                        "--txid",
+                        representative.txid,
+                        "--include-text",
+                    ),
+                )
                 check(result.exit == 0 && result.stderr.isEmpty())
                 val inspection = json.decodeFromJsonElement<InspectionDto>(result.data()).toModel()
                 check(inspection.record.xlog.serviceHash == hash && inspection.record.profile != null)
@@ -54,12 +68,22 @@ internal class SpringSummaryCheck(private val work: Path, private val directory:
         val structural = summarize("errors", emptyList())
         check(structural.services.all { it.serviceName == null } && !structural.textIncluded)
         check(details == 8)
-        Files.writeString(work.resolve("service-summary-checks.json"), buildJsonObject {
-            put("collectorStopped", true); put("credentialsProvided", false); put("summaries", 5)
-            put("services", 6); put("capturedXLogs", 21); put("httpRequests", 15)
-            put("errorDispatchXLogs", 6); put("errors", 6); put("representativeDetailChecks", details)
-            put("countsMatchHttpScenarios", true); put("durationsMatchOnlineXLogs", true)
-        }.toString())
+        Files.writeString(
+            work.resolve("service-summary-checks.json"),
+            buildJsonObject {
+                put("collectorStopped", true)
+                put("credentialsProvided", false)
+                put("summaries", 5)
+                put("services", 6)
+                put("capturedXLogs", 21)
+                put("httpRequests", 15)
+                put("errorDispatchXLogs", 6)
+                put("errors", 6)
+                put("representativeDetailChecks", details)
+                put("countsMatchHttpScenarios", true)
+                put("durationsMatchOnlineXLogs", true)
+            }.toString(),
+        )
         println("PASS: 6 service aggregates match HTTP scenarios and online durations; 5 summaries and 8 representative inspections")
     }
 
