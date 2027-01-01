@@ -1,7 +1,6 @@
 package dev.scouterctl
 
 import com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE
-import dev.scouterctl.adapters.files.CaptureStore
 import dev.scouterctl.adapters.files.EvidenceStore
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.OperationFailure
@@ -50,17 +49,9 @@ class CaptureWriteTest : FunSpec({
             val partial = directory.resolve("manifest.json.partial")
             val before = Files.readString(manifest)
             Files.writeString(partial, "prior partial")
-            val save: () -> Unit = if (includeProfiles) {
-                val store = EvidenceStore(directory)
-                val next = store.load().copy(executionComplete = false)
-                val write = { store.save(next) }
-                write
-            } else {
-                val store = CaptureStore(directory)
-                val next = store.load().copy(executionComplete = false)
-                val write = { store.save(next) }
-                write
-            }
+            val store = EvidenceStore(directory)
+            val current = if (includeProfiles) store.load() else store.loadTransactions()
+            val save = { store.save(current.copy(executionComplete = false)) }
             val checkFailure = {
                 val failure = shouldThrow<OperationFailure> { save() }
                 failure.code shouldBe ErrorCode.IO_ERROR

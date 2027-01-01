@@ -9,7 +9,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 class CaptureCompatibilityTest : FunSpec({
-    test("new profile capture declares v5 and refusing legacy resume leaves every file unchanged") {
+    test("new profile capture uses options and refusing legacy resume leaves every file unchanged") {
         val work = tempdir().toPath()
         val directory = work.resolve("capture")
         WireFixture().use { server ->
@@ -18,12 +18,12 @@ class CaptureCompatibilityTest : FunSpec({
             cli.run(server, args).exit shouldBe 8
             val store = EvidenceStore(directory)
             val manifest = store.load()
-            manifest.schemaVersion shouldBe "scouterctl.capture/v5"
-            store.save(manifest.copy(schemaVersion = "scouterctl.capture/v2"))
+            manifest.mode shouldBe dev.scouterctl.core.CaptureMode.PROFILES
+            store.save(manifest.copy(legacyProfiles = dev.scouterctl.core.LegacyProfiles.READ_ONLY))
             val before = captureBytes(directory)
             val result = cli.run(server, args + "--resume")
             result.exit shouldBe 2
-            result.output shouldContain "Resume requires a v3 or v5 profile capture"
+            result.output shouldContain "This profile capture is read-only"
             captureBytes(directory) shouldBe before
         }
     }

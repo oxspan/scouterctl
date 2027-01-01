@@ -78,7 +78,7 @@ private fun layer(name: String): String? = when {
 }
 
 private val storedDocuments = setOf(
-    "CaptureManifestDto", "EvidenceManifestDto", "CounterCaptureManifestDto", "ContextConfigDto",
+    "BundleDto", "BundleOptionsDto", "CheckpointDto", "CaptureManifestDto", "EvidenceManifestDto", "CounterCaptureManifestDto", "ContextConfigDto",
     "PageFileDto", "EvidencePageDto", "CounterChunkDto", "CounterChunkFileDto", "CounterExportQueryDto", "SavedConnectionDto",
 )
 

@@ -69,17 +69,24 @@ class OnlineCommands(
 
     private fun capture(source: ObservationSource, endpoint: Endpoint, request: OnlineRequest.Capture,
         timezoneCheck: QueryTimezoneCheck?): Int {
-        return if (request.includeProfiles || request.includeServiceNames) {
-            val manifest = CaptureCancellation().use { cancellation ->
-                val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}",
-                    request.includeText, request.maxTotalPages, cancellation::cancelled, request.includeServiceNames)
-                captureEvidence(source, request.query, options, evidence(request.directory))
-            }
-            output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
-        } else {
-            val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}", request.includeText)
-            val manifest = capture(source, request.query, options, captures(request.directory))
-            output.result(json.encodeToJsonElement(manifest.toResponse()), manifest.executionComplete, xlogCapture = true, timezoneCheck = timezoneCheck)
+        val mode = when {
+            request.includeProfiles -> CaptureMode.PROFILES
+            request.includeServiceNames -> CaptureMode.SERVICE_NAMES
+            else -> CaptureMode.TRANSACTIONS
         }
+        val manifest = CaptureCancellation().use { cancellation ->
+            val options = CaptureOptions(request.resume, request.maxPages, "${endpoint.host}:${endpoint.port}",
+                request.includeText, request.maxTotalPages, cancellation::cancelled, mode)
+            if (request.resume && mode == CaptureMode.TRANSACTIONS) {
+                resumeLegacyCapture(source, request.query, options, captures(request.directory))?.let { legacy ->
+                    return output.result(json.encodeToJsonElement(legacy.toResponse()), legacy.executionComplete,
+                        xlogCapture = true, timezoneCheck = timezoneCheck)
+                }
+            }
+            captureEvidence(source, request.query, options, evidence(request.directory))
+        }
+        val data = if (mode == CaptureMode.TRANSACTIONS) json.encodeToJsonElement(manifest.toTransactionResponse())
+            else json.encodeToJsonElement(manifest.toResponse())
+        return output.result(data, manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
     }
 }

@@ -17,8 +17,14 @@ internal data class CaptureResponse(
 )
 
 internal fun CaptureManifest.toResponse() = CaptureResponse(
-    schemaVersion, source.toDto(), endpoint, query.toDto(), cursor.toDto(), executionComplete,
+    "scouterctl.capture/v1", source.toDto(), endpoint, query.toDto(), cursor.toDto(), executionComplete,
     upstreamCoverage, sampling, timezoneVerification, files.map { FileResponse(it.name, it.sha256, it.records) },
+)
+
+// The public result still has the released files/pages shape, independent of the on-disk bundle.
+internal fun EvidenceManifest.toTransactionResponse() = CaptureResponse(
+    "scouterctl.capture/v1", source.toDto(), endpoint, query.toDto(), cursor.toDto(), executionComplete,
+    upstreamCoverage, sampling, timezoneVerification, pages.map { FileResponse(it.name, it.sha256, it.records) },
 )
 
 @Serializable
@@ -35,7 +41,7 @@ internal data class EvidenceResponse(
 )
 
 internal fun EvidenceManifest.toResponse() = EvidenceResponse(
-    schemaVersion, source.toDto(), endpoint, query.toDto(), textIncluded, cursor.toDto(), executionComplete,
+    "scouterctl.capture/v3", source.toDto(), endpoint, query.toDto(), textIncluded, cursor.toDto(), executionComplete,
     pages.map { EvidencePageResponse(it.name, it.sha256, it.records, it.unavailableProfiles) },
     lastFailure?.toDto(), upstreamCoverage, sampling, timezoneVerification,
 )

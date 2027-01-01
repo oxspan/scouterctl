@@ -37,15 +37,15 @@ class XLogMetricsTest : FunSpec({
         val transactions = CaptureStore(work.resolve("transactions"))
         transactions.create()
         transactions.save(CaptureManifest(source = portSource, endpoint = "memory", query = portQuery))
-        val v1 = capture(source, portQuery, options, transactions)
-        v1.schemaVersion shouldBe "scouterctl.capture/v1"
+        val v1 = checkNotNull(resumeLegacyCapture(source, portQuery, options, transactions))
+        v1.toDto().schemaVersion shouldBe "scouterctl.capture/v1"
         val row = Files.readString(work.resolve("transactions").resolve(v1.files.single().name))
         json.decodeFromString<XLogRecordDto>(row).toModel().metrics shouldBe null
         val profiles = EvidenceStore(work.resolve("profiles"))
         profiles.create()
-        profiles.save(EvidenceManifest(source = portSource, endpoint = "memory", query = portQuery, textIncluded = false))
+        profiles.save(EvidenceManifest(legacyProfiles = LegacyProfiles.RESUMABLE, source = portSource, endpoint = "memory", query = portQuery, textIncluded = false))
         val v3 = captureEvidence(source, portQuery, options, profiles)
-        v3.schemaVersion shouldBe "scouterctl.capture/v3"
+        v3.toLegacyDto().schemaVersion shouldBe "scouterctl.capture/v3"
         profiles.readPage(v3, 0).single().xlog.metrics shouldBe null
         val profile = Files.readString(work.resolve("profiles").resolve(v3.pages.single().name))
         for (field in fields) {
@@ -64,15 +64,10 @@ class XLogMetricsTest : FunSpec({
             WireFixture().use { server ->
                 cli.run(server, args).exit shouldBe 8
                 cli.run(server, args + "--resume").exit shouldBe 0
-                val rows = if (profiles) {
-                    val store = EvidenceStore(dir)
-                    val manifest = store.load()
-                    manifest.pages.indices.flatMap { store.readPage(manifest, it) }
-                        .map { json.encodeToJsonElement(it.xlog.toDto()).jsonObject }
-                } else {
-                    val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(dir.resolve("manifest.json")))
-                    manifest.files.flatMap { Files.readAllLines(dir.resolve(it.name)) }.map { json.parseToJsonElement(it).jsonObject }
-                }
+                val store = EvidenceStore(dir)
+                val manifest = if (profiles) store.load() else store.loadTransactions()
+                val rows = manifest.pages.flatMap { Files.readAllLines(dir.resolve(it.name)) }
+                    .map { json.parseToJsonElement(it).jsonObject.getValue("xlog").jsonObject }
                 rows.size shouldBe 3
                 verify(rows.first(), 7)
                 verify(rows.last(), 0)

@@ -1,5 +1,7 @@
 package dev.scouterctl
 
+import dev.scouterctl.adapters.files.EvidenceStore
+
 import dev.scouterctl.core.*
 import dev.scouterctl.bootstrap.BuildInfo
 import dev.scouterctl.adapters.collector.CollectorSource
@@ -114,9 +116,9 @@ fun main(args: Array<String>) {
         val captureArgs = listOf("capture", "--directory", work.resolve("capture").toString(), "--max-pages", "1") + window
         cli("capture-first", captureArgs, 8)
         cli("capture-resume", captureArgs + "--resume", 0)
-        val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(work.resolve("capture/manifest.json"))).toModel()
-        val capturedIds = manifest.files.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
-            .map { json.decodeFromString<XLogRecordDto>(it).toModel().txid }
+        val manifest = EvidenceStore(work.resolve("capture")).loadTransactions()
+        val capturedIds = manifest.pages.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
+            .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog.txid }
         check(capturedIds == ids)
         val referenceOutput = work.resolve("reference.txt")
         val probe = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), "dev.scouterctl.ReferenceProbe",

@@ -158,7 +158,7 @@ scouterctl doctor --host 127.0.0.1 --port 6100 --user observer --no-input
 
 `xlog search`와 새 캡처에는 SQL 실행 횟수(`sqlCount`), API 호출 횟수(`apicallCount`), SQL 실행 시간(`sqlTime`), API 호출 시간(`apicallTime`), CPU 사용 시간(`cpu`)이 포함됩니다. 시간 단위는 밀리초입니다. 각 구간이 겹칠 수 있어 합계가 전체 경과 시간과 다를 수 있습니다. 수집값이 0이면 그대로 표시하며, 환경에 따라 미측정과 실제 0을 구분할 수 없습니다.
 
-새 캡처는 기본 v4, 프로파일 포함 시 v5로 저장합니다. 기존 v1과 v3를 재개하면 지표를 추가하지 않고 원래 형식을 유지합니다. 지표가 필요하면 새 디렉터리에서 수집하세요.
+새 XLog 캡처는 버전 필드 없이 수집 옵션과 체크포인트를 같은 구조로 저장합니다. CLI 1.2.0 이하에서는 새 캡처를 읽을 수 없습니다. 기존 v1과 v3를 재개하면 지표를 추가하지 않고 원래 형식을 유지합니다. 지표가 필요하면 새 디렉터리에서 수집하세요.
 
 ## 프로파일 없이 서비스명으로 검색하기
 
@@ -168,6 +168,6 @@ scouterctl capture --date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T0
 scouterctl inspect search --directory endpoints --include-text --service-name '/fixture<GET>'
 ```
 
-서비스명에는 내부 경로나 민감한 값이 포함될 수 있어 기본적으로 저장하지 않습니다. `--include-service-names`를 지정하면 프로파일과 SQL·오류 본문을 요청하지 않고 서비스명만 추가로 조회해 v6 형식으로 저장합니다. 수집할 때는 `--include-profiles`, `--include-text`와 함께 쓸 수 없습니다. 재개할 때는 같은 명령에 `--resume`을 추가하세요.
+서비스명에는 내부 경로나 민감한 값이 포함될 수 있어 기본적으로 저장하지 않습니다. `--include-service-names`를 지정하면 프로파일과 SQL·오류 본문을 요청하지 않고 서비스명만 추가로 조회해 저장합니다. 수집할 때는 `--include-profiles`, `--include-text`와 함께 쓸 수 없습니다. 재개할 때는 같은 명령에 `--resume`을 추가하세요.
 
 오프라인에서 이름을 표시하거나 정확히 일치하는 이름으로 찾을 때는 `inspect search`에 `--include-text`를 지정하세요. 이름이 누락되거나 같은 해시에 여러 이름이 있으면 이름으로 검색되지 않습니다. 이때는 `--service-hash`로 찾을 수 있습니다.

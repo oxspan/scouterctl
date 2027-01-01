@@ -27,7 +27,7 @@ fun PageFile.toDto(): PageFileDto = PageFileDto(name, sha256, records)
 fun PageFileDto.toModel(): PageFile = PageFile(name, sha256, records)
 
 fun CaptureManifest.toDto(): CaptureManifestDto = CaptureManifestDto(
-    schemaVersion,
+    "scouterctl.capture/v1",
     source.toDto(),
     endpoint,
     query.toDto(),
@@ -40,7 +40,6 @@ fun CaptureManifest.toDto(): CaptureManifestDto = CaptureManifestDto(
 )
 
 fun CaptureManifestDto.toModel(): CaptureManifest = CaptureManifest(
-    schemaVersion,
     source.toModel(),
     endpoint,
     query.toModel(),

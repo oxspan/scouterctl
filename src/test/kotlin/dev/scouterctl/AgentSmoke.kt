@@ -1,5 +1,7 @@
 package dev.scouterctl
 
+import dev.scouterctl.adapters.files.EvidenceStore
+
 import dev.scouterctl.core.*
 import dev.scouterctl.bootstrap.BuildInfo
 import dev.scouterctl.adapters.collector.CollectorSource
@@ -212,9 +214,9 @@ fun main(args: Array<String>) {
             val captureArgs = listOf("capture", "--directory", work.resolve("capture").toString()) + window
             cli.run("capture-first", captureArgs + listOf("--max-pages", "2"), 8)
             cli.run("capture-resume", captureArgs + listOf("--resume", "--max-pages", "40"))
-            val manifest = json.decodeFromString<CaptureManifestDto>(Files.readString(work.resolve("capture/manifest.json"))).toModel()
-            val captured = manifest.files.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
-                .map { json.decodeFromString<XLogRecordDto>(it).toModel() }
+            val manifest = EvidenceStore(work.resolve("capture")).loadTransactions()
+            val captured = manifest.pages.flatMap { Files.readAllLines(work.resolve("capture").resolve(it.name)) }
+                .map { json.decodeFromString<EvidenceRecordDto>(it).toModel().xlog }
             check(manifest.executionComplete && captured == rows)
             AgentCli(work, port, "invalid-fixture-password").run("wrong-password", listOf("doctor"), 3)
             val files = Files.list(work).use { paths -> paths.filter { it.toString().endsWith(".jsonl") }.toList() }
@@ -222,7 +224,7 @@ fun main(args: Array<String>) {
                 .none { Files.readString(file).contains(it) } })
             Files.writeString(work.resolve("summary.json"), buildJsonObject {
                 put("requests", 36); put("uniqueXLogs", rows.size); put("captured", captured.size)
-                put("pages", manifest.files.size); put("errors", rows.count { it.errorHash != 0 })
+                put("pages", manifest.pages.size); put("errors", rows.count { it.errorHash != 0 })
                 put("methodAndJdbcProfiles", true); put("credentialsAndBindExcluded", true)
                 put("receivedAfterHttpCompletion", rows.count { it.endTime >= httpCompletedAt })
                 put("halfOpenBoundaryRecords", boundaryRows.size); put("emptyQueryComplete", true)
