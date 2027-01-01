@@ -14,7 +14,11 @@ private const val MISSING_PARENT = "Capture parent directory does not exist. Cre
 
 internal fun createCaptureDirectory(directory: Path): Unit = fileOperation {
     directory.toAbsolutePath().parent?.let { parent ->
-        requireDirectory(parent, MISSING_PARENT, "Capture parent path is not a directory. Choose an existing parent directory.")
+        requireDirectory(
+            parent,
+            MISSING_PARENT,
+            "Capture parent path is not a directory. Choose an existing parent directory.",
+        )
     }
 
     try {
@@ -40,12 +44,14 @@ private fun requireDirectory(path: Path, missing: String, invalid: String) {
         Files.readAttributes(path, BasicFileAttributes::class.java)
     } catch (_: NoSuchFileException) {
         path.toAbsolutePath().parent?.let { requireDirectory(it, missing, invalid) }
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, missing)
+        directoryError(missing)
     } catch (_: NotDirectoryException) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, invalid)
+        directoryError(invalid)
     } catch (error: FileSystemException) {
         path.toAbsolutePath().parent?.let { requireDirectory(it, missing, invalid) }
         throw error
     }
-    if (!attributes.isDirectory) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, invalid)
+    if (!attributes.isDirectory) directoryError(invalid)
 }
+
+private fun directoryError(message: String): Nothing = throw OperationFailure(ErrorCode.INVALID_ARGUMENT, message)

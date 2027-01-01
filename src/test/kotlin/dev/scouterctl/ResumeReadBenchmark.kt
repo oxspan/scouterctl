@@ -77,7 +77,10 @@ fun main(args: Array<String>) {
             samples += ResumeReadSample(
                 pageSize, index + 1, pages.size, pages.sumOf { it.records },
                 sizes.values.sum(), sizes.keys.sumOf { measurement.bytes[it] ?: 0 }, reads,
-                fixture.firstPageNanos?.minus(started), measurement.elapsedNanos, added, profiles, result.executionComplete,
+                fixture.firstPageNanos?.minus(
+                    started,
+                ),
+                measurement.elapsedNanos, added, profiles, result.executionComplete,
             )
             Files.move(directory.resolve("reads.jfr"), root.resolve("reads-$pageSize-${index + 1}.jfr"))
             previous = result
@@ -85,6 +88,25 @@ fun main(args: Array<String>) {
         check(fixture.profileRequests == 120 * pageSize)
         store.validate(checkNotNull(previous))
     }
+    writeReport(root, samples)
+}
+
+private class ResumeBenchmarkFixture(pageSize: Int) {
+    val query = portQuery.copy(to = portQuery.from + 3_600_000, pageSize = pageSize)
+    var profileRequests = 0
+    var firstPageNanos: Long? = null
+    val source = MemorySource({ cursor ->
+        if (firstPageNanos == null) firstPageNanos = System.nanoTime()
+        val first = cursor.txid.toLong() + 1
+        val last = first + pageSize - 1
+        XLogPage((first..last).map { portRow(it) }, Cursor(query.from + last, last.toString()), last < 120L * pageSize)
+    }, { id ->
+        profileRequests++
+        ProfileRecord(id.toString(), List(20) { order -> ProfileStep("sql", order, SqlProfile(123, 1, 0)) })
+    })
+}
+
+private fun writeReport(root: Path, samples: List<ResumeReadSample>) {
     val classes = listOf("application/EvidenceCaptureKt", "adapters/files/EvidenceStore").associateWith { name ->
         val bytes = checkNotNull(EvidenceStore::class.java.getResourceAsStream("/dev/scouterctl/$name.class"))
             .use { it.readAllBytes() }
@@ -101,19 +123,4 @@ fun main(args: Array<String>) {
     )
     Files.writeString(root.resolve("report.json"), json.encodeToString(report))
     println("Recorded ${samples.size} capture invocations in ${root.resolve("report.json")}")
-}
-
-private class ResumeBenchmarkFixture(pageSize: Int) {
-    val query = portQuery.copy(to = portQuery.from + 3_600_000, pageSize = pageSize)
-    var profileRequests = 0
-    var firstPageNanos: Long? = null
-    val source = MemorySource({ cursor ->
-        if (firstPageNanos == null) firstPageNanos = System.nanoTime()
-        val first = cursor.txid.toLong() + 1
-        val last = first + pageSize - 1
-        XLogPage((first..last).map { portRow(it) }, Cursor(query.from + last, last.toString()), last < 120L * pageSize)
-    }, { id ->
-        profileRequests++
-        ProfileRecord(id.toString(), List(20) { order -> ProfileStep("sql", order, SqlProfile(123, 1, 0)) })
-    })
 }

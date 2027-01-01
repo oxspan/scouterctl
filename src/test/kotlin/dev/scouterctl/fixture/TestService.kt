@@ -63,19 +63,21 @@ class TestService {
                 "released:$result"
             }
 
-            "/poc/error" -> throw IllegalStateException("fixture-error-marker")
+            "/poc/error" -> error("fixture-error-marker")
 
-            "/poc/sql" -> DriverManager.getConnection("jdbc:h2:mem:poc;DB_CLOSE_DELAY=-1").use { connection ->
-                connection.prepareStatement("select ? as marker").use { statement ->
-                    statement.setString(1, "private-bind-marker")
-                    statement.executeQuery().use { rows ->
-                        check(rows.next())
-                        "sql:${rows.getString(1).length}"
-                    }
-                }
+            "/poc/sql" -> sql()
+
+            else -> error("unknown test route")
+        }
+    }
+
+    private fun sql(): String = DriverManager.getConnection("jdbc:h2:mem:poc;DB_CLOSE_DELAY=-1").use { connection ->
+        connection.prepareStatement("select ? as marker").use { statement ->
+            statement.setString(1, "private-bind-marker")
+            statement.executeQuery().use { rows ->
+                check(rows.next())
+                "sql:${rows.getString(1).length}"
             }
-
-            else -> throw IllegalStateException("unknown test route")
         }
     }
 }

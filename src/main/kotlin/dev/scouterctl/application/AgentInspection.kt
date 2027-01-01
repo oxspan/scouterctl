@@ -14,7 +14,8 @@ private val visibleAgentTextSettings = setOf("net_collector_ip", "obj_name", "ob
 
 fun agentTextSettingValueIsVisible(key: String): Boolean = key in visibleAgentTextSettings
 
-fun agentSettingValueIsVisible(key: String): Boolean = key in visibleAgentSettings || agentTextSettingValueIsVisible(key)
+fun agentSettingValueIsVisible(key: String): Boolean =
+    key in visibleAgentSettings || agentTextSettingValueIsVisible(key)
 
 fun agentSettings(source: ObservationSource, objHash: Int, key: String?): AgentConfiguration {
     val configuration = source.agentSettings(objHash)

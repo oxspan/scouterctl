@@ -5,20 +5,36 @@ import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.EvidenceManifest
 import dev.scouterctl.core.EvidenceRecord
 import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.MAX_CAPTURE_PAGES
+import dev.scouterctl.core.MAX_PROFILE_PAGE_SIZE
 import dev.scouterctl.core.OperationFailure
 import dev.scouterctl.core.ProfileAvailability
 import dev.scouterctl.core.Query
 import dev.scouterctl.core.UnexpectedFailure
 import dev.scouterctl.core.XLogRecord
 
-fun captureEvidence(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest {
+fun captureEvidence(
+    source: ObservationSource,
+    query: Query,
+    request: CaptureOptions,
+    store: EvidenceRepository,
+): EvidenceManifest {
     query.validate()
-    if (request.mode == CaptureMode.PROFILES && query.pageSize > 100) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Profile capture page-size must be 1..100")
+    if (request.mode == CaptureMode.PROFILES &&
+        query.pageSize > MAX_PROFILE_PAGE_SIZE
+    ) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Profile capture page-size must be 1..100")
+    }
     request.pageBudget()
     return store.withWriter(request.resume) { captureSession(source, query, request, store) }
 }
 
-private fun captureSession(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest {
+private fun captureSession(
+    source: ObservationSource,
+    query: Query,
+    request: CaptureOptions,
+    store: EvidenceRepository,
+): EvidenceManifest {
     val reader = EvidenceReader(source, query.date, request.includeText)
     val ids = mutableSetOf<String>()
     var manifest = openCapture(source, query, request, store)
@@ -33,27 +49,31 @@ private fun captureSession(source: ObservationSource, query: Query, request: Cap
         if (manifest.executionComplete) {
             manifest = manifest.copy(lastFailure = null)
             store.save(manifest)
-            return manifest
-        }
-        repeat(request.pageBudget()) {
-            checkCancellation(request)
-            if (manifest.pages.size >= 10000) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence capture limit of 10000 pages reached")
-            val page = source.page(query, manifest.cursor)
-            val records = reader.readPage(page.records, manifest, request, ids)
-            checkCancellation(request)
-            val saved = store.writePage(manifest.pages.size, records)
-            manifest = manifest.copy(
-                pages = manifest.pages + saved,
-                cursor = page.cursor,
-                executionComplete = !page.hasMore,
-                lastFailure = null,
-            )
-            store.save(manifest)
-            if (!page.hasMore) return manifest
+        } else {
+            var remaining = request.pageBudget()
+            while (remaining-- > 0 && !manifest.executionComplete) {
+                checkCancellation(request)
+                requirePageCapacity(manifest)
+                val page = source.page(query, manifest.cursor)
+                val records = reader.readPage(page.records, manifest, request, ids)
+                checkCancellation(request)
+                val saved = store.writePage(manifest.pages.size, records)
+                manifest = manifest.copy(
+                    pages = manifest.pages + saved,
+                    cursor = page.cursor,
+                    executionComplete = !page.hasMore,
+                    lastFailure = null,
+                )
+                store.save(manifest)
+            }
         }
         return manifest
+    } catch (error: UnexpectedFailure) {
+        throw error
     } catch (error: OperationFailure) {
-        if (request.mode != CaptureMode.TRANSACTIONS && error !is UnexpectedFailure) store.save(manifest.copy(lastFailure = error.code))
+        if (request.mode != CaptureMode.TRANSACTIONS) {
+            store.save(manifest.copy(lastFailure = error.code))
+        }
         throw error
     }
 }
@@ -71,7 +91,11 @@ private fun openCapture(
             CaptureMode.PROFILES -> store.load()
             CaptureMode.SERVICE_NAMES -> store.loadForSearch()
         }
-        if (existing.mode != request.mode) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")
+        if (existing.mode !=
+            request.mode
+        ) {
+            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")
+        }
         if (existing.legacyProfiles == LegacyProfiles.READ_ONLY) {
             throw OperationFailure(
                 ErrorCode.INVALID_ARGUMENT,
@@ -81,7 +105,13 @@ private fun openCapture(
         validateResume(existing, source, query, request, storeText)
         existing
     } else {
-        EvidenceManifest(mode = request.mode, source = source.info, endpoint = request.endpoint, query = query, textIncluded = storeText)
+        EvidenceManifest(
+            mode = request.mode,
+            source = source.info,
+            endpoint = request.endpoint,
+            query = query,
+            textIncluded = storeText,
+        )
             .also(store::save)
     }
 }
@@ -126,10 +156,19 @@ private fun retryUnavailableProfiles(
 }
 
 private fun checkCancellation(request: CaptureOptions) {
-    if (request.cancelled()) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Capture cancelled; resume from the last committed checkpoint with --resume")
+    if (request.cancelled()) {
+        throw OperationFailure(
+            ErrorCode.PARTIAL_RESULT,
+            "Capture cancelled; resume from the last committed checkpoint with --resume",
+        )
+    }
 }
 
-private class EvidenceReader(private val source: ObservationSource, private val date: String, private val includeText: Boolean) {
+private class EvidenceReader(
+    private val source: ObservationSource,
+    private val date: String,
+    private val includeText: Boolean,
+) {
     fun readPage(
         rows: List<XLogRecord>,
         manifest: EvidenceManifest,
@@ -158,5 +197,11 @@ private class EvidenceReader(private val source: ObservationSource, private val 
     } catch (error: OperationFailure) {
         if (error.code != ErrorCode.NOT_FOUND) throw error
         EvidenceRecord(xlog, ProfileAvailability.UNAVAILABLE)
+    }
+}
+
+private fun requirePageCapacity(manifest: EvidenceManifest) {
+    if (manifest.pages.size >= MAX_CAPTURE_PAGES) {
+        throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence capture limit of 10000 pages reached")
     }
 }

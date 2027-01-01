@@ -6,6 +6,7 @@ import dev.scouterctl.bootstrap.BuildInfo
 import dev.scouterctl.core.Cursor
 import dev.scouterctl.core.Endpoint
 import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.ProfileRecord
 import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -24,23 +25,43 @@ import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-internal fun verifySpringRecovery(
-    work: Path,
-    port: Int,
-    password: String,
-    httpPort: Int,
-    window: List<String>,
-    expected: List<XLogRecord>,
-    stopCollector: () -> Unit,
-    restartCollector: () -> Unit,
+internal class SpringRecoveryCheck(
+    private val work: Path,
+    private val port: Int,
+    private val password: String,
+    private val httpPort: Int,
+    private val observation: SpringObservation,
 ) {
-    val query = window.toMutableList().apply { set(indexOf("--page-size") + 1, "2") }
-    val date = query[query.indexOf("--date") + 1]
-    val profiles = CollectorSource.connect(Endpoint("127.0.0.1", port, "poc", 1500), password, BuildInfo.version).use { source ->
-        expected.associate { it.txid to source.profile(date, it.txid.toLong()) }
+    private val expected = observation.rows
+
+    fun verify(stopCollector: () -> Unit, restartCollector: () -> Unit) {
+        val query = observation.window.toMutableList().apply { set(indexOf("--page-size") + 1, "2") }
+        val date = query[query.indexOf("--date") + 1]
+        val profiles = CollectorSource.connect(
+            Endpoint("127.0.0.1", port, "poc", 1500),
+            password,
+            BuildInfo.version,
+        ).use { source ->
+            expected.associate { it.txid to source.profile(date, it.txid.toLong()) }
+        }
+        val results = mutableListOf<JsonObject>()
+        for (withProfiles in listOf(false, true)) {
+            results += verifyRecovery(withProfiles, query, profiles, stopCollector, restartCollector)
+        }
+        Files.writeString(work.resolve("recovery-summary.json"), JsonArray(results).toString())
+        println(
+            "PASS: real Collector stop/restart, transaction/profile capture " +
+                "checkpoints, exact recovered IDs/profiles and idempotent resume",
+        )
     }
-    val results = mutableListOf<JsonObject>()
-    for (withProfiles in listOf(false, true)) {
+
+    private fun verifyRecovery(
+        withProfiles: Boolean,
+        query: List<String>,
+        profiles: Map<String, ProfileRecord>,
+        stopCollector: () -> Unit,
+        restartCollector: () -> Unit,
+    ): JsonObject {
         val label = if (withProfiles) "recovery-profiles" else "recovery-v1"
         val directory = work.resolve(label)
         val command = if (withProfiles) RequestCmd.TRANX_PROFILE else RequestCmd.TRANX_LOAD_TIME_GROUP_V2
@@ -58,14 +79,7 @@ internal fun verifySpringRecovery(
                 stopCollector()
                 val unavailable = AgentCli(work, port, password).run("$label-down", listOf("doctor"), 5).single()
                 check(unavailable["error"]!!.jsonObject["code"]!!.jsonPrimitive.content == "CONNECTION_FAILED")
-                // These requests are outside the frozen query and are not promised recoverable.
-                HttpClient.newHttpClient().use { http ->
-                    repeat(2) {
-                        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort/poc/ok"))
-                            .timeout(Duration.ofSeconds(5)).GET().build()
-                        check(http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200)
-                    }
-                }
+                sendOutageRequests()
                 proxy.release()
                 val error = interrupted.get(20, TimeUnit.SECONDS).single()
                 check(error["error"]!!.jsonObject["code"]!!.jsonPrimitive.content == "IO_ERROR")
@@ -75,21 +89,11 @@ internal fun verifySpringRecovery(
                 if (withProfiles) check(EvidenceStore(directory).load().lastFailure == ErrorCode.IO_ERROR)
                 restartCollector()
                 cli.run("$label-resumed", args + "--resume")
-                val completed = readRecoveryCapture(directory, withProfiles)
-                check(completed.complete)
-                check(completed.rows.size == expected.size)
-                check(completed.rows.map { it.txid }.toSet().size == expected.size)
-                check(completed.rows.associateBy { it.txid } == expected.associateBy { it.txid })
-                if (withProfiles) {
-                    val store = EvidenceStore(directory)
-                    val manifest = store.load()
-                    check(manifest.lastFailure == null && manifest.complete)
-                    store.forEachRecord(manifest) { check(it.profile == profiles[it.xlog.txid]) }
-                }
+                val completed = verifyCompletedCapture(directory, withProfiles, profiles)
                 val completeBytes = snapshotRecoveryFiles(directory)
                 cli.run("$label-repeat-resume", args + "--resume")
                 check(snapshotRecoveryFiles(directory) == completeBytes)
-                results += buildJsonObject {
+                return buildJsonObject {
                     put("includeProfiles", withProfiles)
                     put("checkpointRecords", 2)
                     put("recoveredRecords", completed.rows.size)
@@ -108,8 +112,36 @@ internal fun verifySpringRecovery(
             }
         }
     }
-    Files.writeString(work.resolve("recovery-summary.json"), JsonArray(results).toString())
-    println("PASS: real Collector stop/restart, transaction/profile capture checkpoints, exact recovered IDs/profiles and idempotent resume")
+
+    private fun verifyCompletedCapture(
+        directory: Path,
+        withProfiles: Boolean,
+        profiles: Map<String, ProfileRecord>,
+    ): RecoveryCapture {
+        val completed = readRecoveryCapture(directory, withProfiles)
+        check(completed.complete)
+        check(completed.rows.size == expected.size)
+        check(completed.rows.map { it.txid }.toSet().size == expected.size)
+        check(completed.rows.associateBy { it.txid } == expected.associateBy { it.txid })
+        if (withProfiles) {
+            val store = EvidenceStore(directory)
+            val manifest = store.load()
+            check(manifest.lastFailure == null && manifest.complete)
+            store.forEachRecord(manifest) { check(it.profile == profiles[it.xlog.txid]) }
+        }
+        return completed
+    }
+
+    private fun sendOutageRequests() {
+        // These requests are outside the frozen query and are not promised recoverable.
+        HttpClient.newHttpClient().use { http ->
+            repeat(2) {
+                val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$httpPort/poc/ok"))
+                    .timeout(Duration.ofSeconds(5)).GET().build()
+                check(http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode() == 200)
+            }
+        }
+    }
 }
 
 internal data class RecoveryCapture(val rows: List<XLogRecord>, val complete: Boolean, val cursor: Cursor)

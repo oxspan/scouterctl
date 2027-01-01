@@ -10,19 +10,19 @@ import dev.scouterctl.core.ServiceSort
 import dev.scouterctl.core.ServiceSummary
 import dev.scouterctl.core.ServiceSummaryOptions
 
+private const val MAX_SERVICES = 10000
+
 fun summarizeCapture(store: EvidenceRepository, options: ServiceSummaryOptions): ServiceSummary {
-    if (options.limit !in 1..1000) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")
+    if (options.limit !in 1..MAX_RESULT_LIMIT) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")
     val manifest = store.load()
-    if (options.includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
+    if (options.includeText &&
+        !manifest.textIncluded
+    ) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
+    }
     val groups = mutableMapOf<Int, ServiceAccumulator>()
     store.forEachRecord(manifest) { record ->
-        if (record.xlog.elapsed < 0) throw OperationFailure(ErrorCode.IO_ERROR, "Capture has a negative request duration")
-        val hash = record.xlog.serviceHash
-        val group = groups[hash] ?: run {
-            if (groups.size >= 10000) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Summary exceeds 10000 services; use a smaller capture")
-            ServiceAccumulator(hash).also { groups[hash] = it }
-        }
-        group.add(record)
+        groups.accumulate(record)
     }
     val all = groups.values.map { it.finish(options.includeText) }
     val order = when (options.sort) {
@@ -33,7 +33,10 @@ fun summarizeCapture(store: EvidenceRepository, options: ServiceSummaryOptions):
     return ServiceSummary(
         manifest.source, manifest.query, manifest.executionComplete, manifest.lastFailure,
         manifest.textIncluded, options.includeText, manifest.upstreamCoverage, manifest.sampling,
-        all.sumOf { it.requests }, all.sumOf { it.errors }, all.sumOf { it.unavailableProfiles }, all.sumOf { it.unknownServiceNames },
+        all.sumOf {
+            it.requests
+        },
+        all.sumOf { it.errors }, all.sumOf { it.unavailableProfiles }, all.sumOf { it.unknownServiceNames },
         all.size, options.limit, options.sort, all.sortedWith(order).take(options.limit), all.size > options.limit,
     )
 }
@@ -68,7 +71,11 @@ private class ServiceAccumulator(private val hash: Int) {
         }
         val candidate = RepresentativeRequest(row.txid, row.endTime, row.elapsed, record.profileStatus)
         if (slowest?.let { representativeOrder.compare(candidate, it) < 0 } != false) slowest = candidate
-        if (row.errorHash != 0 && slowestError?.let { representativeOrder.compare(candidate, it) < 0 } != false) slowestError = candidate
+        if (row.errorHash != 0 &&
+            slowestError?.let { representativeOrder.compare(candidate, it) < 0 } != false
+        ) {
+            slowestError = candidate
+        }
     }
 
     fun finish(includeText: Boolean): ServiceAggregate {
@@ -79,4 +86,25 @@ private class ServiceAccumulator(private val hash: Int) {
             longest.elapsedMs, unavailable, unknownNames, longest, slowestError,
         )
     }
+}
+
+private fun MutableMap<Int, ServiceAccumulator>.accumulate(record: EvidenceRecord) {
+    if (record.xlog.elapsed <
+        0
+    ) {
+        throw OperationFailure(ErrorCode.IO_ERROR, "Capture has a negative request duration")
+    }
+    val hash = record.xlog.serviceHash
+    val group = this[hash] ?: run {
+        if (size >=
+            MAX_SERVICES
+        ) {
+            throw OperationFailure(
+                ErrorCode.PARTIAL_RESULT,
+                "Summary exceeds 10000 services; use a smaller capture",
+            )
+        }
+        ServiceAccumulator(hash).also { this[hash] = it }
+    }
+    group.add(record)
 }

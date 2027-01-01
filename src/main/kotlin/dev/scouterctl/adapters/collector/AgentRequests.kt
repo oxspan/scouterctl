@@ -22,7 +22,14 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
         val agent = identity(objHash)
         if (!agent.alive) return AgentStatus(agent, AgentJvmAvailability.OFFLINE, null)
         val response = exchange(RequestCmd.OBJECT_ENV, MapPack().apply { put("objHash", objHash.toLong()) })
-        if (response.isEmpty()) return AgentStatus(agent, AgentJvmAvailability.UNAVAILABLE, null)
+        return if (response.isEmpty()) {
+            AgentStatus(agent, AgentJvmAvailability.UNAVAILABLE, null)
+        } else {
+            decodeStatus(agent, response)
+        }
+    }
+
+    private fun decodeStatus(agent: AgentIdentity, response: List<Pack>): AgentStatus {
         val pack = response.singleOrNull() as? MapPack
             ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected one Agent JVM response")
         fun text(key: String): String? {
@@ -53,7 +60,10 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
         if (!agent.alive) throw OperationFailure(ErrorCode.NOT_FOUND, "Agent is not alive")
         val response = exchange(RequestCmd.LIST_CONFIGURE_WAS, MapPack().apply { put("objHash", objHash.toLong()) })
         if (response.isEmpty()) throw OperationFailure(ErrorCode.NOT_FOUND, "Agent settings are unavailable")
-        return AgentConfiguration(agent, decodeRuntimeSettings(response, ::agentSettingValueIsVisible, ::agentTextSettingValueIsVisible))
+        return AgentConfiguration(
+            agent,
+            decodeRuntimeSettings(response, ::agentSettingValueIsVisible, ::agentTextSettingValueIsVisible),
+        )
     }
 
     fun activeRequests(objHash: Int, includeText: Boolean): ActiveRequests {
@@ -80,9 +90,18 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
     }
 
     private fun diagnosticAgent(objHash: Int): AgentIdentity {
-        if (objHash == 0) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Diagnostics require a nonzero --object-hash")
+        if (objHash ==
+            0
+        ) {
+            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Diagnostics require a nonzero --object-hash")
+        }
         return identity(objHash).also {
-            if (!it.alive) throw OperationFailure(ErrorCode.NOT_FOUND, "Agent is offline; live diagnostics are unavailable")
+            if (!it.alive) {
+                throw OperationFailure(
+                    ErrorCode.NOT_FOUND,
+                    "Agent is offline; live diagnostics are unavailable",
+                )
+            }
         }
     }
 
@@ -90,8 +109,18 @@ internal class AgentRequests(private val exchange: (String, MapPack?) -> List<Pa
         val agents = exchange(RequestCmd.OBJECT_LIST_REAL_TIME, null).map {
             it as? ObjectPack ?: throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Expected object pack")
         }.filter { it.objHash == objHash }
+        return uniqueIdentity(agents)
+    }
+
+    private fun uniqueIdentity(agents: List<ObjectPack>): AgentIdentity {
         if (agents.size > 1) throw OperationFailure(ErrorCode.PROTOCOL_ERROR, "Duplicate Agent identity")
         val agent = agents.singleOrNull() ?: throw OperationFailure(ErrorCode.NOT_FOUND, "Agent was not found")
-        return AgentIdentity(agent.objHash, agent.objName ?: "", agent.objType ?: "", agent.alive, agent.version ?: "unknown")
+        return AgentIdentity(
+            agent.objHash,
+            agent.objName ?: "",
+            agent.objType ?: "",
+            agent.alive,
+            agent.version ?: "unknown",
+        )
     }
 }

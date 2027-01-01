@@ -26,8 +26,10 @@ class CounterHistoryDecoderTest :
             "mismatched type count" to listOf(datedObjects(types = emptyList())),
             "excessive object count" to listOf(datedObjects(hashes = List(10001) { DecimalValue(42) })),
             "non-numeric hash" to listOf(datedObjects(hashes = listOf(TextValue("private-value")))),
-            "hash below signed 32-bit range" to listOf(datedObjects(hashes = listOf(DecimalValue(Int.MIN_VALUE.toLong() - 1)))),
-            "hash above signed 32-bit range" to listOf(datedObjects(hashes = listOf(DecimalValue(Int.MAX_VALUE.toLong() + 1)))),
+            "hash below signed 32-bit range" to
+                listOf(datedObjects(hashes = listOf(DecimalValue(Int.MIN_VALUE.toLong() - 1)))),
+            "hash above signed 32-bit range" to
+                listOf(datedObjects(hashes = listOf(DecimalValue(Int.MAX_VALUE.toLong() + 1)))),
             "non-text name" to listOf(datedObjects(names = listOf(DecimalValue(42)))),
             "non-text type" to listOf(datedObjects(types = listOf(DecimalValue(42)))),
         )
@@ -54,10 +56,13 @@ private fun datedObjects(
     names: List<Value>? = listOf(TextValue("/fixture")),
     types: List<Value>? = listOf(TextValue("java")),
 ): MapPack = MapPack().apply {
-    listOf("objHash" to hashes, "objName" to names, "objType" to types).forEach { (column, values) ->
-        if (values != null) {
-            val list = newList(column)
-            values.forEach { list.add(it) }
-        }
-    }
+    addColumn("objHash", hashes)
+    addColumn("objName", names)
+    addColumn("objType", types)
+}
+
+private fun MapPack.addColumn(column: String, values: List<Value>?) {
+    if (values == null) return
+    val list = newList(column)
+    values.forEach { list.add(it) }
 }

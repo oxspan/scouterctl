@@ -16,7 +16,11 @@ data class EvidenceFilterDto(
 )
 
 @Serializable
-data class SearchRecordDto(val xlog: XLogRecordDto, val profileStatus: ProfileAvailabilityDto, val service: DictionaryTextDto? = null)
+data class SearchRecordDto(
+    val xlog: XLogRecordDto,
+    val profileStatus: ProfileAvailabilityDto,
+    val service: DictionaryTextDto? = null,
+)
 
 @Serializable
 data class EvidenceSummaryDto(
@@ -47,9 +51,11 @@ data class EvidenceSearchDto(
     val order: String = "elapsed-desc,endTime-asc,txid-numeric-asc",
 )
 
-fun EvidenceFilter.toDto(): EvidenceFilterDto = EvidenceFilterDto(limit, minElapsedMs, errorsOnly, serviceHash, serviceName)
+fun EvidenceFilter.toDto(): EvidenceFilterDto =
+    EvidenceFilterDto(limit, minElapsedMs, errorsOnly, serviceHash, serviceName)
 
-fun EvidenceFilterDto.toModel(): EvidenceFilter = EvidenceFilter(limit, minElapsedMs, errorsOnly, serviceHash, serviceName)
+fun EvidenceFilterDto.toModel(): EvidenceFilter =
+    EvidenceFilter(limit, minElapsedMs, errorsOnly, serviceHash, serviceName)
 
 fun SearchRecord.toDto(): SearchRecordDto = SearchRecordDto(xlog.toDto(), profileStatus.toDto(), service?.toDto())
 

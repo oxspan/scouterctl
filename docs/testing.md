@@ -69,6 +69,15 @@ SCOUTER_COUNTER_RECOVERY=true ./gradlew counterHistorySmoke
 
 `JAVA8`, `SCOUTER_DIST` and `SCOUTER_SOURCE` refer to your Java 8 installation, extracted distribution and built Scouter source checkout. The legacy JDBC dependency is test-only and is excluded from the CLI package. Build/run Gradle with JDK 21.
 
+The live thread dump requires the Attach API in the service JVM. A standalone Java 8 JRE without `com.sun.tools.attach.VirtualMachine` can report `NOT_FOUND` even when active requests are visible. To run this check with a JDK 21 service and a matching Agent, keep the Collector overrides and run the following in a subshell.
+
+```bash
+(
+  unset SCOUTER_AGENT_JAR SCOUTER_SERVICE_JAVA SCOUTER_SERVICE_CLASSPATH
+  ./gradlew agentDiagnosticsSmoke -PscouterRoot="$SCOUTER_SOURCE"
+)
+```
+
 `agentDiagnosticsSmoke` holds one real instrumented HTTP request on a latch, observes the active request with and without names, finds the held request in a live thread dump, releases it and matches the same transaction ID in stored XLogs. It also checks empty snapshots, authentication, missing targets and unchanged Collector/account/Agent configuration. It enables self-attachment only for its isolated fixture JVM and stops its processes in `finally`. The printed evidence directory contains raw CLI JSON/stderr, `diagnostics-summary.json` and `teardown.json`. As with the other Agent checks, use `SCOUTER_COLLECTOR_*`, `SCOUTER_AGENT_JAR` and `SCOUTER_SERVICE_*` for a chosen distribution; the ordinary test suite uses protocol fixtures and cannot establish actual Agent/JVM support.
 
 The current Servlet fixture uses Spring Boot 4.2.1 and the embedded Tomcat version managed by its BOM. The Spring Boot 3 results in [supported versions](supported-versions.md) describe earlier Agent runs. Run the instrumented smoke checks before extending those claims to Boot 4.

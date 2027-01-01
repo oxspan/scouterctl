@@ -5,6 +5,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+internal const val MAX_PROFILE_PAGE_SIZE = 100
+internal const val MAX_CAPTURE_PAGES = 10000
+private const val MAX_PAGE_SIZE = 5000
+
 data class ServerInfo(
     val serverId: String,
     val version: String,
@@ -15,7 +19,13 @@ data class ServerInfo(
     val nativeTls: Boolean = false,
 )
 
-data class ObjectRecord(val serverId: String, val objHash: Int, val objName: String, val objType: String, val alive: Boolean)
+data class ObjectRecord(
+    val serverId: String,
+    val objHash: Int,
+    val objName: String,
+    val objType: String,
+    val alive: Boolean,
+)
 
 data class XLogMetrics(val sqlCount: Int, val sqlTime: Int, val apicallCount: Int, val apicallTime: Int, val cpu: Int)
 
@@ -80,17 +90,27 @@ data class ProfileRecord(
 
 data class Cursor(val bucketTime: Long = 0, val txid: String = "0")
 
-data class Query(val date: String, val from: Long, val to: Long, val timezone: String, val objHash: Int, val pageSize: Int) {
+data class Query(
+    val date: String,
+    val from: Long,
+    val to: Long,
+    val timezone: String,
+    val objHash: Int,
+    val pageSize: Int,
+) {
     fun validate() {
         try {
             require(date.matches(Regex("[0-9]{8}")))
             val day = LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE)
             val zone = ZoneId.of(timezone)
-            require(from < to && pageSize in 1..5000)
+            require(from < to && pageSize in 1..MAX_PAGE_SIZE)
             require(Instant.ofEpochMilli(from).atZone(zone).toLocalDate() == day)
             require(Instant.ofEpochMilli(to - 1).atZone(zone).toLocalDate() == day)
         } catch (_: IllegalArgumentException) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use one collector-local day, from < to, and page-size 1..5000")
+            throw OperationFailure(
+                ErrorCode.INVALID_ARGUMENT,
+                "Use one collector-local day, from < to, and page-size 1..5000",
+            )
         } catch (_: java.time.DateTimeException) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date, timezone or time window")
         }

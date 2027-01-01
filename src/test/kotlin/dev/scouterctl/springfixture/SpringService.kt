@@ -2,6 +2,7 @@ package dev.scouterctl.springfixture
 
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -15,7 +16,7 @@ class SpringService
 @RestController
 class FixtureController(private val jdbc: JdbcTemplate) {
     @GetMapping("/poc/ok")
-    fun ok(): String = "ok"
+    fun ok() = ResponseEntity.ok("ok")
 
     @GetMapping("/poc/sql")
     fun sql(): String = jdbc.queryForObject("select marker from fixture_rows where id = ?", String::class.java, 1)!!
@@ -26,14 +27,14 @@ class FixtureController(private val jdbc: JdbcTemplate) {
     @GetMapping("/poc/comparison")
     fun comparison(@RequestParam fail: Boolean, @RequestParam delayMs: Long): String {
         jdbc.queryForObject("call fixture_delay(?)", Int::class.java, delayMs)
-        if (fail) throw IllegalStateException("comparison-error-marker")
+        if (fail) error("comparison-error-marker")
         return "ok"
     }
 
     @GetMapping("/poc/app-error")
     fun applicationError(): String {
         sql()
-        throw IllegalStateException("private-application-error-marker")
+        error("private-application-error-marker")
     }
 
     @GetMapping("/poc/sql-error")

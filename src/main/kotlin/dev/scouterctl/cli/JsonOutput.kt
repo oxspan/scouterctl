@@ -25,34 +25,32 @@ import java.time.format.DateTimeFormatter
 private const val STORAGE_DATE_UNVERIFIED = "unverified"
 
 class JsonOutput(private val stream: PrintStream) {
-    fun run(operation: () -> Int): Int {
-        try {
-            return operation()
-        } catch (error: OperationFailure) {
-            return failure(error)
-        } catch (_: SocketTimeoutException) {
-            return failure(
-                OperationFailure(
-                    ErrorCode.CONNECTION_FAILED,
-                    "Collector timeout; check TCP access and --timeout-ms; upstream cancellation is not guaranteed",
-                ),
-            )
-        } catch (_: SocketException) {
-            return failure(
-                OperationFailure(
-                    ErrorCode.CONNECTION_FAILED,
-                    "Collector connection failed; check --host, --port and TCP access",
-                ),
-            )
-        } catch (_: IOException) {
-            return failure(OperationFailure(ErrorCode.IO_ERROR, "Transport or artifact I/O failed"))
-        } catch (_: IllegalArgumentException) {
-            return failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest"))
-        } catch (_: java.time.DateTimeException) {
-            return failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date or timestamp"))
-        } catch (_: Exception) {
-            return failure(OperationFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded"))
-        }
+    fun run(operation: () -> Int): Int = try {
+        operation()
+    } catch (error: OperationFailure) {
+        failure(error)
+    } catch (_: SocketTimeoutException) {
+        failure(
+            OperationFailure(
+                ErrorCode.CONNECTION_FAILED,
+                "Collector timeout; check TCP access and --timeout-ms; upstream cancellation is not guaranteed",
+            ),
+        )
+    } catch (_: SocketException) {
+        failure(
+            OperationFailure(
+                ErrorCode.CONNECTION_FAILED,
+                "Collector connection failed; check --host, --port and TCP access",
+            ),
+        )
+    } catch (_: IOException) {
+        failure(OperationFailure(ErrorCode.IO_ERROR, "Transport or artifact I/O failed"))
+    } catch (_: IllegalArgumentException) {
+        failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest"))
+    } catch (_: java.time.DateTimeException) {
+        failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date or timestamp"))
+    } catch (_: Exception) {
+        failure(OperationFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded"))
     }
     fun result(
         data: JsonElement,
@@ -70,7 +68,7 @@ class JsonOutput(private val stream: PrintStream) {
                 putTimezoneCheck(timezoneCheck)
             },
         )
-        return if (complete) 0 else 8
+        return if (complete) 0 else ErrorCode.PARTIAL_RESULT.exitCode()
     }
 
     fun event(event: XLogEvent, timezoneCheck: QueryTimezoneCheck? = null) = when (event) {
@@ -177,12 +175,21 @@ class JsonOutput(private val stream: PrintStream) {
 }
 
 internal fun ErrorCode.exitCode(): Int = when (this) {
-    ErrorCode.INVALID_ARGUMENT -> 2
-    ErrorCode.AUTH_FAILED -> 3
-    ErrorCode.CONNECTION_FAILED -> 5
-    ErrorCode.PROTOCOL_ERROR -> 6
-    ErrorCode.NOT_FOUND -> 7
-    ErrorCode.PARTIAL_RESULT -> 8
-    ErrorCode.VERSION_MISMATCH -> 9
-    ErrorCode.IO_ERROR -> 10
+    ErrorCode.INVALID_ARGUMENT -> EXIT_INVALID_ARGUMENT
+    ErrorCode.AUTH_FAILED -> EXIT_AUTH_FAILED
+    ErrorCode.CONNECTION_FAILED -> EXIT_CONNECTION_FAILED
+    ErrorCode.PROTOCOL_ERROR -> EXIT_PROTOCOL_ERROR
+    ErrorCode.NOT_FOUND -> EXIT_NOT_FOUND
+    ErrorCode.PARTIAL_RESULT -> EXIT_PARTIAL_RESULT
+    ErrorCode.VERSION_MISMATCH -> EXIT_VERSION_MISMATCH
+    ErrorCode.IO_ERROR -> EXIT_IO_ERROR
 }
+
+private const val EXIT_INVALID_ARGUMENT = 2
+private const val EXIT_AUTH_FAILED = 3
+private const val EXIT_CONNECTION_FAILED = 5
+private const val EXIT_PROTOCOL_ERROR = 6
+private const val EXIT_NOT_FOUND = 7
+private const val EXIT_PARTIAL_RESULT = 8
+private const val EXIT_VERSION_MISMATCH = 9
+private const val EXIT_IO_ERROR = 10

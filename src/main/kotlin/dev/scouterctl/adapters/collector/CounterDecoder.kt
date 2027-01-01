@@ -4,6 +4,7 @@ import dev.scouterctl.core.AgentIdentity
 import dev.scouterctl.core.CounterAvailability
 import dev.scouterctl.core.CounterReading
 import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.MAX_COUNTER_NAME_LENGTH
 import dev.scouterctl.core.OperationFailure
 import dev.scouterctl.core.RealtimeCounters
 import org.xml.sax.SAXException
@@ -22,16 +23,23 @@ import scouter.lang.value.Value
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
+private const val MAX_COUNTERS = 5000
+private const val MAX_DEFINITION_BYTES = 1_048_576
+
 internal fun decodeCounters(agent: AgentIdentity, metadata: List<Pack>, response: List<Pack>): RealtimeCounters {
     val engine = decodeCounterEngine(metadata)
     val values = if (agent.alive) decodeCounterValues(response) else emptyMap()
     // Realtime samples include object identity and sample time alongside plugin counters.
     val names = engine.getCounterSet(agent.objType) + (values.keys - setOf("objHash", "time"))
-    if (names.size > 5000) invalidCounters()
+    if (names.size > MAX_COUNTERS) invalidCounters()
     return RealtimeCounters(
         agent,
         names.map { name ->
-            if (name.isBlank() || name.length > 256 || name.any(Char::isISOControl)) invalidCounters()
+            if (name.isBlank() || name.length > MAX_COUNTER_NAME_LENGTH ||
+                name.any(Char::isISOControl)
+            ) {
+                invalidCounters()
+            }
             val raw = values[name]
             val number = decodeCounterNumber(raw)
             val known = engine.isCounterOf(name, agent.objType)
@@ -57,9 +65,10 @@ internal fun decodeCounterEngine(metadata: List<Pack>): CounterEngine {
         val value = definition.get(field)
         if (value == null && field == "custom") continue
         val bytes = (value as? BlobValue)?.value ?: invalidCounters()
-        if (bytes.isEmpty() && field == "custom") continue
-        validateCounterXml(bytes)
-        if (!engine.parse(bytes)) invalidCounters()
+        if (field == "default" || bytes.isNotEmpty()) {
+            validateCounterXml(bytes)
+            if (!engine.parse(bytes)) invalidCounters()
+        }
     }
     return engine
 }
@@ -75,7 +84,7 @@ private fun decodeCounterValues(response: List<Pack>): Map<String, Value> {
     val pack = response.singleOrNull() as? MapPack ?: invalidCounters()
     val keys = pack.get("counter") as? ListValue ?: invalidCounters()
     val values = pack.get("value") as? ListValue ?: invalidCounters()
-    if (keys.size() > 5000 || keys.size() != values.size()) invalidCounters()
+    if (keys.size() > MAX_COUNTERS || keys.size() != values.size()) invalidCounters()
     val result = mutableMapOf<String, Value>()
     for (index in 0 until keys.size()) {
         val name = (keys.get(index) as? TextValue)?.value ?: invalidCounters()
@@ -85,7 +94,7 @@ private fun decodeCounterValues(response: List<Pack>): Map<String, Value> {
 }
 
 private fun validateCounterXml(bytes: ByteArray) {
-    if (bytes.isEmpty() || bytes.size > 1_048_576) invalidCounters()
+    if (bytes.isEmpty() || bytes.size > MAX_DEFINITION_BYTES) invalidCounters()
     // The pinned Scouter parser does not disable DTDs; validate the same bytes before it sees them.
     val factory = DocumentBuilderFactory.newInstance().apply {
         setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)

@@ -42,7 +42,8 @@ class AgentInspectionTest :
                     "obj_name" to ("fixture" to ""),
                     "obj_type" to ("java" to ""),
                 )
-                settings.map { it["key"]!!.jsonPrimitive.content } shouldBe (visible.keys + listOf("db_dir", "smtp_password")).sorted()
+                settings.map { it["key"]!!.jsonPrimitive.content } shouldBe
+                    (visible.keys + listOf("db_dir", "smtp_password")).sorted()
                 settings.forEach { setting ->
                     val expected = visible[setting["key"]!!.jsonPrimitive.content]
                     setting["value"] shouldBe (expected?.first?.let(::JsonPrimitive) ?: JsonNull)
@@ -51,13 +52,19 @@ class AgentInspectionTest :
                 }
                 result.output shouldNotContain "private-"
                 result.output shouldNotContain "/private/"
-                val selected = cli.run(server, listOf("agent", "config", "--object-hash", "42", "--key", "smtp_password"))
+                val selected = cli.run(
+                    server,
+                    listOf("agent", "config", "--object-hash", "42", "--key", "smtp_password"),
+                )
                 selected.exit shouldBe 0
                 selected.data()["settings"]!!.jsonArray.single().jsonObject["value"] shouldBe JsonNull
                 cli.run(server, listOf("agent", "config", "--object-hash", "42", "--key", "missing")).exit shouldBe 7
             }
         }
-        for ((fault, availability) in listOf(Fault.AGENT_OFFLINE to "offline", Fault.AGENT_NO_RESPONSE to "unavailable")) {
+        for ((fault, availability) in listOf(
+            Fault.AGENT_OFFLINE to "offline",
+            Fault.AGENT_NO_RESPONSE to "unavailable",
+        )) {
             test("Agent status reports $availability while settings fail as unavailable") {
                 val cli = ContractCli(tempdir().toPath())
                 WireFixture(fault).use { server ->
@@ -71,7 +78,7 @@ class AgentInspectionTest :
         }
         test("Agent reads reject unknown or duplicate identities and malformed replies") {
             val cli = ContractCli(tempdir().toPath())
-            for ((fault, command, hash, exit) in listOf(
+            for (case in listOf(
                 AgentFailureCase(Fault.NONE, "status", "99", 7),
                 AgentFailureCase(Fault.NONE, "config", "99", 7),
                 AgentFailureCase(Fault.AGENT_DUPLICATE, "status", "42", 6),
@@ -80,9 +87,9 @@ class AgentInspectionTest :
                 AgentFailureCase(Fault.CONFIG_INVALID_VISIBLE, "config", "42", 6),
                 AgentFailureCase(Fault.CONFIG_INVALID_AGENT_TEXT, "config", "42", 6),
             )) {
-                WireFixture(fault).use { server ->
-                    val result = cli.run(server, listOf("agent", command, "--object-hash", hash))
-                    result.exit shouldBe exit
+                WireFixture(case.fault).use { server ->
+                    val result = cli.run(server, listOf("agent", case.command, "--object-hash", case.hash))
+                    result.exit shouldBe case.exit
                     result.events.single().containsKey("data") shouldBe false
                     result.output shouldNotContain "private-"
                 }

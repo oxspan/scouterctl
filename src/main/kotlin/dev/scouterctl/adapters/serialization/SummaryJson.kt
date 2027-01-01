@@ -20,7 +20,12 @@ enum class ServiceSortDto(val option: String) {
 }
 
 @Serializable
-data class RepresentativeRequestDto(val txid: String, val endTime: Long, val elapsedMs: Int, val profileStatus: ProfileAvailabilityDto)
+data class RepresentativeRequestDto(
+    val txid: String,
+    val endTime: Long,
+    val elapsedMs: Int,
+    val profileStatus: ProfileAvailabilityDto,
+)
 
 @Serializable
 data class ServiceAggregateDto(
@@ -65,9 +70,11 @@ fun ServiceSort.toDto(): ServiceSortDto = ServiceSortDto.valueOf(name)
 
 fun ServiceSortDto.toModel(): ServiceSort = ServiceSort.valueOf(name)
 
-fun RepresentativeRequest.toDto(): RepresentativeRequestDto = RepresentativeRequestDto(txid, endTime, elapsedMs, profileStatus.toDto())
+fun RepresentativeRequest.toDto(): RepresentativeRequestDto =
+    RepresentativeRequestDto(txid, endTime, elapsedMs, profileStatus.toDto())
 
-fun RepresentativeRequestDto.toModel(): RepresentativeRequest = RepresentativeRequest(txid, endTime, elapsedMs, profileStatus.toModel())
+fun RepresentativeRequestDto.toModel(): RepresentativeRequest =
+    RepresentativeRequest(txid, endTime, elapsedMs, profileStatus.toModel())
 
 fun ServiceAggregate.toDto(): ServiceAggregateDto = ServiceAggregateDto(
     serviceHash,

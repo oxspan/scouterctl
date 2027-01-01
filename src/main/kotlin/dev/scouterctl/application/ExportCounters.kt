@@ -7,8 +7,6 @@ import dev.scouterctl.core.CounterExportQuery
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.OperationFailure
 
-data class CounterExportOptions(val resume: Boolean, val maxChunks: Int, val endpoint: String)
-
 fun exportCounters(
     source: ObservationSource,
     query: CounterExportQuery,
@@ -16,7 +14,7 @@ fun exportCounters(
     store: CounterCaptureRepository,
 ): CounterCaptureManifest {
     val windows = query.windows()
-    if (options.maxChunks !in 1..10000) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use max-chunks 1..10000")
+    options.validate()
     var manifest = if (options.resume) {
         val loaded = store.load()
         if (loaded.query != query || loaded.source != source.info || loaded.endpoint != options.endpoint) {

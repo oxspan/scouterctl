@@ -2,11 +2,11 @@ package dev.scouterctl.cli
 
 import dev.scouterctl.core.CounterExportQuery
 import dev.scouterctl.core.CounterHistoryQuery
+import dev.scouterctl.core.MAX_COUNTER_CHUNKS
+import dev.scouterctl.core.MAX_COUNTER_NAME_LENGTH
 import java.time.Instant
 
-private const val MAX_COUNTER_NAME_LENGTH = 256
 private const val DEFAULT_MAX_CHUNKS = 24
-private const val MAX_CHUNKS = 10000
 private const val DEFAULT_CHUNK_MINUTES = 60
 
 internal fun Cli.counterRequest(command: String): OnlineRequest? {
@@ -38,7 +38,7 @@ private fun Cli.realtimeCounterRequest(command: String): OnlineRequest.Counters 
 private fun Cli.counterExportRequest(): OnlineRequest.CounterExport {
     allowedOptions()
     val budget = maxChunks ?: DEFAULT_MAX_CHUNKS
-    if (budget !in 1..MAX_CHUNKS) invalid("Use max-chunks 1..$MAX_CHUNKS")
+    if (budget !in 1..MAX_COUNTER_CHUNKS) invalid("Use max-chunks 1..$MAX_COUNTER_CHUNKS")
     val query = CounterExportQuery(
         Instant.parse(required(from, "--from")).toEpochMilli(),
         Instant.parse(required(to, "--to")).toEpochMilli(),

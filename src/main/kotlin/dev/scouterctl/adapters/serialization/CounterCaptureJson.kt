@@ -69,10 +69,10 @@ fun CounterCaptureManifest.toDto() = CounterCaptureManifestDto(
 )
 
 fun CounterCaptureManifestDto.toModel(): CounterCaptureManifest {
-    if (resolution != "stored-realtime" || intervalMs != null || missingValues != "omitted" ||
-        metadataScope != "current-collector-definition" || timezoneVerification != "operator-declared" ||
-        upstreamCoverage != "unknown" || sampling != "unknown"
-    ) {
+    val storedSamples = resolution == "stored-realtime" && intervalMs == null && missingValues == "omitted"
+    val declaredSource = metadataScope == "current-collector-definition" && timezoneVerification == "operator-declared"
+    val unknownCoverage = upstreamCoverage == "unknown" && sampling == "unknown"
+    if (!storedSamples || !declaredSource || !unknownCoverage) {
         throw OperationFailure(ErrorCode.IO_ERROR, "Invalid counter capture metadata")
     }
     return CounterCaptureManifest(

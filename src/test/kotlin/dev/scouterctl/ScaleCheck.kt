@@ -8,10 +8,12 @@ import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 @Serializable
-internal data class ScaleMeasurement(val exit: Int, val elapsedMs: Long, val peakBytes: Long, val memorySource: String)
-
-@Serializable
-private data class ScaleResult(val scenario: ScaleScenario, val repetition: Int, val inputBytes: Long, val measurement: ScaleMeasurement)
+private data class ScaleResult(
+    val scenario: ScaleScenario,
+    val repetition: Int,
+    val inputBytes: Long,
+    val measurement: ScaleMeasurement,
+)
 
 @Serializable
 private data class ScaleReport(
@@ -26,7 +28,13 @@ private data class ScaleReport(
 )
 
 @Serializable
-private data class WindowsMeasurementRequest(val java: String, val arguments: List<String>, val output: String, val error: String, val metrics: String)
+private data class WindowsMeasurementRequest(
+    val java: String,
+    val arguments: List<String>,
+    val output: String,
+    val error: String,
+    val metrics: String,
+)
 
 fun main(args: Array<String>) {
     require(args.size == 2 && args[0] in listOf("generate", "run")) { "Use generate|run INPUT_DIRECTORY" }
@@ -53,10 +61,15 @@ fun main(args: Array<String>) {
                 "--limit", if (scenario.corruptLastPage) "1" else "1000", "--no-input",
             )
             val measured = measureScaleProcess(arguments, prefix)
-            check(measured.exit == scenario.expectedExit) { "${scenario.name}: expected exit ${scenario.expectedExit}, got ${measured.exit}" }
+            check(measured.exit == scenario.expectedExit) {
+                "${scenario.name}: expected exit ${scenario.expectedExit}, got ${measured.exit}"
+            }
             verifyScaleOutput(scenario, Files.readString(Path.of("$prefix.stdout")))
             results += ScaleResult(scenario, repetition + 1, bytes, measured)
-            println("${scenario.name} #${repetition + 1}: ${measured.elapsedMs} ms, ${measured.peakBytes} peak bytes, exit ${measured.exit}")
+            println(
+                "${scenario.name} #${repetition + 1}: ${measured.elapsedMs} ms, " +
+                    "${measured.peakBytes} peak bytes, exit ${measured.exit}",
+            )
         }
     }
     check(scaleFingerprints(root) == expected) { "Inputs changed during execution" }
@@ -95,10 +108,16 @@ private fun measureScaleProcess(arguments: List<String>, prefix: Path): ScaleMea
         windowsCommand(prefix, measurement)
     } else {
         check(mac || System.getProperty("os.name") == "Linux") { "Measurement supports Linux, macOS and Windows" }
-        listOf("/usr/bin/time") + (if (mac) listOf("-l") else listOf("-f", "%M", "-o", metrics.toString())) + executable + arguments
+        listOf(
+            "/usr/bin/time",
+        ) + (if (mac) listOf("-l") else listOf("-f", "%M", "-o", metrics.toString())) + executable +
+            arguments
     }
     val builder = ProcessBuilder(command)
-    builder.environment().keys.removeIf { it.startsWith("SCOUTER") || it in setOf("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS") }
+    builder.environment().keys.removeIf {
+        it.startsWith("SCOUTER") ||
+            it in setOf("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS")
+    }
     builder.environment()["LC_ALL"] = "C"
     builder.redirectInput(ProcessBuilder.Redirect.from(Path.of(if (windows) "NUL" else "/dev/null").toFile()))
     builder.redirectOutput(Path.of(if (windows) "$prefix.wrapper.stdout" else output.toString()).toFile())
@@ -127,7 +146,11 @@ private fun windowsCommand(prefix: Path, measurement: WindowsMeasurementRequest)
     Files.writeString(request, json.encodeToString(measurement))
     return listOf(
         "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-        "-File", Path.of(".github/scripts/measure-windows-cli.ps1").toAbsolutePath().toString(), "-Request", request.toString(),
+        "-File",
+        Path.of(
+            ".github/scripts/measure-windows-cli.ps1",
+        ).toAbsolutePath().toString(),
+        "-Request", request.toString(),
     )
 }
 

@@ -25,54 +25,39 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 internal fun verifyRealtimeCounters(work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int) {
-    val files = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith { Files.readAllBytes(work.resolve(it)) }
-    fun snapshot() = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.realtimeCounters(objHash) }
-    var observed = snapshot()
-    awaitCounters("JVM counters") {
-        observed = snapshot()
-        observed.counters.any { it.name == "HeapUsed" && it.availability == CounterAvailability.AVAILABLE && it.value!!.toDouble() > 0 }
+    val files = listOf("conf/scouter.conf", "conf/account.xml", "agent.conf").associateWith {
+        Files.readAllBytes(work.resolve(it))
     }
+    fun snapshot() = CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.realtimeCounters(objHash) }
+    val observed = awaitHeapSample(::snapshot)
     val cli = AgentCli(work, endpoint.port, password)
     val target = listOf("--object-hash", objHash.toString())
-    cli.run("counter-baseline", listOf("counter", "list") + target)
-    val heap = cli.run("counter-heap", listOf("counter", "get") + target + listOf("--counter", "HeapUsed"))
-        .single()["data"]!!.jsonObject["counters"]!!.jsonArray.single().jsonObject
-    check(heap["availability"] == JsonPrimitive("available") && heap["unit"] == JsonPrimitive("MB"))
-    check(heap["value"]!!.jsonPrimitive.double > 0)
-    cli.run("counter-missing", listOf("counter", "get") + target + listOf("--counter", "scouterctl_missing"), 7)
-    cli.run("counter-missing-target", listOf("counter", "list", "--object-hash", "0"), 7)
+    verifyCounterCommands(cli, target)
     AgentCli(work, endpoint.port, "wrong-$password").run("counter-rejected", listOf("counter", "list") + target, 3)
     val requests = AtomicInteger()
     val errors = AtomicInteger()
     val load = System.getenv("SCOUTER_COUNTER_LOAD") == "true"
     var loaded: RealtimeCounters? = null
     if (load) {
-        val running = AtomicBoolean(true)
-        HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
-            Executors.newSingleThreadExecutor().use { executor ->
-                val task = executor.submit {
-                    generateTraffic(http, httpPort, running, requests, errors)
-                }
-                try {
-                    awaitCounters("traffic counters") {
-                        loaded = snapshot()
-                        hasTraffic(loaded)
-                    }
-                    verifyTraffic(cli, target)
-                } finally {
-                    running.set(false)
-                    task.get(12, TimeUnit.SECONDS)
-                }
+        withCounterTraffic(httpPort, requests, errors) {
+            awaitCounters("traffic counters") {
+                loaded = snapshot()
+                hasTraffic(loaded)
             }
+            verifyTraffic(cli, target)
         }
-        check(requests.get() > 0 && errors.get() > 0)
     }
     for ((name, before) in files) check(Files.readAllBytes(work.resolve(name)).contentEquals(before))
     verifyOutputPrivacy(work, password, load)
     Files.writeString(
         work.resolve("counter-summary.json"),
         buildJsonObject {
-            put("collectorVersion", CollectorSource.connect(endpoint, password, BuildInfo.version).use { it.info.version })
+            put(
+                "collectorVersion",
+                CollectorSource.connect(endpoint, password, BuildInfo.version).use {
+                    it.info.version
+                },
+            )
             put("agentJava", Files.readString(work.resolve("http-port.java-version")))
             put("baselineCounters", observed.counters.size)
             put("heapUnit", "MB")
@@ -149,4 +134,44 @@ private fun verifyOutputPrivacy(work: Path, password: String, load: Boolean) {
         val text = Files.readString(work.resolve("$label.jsonl"))
         check(!text.contains(password) && !text.contains(work.toString()))
     }
+}
+
+private fun withCounterTraffic(httpPort: Int, requests: AtomicInteger, errors: AtomicInteger, verify: () -> Unit) {
+    val running = AtomicBoolean(true)
+    HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
+        Executors.newSingleThreadExecutor().use { executor ->
+            val task = executor.submit {
+                generateTraffic(http, httpPort, running, requests, errors)
+            }
+            try {
+                verify()
+            } finally {
+                running.set(false)
+                task.get(12, TimeUnit.SECONDS)
+            }
+        }
+    }
+    check(requests.get() > 0 && errors.get() > 0)
+}
+
+private fun verifyCounterCommands(cli: AgentCli, target: List<String>) {
+    cli.run("counter-baseline", listOf("counter", "list") + target)
+    val heap = cli.run("counter-heap", listOf("counter", "get") + target + listOf("--counter", "HeapUsed"))
+        .single()["data"]!!.jsonObject["counters"]!!.jsonArray.single().jsonObject
+    check(heap["availability"] == JsonPrimitive("available") && heap["unit"] == JsonPrimitive("MB"))
+    check(heap["value"]!!.jsonPrimitive.double > 0)
+    cli.run("counter-missing", listOf("counter", "get") + target + listOf("--counter", "scouterctl_missing"), 7)
+    cli.run("counter-missing-target", listOf("counter", "list", "--object-hash", "0"), 7)
+}
+
+private fun awaitHeapSample(snapshot: () -> RealtimeCounters): RealtimeCounters {
+    var observed = snapshot()
+    awaitCounters("JVM counters") {
+        observed = snapshot()
+        observed.counters.any {
+            it.name == "HeapUsed" && it.availability == CounterAvailability.AVAILABLE &&
+                it.value!!.toDouble() > 0
+        }
+    }
+    return observed
 }

@@ -39,10 +39,15 @@ class CliContractTest :
             WireFixture(Fault.STRUCTURAL_ONLY).use { server ->
                 val doctor = cli.run(server, listOf("doctor"))
                 val objects = cli.run(server, listOf("object", "list"))
-                val profile = cli.run(server, listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids[0].toString()))
+                val profile = cli.run(
+                    server,
+                    listOf("profile", "get", "--date", "20261101", "--txid", WireFixture.ids[0].toString()),
+                )
                 listOf(doctor, objects, profile).forEach { it.exit shouldBe 0 }
                 doctor.data()["group"]?.jsonPrimitive?.content shouldBe "guest"
-                objects.events.single()["data"]!!.jsonArray.single().jsonObject["objName"]!!.jsonPrimitive.content shouldBe "/fixture"
+                objects.events.single()["data"]!!.jsonArray.single()
+                    .jsonObject["objName"]!!.jsonPrimitive.content shouldBe
+                    "/fixture"
                 val decoded = decodeLiveProfile(profile.data())
                 decoded.steps shouldContainExactly listOf(
                     ProfileStep("MESSAGE", 1),
@@ -67,7 +72,9 @@ class CliContractTest :
                 result.events.map { it["type"]!!.jsonPrimitive.content } shouldContainExactly
                     listOf("start", "record", "record", "record", "complete")
                 result.events.first().containsKey("storageDate").shouldBeFalse()
-                val rows = result.events.filter { it["type"]?.jsonPrimitive?.content == "record" }.map { it["data"]!!.jsonObject }
+                val rows = result.events.filter {
+                    it["type"]?.jsonPrimitive?.content == "record"
+                }.map { it["data"]!!.jsonObject }
                 rows.map { it["txid"]!!.jsonPrimitive.content } shouldContainExactly WireFixture.ids.map(Long::toString)
                 rows.forEach {
                     it["txid"]!!.jsonPrimitive.isString.shouldBeTrue()
@@ -172,7 +179,10 @@ class CliContractTest :
             val work = tempdir().toPath()
             val directory = work.resolve("empty")
             WireFixture(Fault.EMPTY_XLOG).use { server ->
-                ContractCli(work).run(server, listOf("capture", "--directory", directory.toString()) + window).exit shouldBe 0
+                ContractCli(
+                    work,
+                ).run(server, listOf("capture", "--directory", directory.toString()) + window).exit shouldBe
+                    0
                 val manifest = EvidenceStore(directory).loadTransactions()
                 manifest.executionComplete shouldBe true
                 manifest.pages.sumOf { it.records } shouldBe 0
@@ -229,10 +239,12 @@ class CliContractTest :
 
 private val liveProfileJson = Json(json) { ignoreUnknownKeys = true }
 
-internal fun decodeLiveProfile(data: JsonElement): ProfileRecord = liveProfileJson.decodeFromJsonElement<ProfileRecordDto>(data).toModel()
+internal fun decodeLiveProfile(data: JsonElement): ProfileRecord =
+    liveProfileJson.decodeFromJsonElement<ProfileRecordDto>(data).toModel()
 
 internal class ContractCli(private val temp: Path) {
-    fun run(server: WireFixture, args: List<String>): Outcome = run(args + listOf("--port", server.port.toString(), "--user", "guest"), fixture = server::diagnostics)
+    fun run(server: WireFixture, args: List<String>): Outcome =
+        run(args + listOf("--port", server.port.toString(), "--user", "guest"), fixture = server::diagnostics)
 
     fun run(port: Int, args: List<String>): Outcome = run(args + listOf("--port", port.toString(), "--user", "guest"))
 
@@ -240,7 +252,14 @@ internal class ContractCli(private val temp: Path) {
         val started = System.nanoTime()
         val stderr = Files.createTempFile(temp, "stderr", ".txt")
         val stdout = Files.createTempFile(temp, "stdout", ".jsonl")
-        val launchArgs = if (System.getProperty("os.name").startsWith("Windows")) listOf(utf8Arguments(temp, args)) else args
+        val launchArgs = if (System.getProperty(
+                "os.name",
+            ).startsWith("Windows")
+        ) {
+            listOf(utf8Arguments(temp, args))
+        } else {
+            args
+        }
         val process = ProcessBuilder(cliJavaCommand() + launchArgs)
             .directory(temp.toFile())
             .redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).apply {
@@ -257,7 +276,13 @@ internal class ContractCli(private val temp: Path) {
             if (!finished) process.destroyForcibly().waitFor(5, TimeUnit.SECONDS)
             val output = Files.readString(stdout)
             val errors = Files.readString(stderr)
-            val diagnostic = if (exit != 0) connectionDiagnostic(exit, elapsedMs, output, errors, fixtureState) else null
+            val diagnostic = if (exit !=
+                0
+            ) {
+                connectionDiagnostic(exit, elapsedMs, output, errors, fixtureState)
+            } else {
+                null
+            }
             diagnostic?.let { println("CLI_DIAGNOSTIC $it") }
             check(finished) { "CLI did not terminate; $diagnostic" }
             return Outcome(checkNotNull(exit), output, errors, diagnostic)
@@ -268,6 +293,8 @@ internal class ContractCli(private val temp: Path) {
 }
 
 internal data class Outcome(val exit: Int, val output: String, val stderr: String, val diagnostic: JsonObject? = null) {
-    val events = output.lineSequence().filter { it.isNotBlank() }.map { json.parseToJsonElement(it).jsonObject }.toList()
+    val events = output.lineSequence().filter {
+        it.isNotBlank()
+    }.map { json.parseToJsonElement(it).jsonObject }.toList()
     fun data() = events.single()["data"]!!.jsonObject
 }

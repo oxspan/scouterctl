@@ -29,46 +29,7 @@ internal class SpringComparisonCheck(private val work: Path) {
     fun capture(cli: AgentCli, httpPort: Int, objectHash: Int) {
         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build().use { http ->
             for ((phase, failures) in listOf("before" to 1, "after" to 3)) {
-                val from = System.currentTimeMillis()
-                val date = Instant.ofEpochMilli(from).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
-                repeat(4) { index ->
-                    val fail = index < failures
-                    val delay = if (phase == "before") 0 else 80
-                    val uri = URI("http://127.0.0.1:$httpPort/poc/comparison?fail=$fail&delayMs=$delay")
-                    val response = http.send(
-                        HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
-                        HttpResponse.BodyHandlers.ofString(),
-                    )
-                    check(response.statusCode() == if (fail) 500 else 200)
-                }
-                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
-                var window: List<String>
-                while (true) {
-                    window = listOf(
-                        "--date", date, "--from", Instant.ofEpochMilli(from).toString(),
-                        "--to", Instant.now().plusMillis(1).toString(), "--timezone", "UTC", "--object-hash", objectHash.toString(),
-                    )
-                    val rows = cli.run("comparison-$phase-xlogs", listOf("xlog", "search") + window)
-                        .filter { it["type"]?.jsonPrimitive?.content == "record" }
-                        .map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
-                    if (rows.size == 4 + failures) {
-                        check(rows.count { it.serviceHash == serviceHash } == 4)
-                        check(rows.count { it.errorHash != 0 } == failures)
-                        break
-                    }
-                    check(System.nanoTime() < deadline) { "Comparison $phase XLogs did not arrive" }
-                    Thread.sleep(100)
-                }
-                cli.run(
-                    "comparison-$phase-capture",
-                    listOf(
-                        "capture",
-                        "--include-profiles",
-                        "--include-text",
-                        "--directory",
-                        work.resolve("comparison-$phase").toString(),
-                    ) + window,
-                )
+                http.capturePhase(cli, httpPort, objectHash, phase, failures)
             }
         }
     }
@@ -85,22 +46,35 @@ internal class SpringComparisonCheck(private val work: Path) {
         check(comparison.before.capturedErrors == 1 && comparison.after.capturedErrors == 3)
         check(comparison.totalServices == 2 && comparison.complete)
         val service = comparison.services.single { it.serviceHash == serviceHash }
-        check(service.before!!.serviceName == "/poc/comparison<GET>" && service.after!!.serviceName == "/poc/comparison<GET>")
+        check(
+            service.before!!.serviceName == "/poc/comparison<GET>" &&
+                service.after!!.serviceName == "/poc/comparison<GET>",
+        )
         check(service.before.requests == 4 && service.after.requests == 4)
         check(service.before.errorRate == 0.25 && service.after.errorRate == 0.75)
-        check(service.delta!!.requests == 0 && service.delta.errors == 2 && service.delta.errorRatePercentagePoints == 50.0)
+        check(
+            service.delta!!.requests == 0 && service.delta.errors == 2 &&
+                service.delta.errorRatePercentagePoints == 50.0,
+        )
         val rows = listOf(before, after).map { directory ->
             val store = EvidenceStore(directory)
             val manifest = store.load()
-            manifest.pages.indices.flatMap { store.readPage(manifest, it) }.filter { it.xlog.serviceHash == serviceHash }
+            manifest.pages.indices.flatMap {
+                store.readPage(manifest, it)
+            }.filter { it.xlog.serviceHash == serviceHash }
         }
         check(rows.flatten().all { row -> row.profile!!.steps.count { it.sql != null } == 1 })
-        val expectedAverageDelta = rows[1].sumOf { it.xlog.elapsed.toLong() } / 4.0 - rows[0].sumOf { it.xlog.elapsed.toLong() } / 4.0
+        val expectedAverageDelta =
+            rows[1].sumOf { it.xlog.elapsed.toLong() } / 4.0 - rows[0].sumOf { it.xlog.elapsed.toLong() } / 4.0
         check(service.delta.averageElapsedMs == expectedAverageDelta)
         check(service.after.averageElapsedMs >= 80)
         val structural = runOfflineCli(work, args)
         check(structural.exit == 0 && !structural.output.contains("/poc/comparison"))
-        val identity = runOfflineCli(work, listOf("inspect", "compare", "--before", before.toString(), "--after", before.toString()))
+        val identity =
+            runOfflineCli(
+                work,
+                listOf("inspect", "compare", "--before", before.toString(), "--after", before.toString()),
+            )
         check(identity.exit == 0)
         check(
             json.decodeFromJsonElement<CaptureComparisonDto>(identity.data()).toModel().services.all {
@@ -109,6 +83,21 @@ internal class SpringComparisonCheck(private val work: Path) {
         )
         check(listOf(before, after).all { fingerprints(it) == original[it] })
         Files.writeString(work.resolve("comparison-result.json"), resolved.output)
+        writeComparisonChecks()
+        println(
+            "PASS: two real Spring captures, 25% -> 75% errors (+50 percentage " +
+                "points), 8 SQL profiles, 3 offline comparisons",
+        )
+    }
+
+    private fun fingerprints(directory: Path): Map<String, List<Byte>> = Files.list(directory).use { paths ->
+        paths.toList().associate {
+            it.fileName.toString() to
+                java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(it)).toList()
+        }
+    }
+
+    private fun writeComparisonChecks() {
         Files.writeString(
             work.resolve("comparison-checks.json"),
             buildJsonObject {
@@ -125,13 +114,54 @@ internal class SpringComparisonCheck(private val work: Path) {
                 put("capturesUnchanged", true)
             }.toString(),
         )
-        println("PASS: two real Spring captures, 25% -> 75% errors (+50 percentage points), 8 SQL profiles, 3 offline comparisons")
     }
 
-    private fun fingerprints(directory: Path): Map<String, List<Byte>> = Files.list(directory).use { paths ->
-        paths.toList().associate {
-            it.fileName.toString() to
-                java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(it)).toList()
+    private fun HttpClient.capturePhase(cli: AgentCli, httpPort: Int, objectHash: Int, phase: String, failures: Int) {
+        val from = System.currentTimeMillis()
+        val date = Instant.ofEpochMilli(
+            from,
+        ).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.BASIC_ISO_DATE)
+        repeat(4) { index ->
+            val fail = index < failures
+            val delay = if (phase == "before") 0 else 80
+            val uri = URI("http://127.0.0.1:$httpPort/poc/comparison?fail=$fail&delayMs=$delay")
+            val response = send(
+                HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            check(response.statusCode() == if (fail) 500 else 200)
         }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45)
+        var window: List<String>
+        while (true) {
+            window = listOf(
+                "--date", date, "--from", Instant.ofEpochMilli(from).toString(),
+                "--to",
+                Instant.now().plusMillis(
+                    1,
+                ).toString(),
+                "--timezone", "UTC", "--object-hash", objectHash.toString(),
+            )
+            val rows = cli.run("comparison-$phase-xlogs", listOf("xlog", "search") + window)
+                .filter { it["type"]?.jsonPrimitive?.content == "record" }
+                .map { json.decodeFromJsonElement<XLogRecordDto>(it["data"]!!).toModel() }
+            if (rows.size == 4 + failures) {
+                check(rows.count { it.serviceHash == serviceHash } == 4)
+                check(rows.count { it.errorHash != 0 } == failures)
+                break
+            }
+            check(System.nanoTime() < deadline) { "Comparison $phase XLogs did not arrive" }
+            Thread.sleep(100)
+        }
+        cli.run(
+            "comparison-$phase-capture",
+            listOf(
+                "capture",
+                "--include-profiles",
+                "--include-text",
+                "--directory",
+                work.resolve("comparison-$phase").toString(),
+            ) + window,
+        )
     }
 }

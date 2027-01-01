@@ -28,21 +28,21 @@ import dev.scouterctl.core.XLogPage
 import dev.scouterctl.core.XLogRecord
 import java.time.LocalDate
 
-interface ObservationSource : AutoCloseable {
+interface ObservationSource :
+    AgentObservations,
+    AutoCloseable {
     val info: ServerInfo
     fun timezone(): CollectorTimezone?
     fun status(): CollectorStatus
     fun settings(): List<RuntimeSetting>
-    fun agentStatus(objHash: Int): AgentStatus
-    fun agentSettings(objHash: Int): AgentConfiguration
-    fun activeRequests(objHash: Int, includeText: Boolean = false): ActiveRequests
-    fun threadDump(objHash: Int): AgentThreadDump
-    fun counterHistory(query: CounterHistoryQuery): CounterHistory
-    fun realtimeCounters(objHash: Int): RealtimeCounters
-    fun objects(date: String? = null): List<ObjectRecord>
     fun page(query: Query, cursor: Cursor, includeText: Boolean = false, storageDate: LocalDate? = null): XLogPage
     fun serviceNames(date: String, hashes: List<Int>): Map<Int, String>
-    fun profile(date: String, txid: Long, includeText: Boolean = false, includeStepDetails: Boolean = false): ProfileRecord
+    fun profile(
+        date: String,
+        txid: Long,
+        includeText: Boolean = false,
+        includeStepDetails: Boolean = false,
+    ): ProfileRecord
 }
 
 interface CaptureRepository {
@@ -64,7 +64,7 @@ interface EvidenceRepository {
     fun save(manifest: EvidenceManifest)
     fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage
     fun readPage(manifest: EvidenceManifest, index: Int): List<EvidenceRecord>
-    fun validate(manifest: EvidenceManifest)
+    fun validate(manifest: EvidenceManifest) = forEachRecord(manifest) { }
     fun forEachRecord(manifest: EvidenceManifest, consume: (EvidenceRecord) -> Unit)
 }
 
@@ -79,4 +79,14 @@ interface CounterCaptureRepository : AutoCloseable {
     fun save(manifest: CounterCaptureManifest)
     fun writeChunk(index: Int, points: List<CounterPoint>): CounterChunkFile
     fun validate(manifest: CounterCaptureManifest)
+}
+
+interface AgentObservations {
+    fun agentStatus(objHash: Int): AgentStatus
+    fun agentSettings(objHash: Int): AgentConfiguration
+    fun activeRequests(objHash: Int, includeText: Boolean = false): ActiveRequests
+    fun threadDump(objHash: Int): AgentThreadDump
+    fun counterHistory(query: CounterHistoryQuery): CounterHistory
+    fun realtimeCounters(objHash: Int): RealtimeCounters
+    fun objects(date: String? = null): List<ObjectRecord>
 }
