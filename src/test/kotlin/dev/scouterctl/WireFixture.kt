@@ -200,6 +200,8 @@ class WireFixture(private val fault: Fault = Fault.NONE, private val expectedPas
                                     if (fault != Fault.COUNTER_EMPTY) {
                                         keys.add("HeapUsed"); values.add(9007199254740993L)
                                         keys.add("ProcCpu"); values.add(scouter.lang.value.FloatValue(0f))
+                                        keys.add("objHash"); values.add(42L)
+                                        keys.add("time"); values.add(baseTime)
                                         keys.add("pluginCounter"); values.add(scouter.lang.value.DoubleValue(2.5))
                                         keys.add("pluginText"); values.add("private-counter-value")
                                         if (fault == Fault.COUNTER_DUPLICATE) { keys.add("HeapUsed"); values.add(7L) }
