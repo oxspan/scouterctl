@@ -107,10 +107,22 @@ private fun violation(edge: Dependency): String? {
     if (to != null) return if (to in allowed) null else "${edge.from} -> ${edge.to}"
     if (edge.to.startsWith("dev.scouterctl.")) return "${edge.from} -> ${edge.to}"
     if (from !in setOf("core", "application")) return null
-    val valueUtility = edge.to.startsWith("kotlin.") && !edge.to.startsWith("kotlin.io.") && !edge.to.startsWith("kotlin.system.") && !edge.to.startsWith("kotlin.reflect.") && !edge.to.startsWith("kotlin.concurrent.") ||
-        edge.to.startsWith("java.time.") || edge.to.startsWith("java.util.") && !edge.to.startsWith("java.util.ServiceLoader") ||
-        edge.to.startsWith("java.lang.") && !edge.to.startsWith("java.lang.reflect.") &&
-        edge.to !in setOf("java.lang.System", "java.lang.Runtime") &&
-        listOf("java.lang.Process", "java.lang.Thread", "java.lang.Runtime$").none { edge.to.startsWith(it) }
-    return if (valueUtility) null else "${edge.from} -> ${edge.to}"
+    return if (isValueUtility(edge.to)) null else "${edge.from} -> ${edge.to}"
+}
+
+private fun isValueUtility(target: String): Boolean = when {
+    target.startsWith("kotlin.") ->
+        listOf("kotlin.io.", "kotlin.system.", "kotlin.reflect.", "kotlin.concurrent.").none { target.startsWith(it) }
+
+    target.startsWith("java.time.") -> true
+
+    target.startsWith("java.util.") -> !target.startsWith("java.util.ServiceLoader")
+
+    target.startsWith("java.lang.") ->
+        target !in setOf("java.lang.System", "java.lang.Runtime") &&
+            listOf("java.lang.reflect.", "java.lang.Process", "java.lang.Thread", "java.lang.Runtime$").none {
+                target.startsWith(it)
+            }
+
+    else -> false
 }

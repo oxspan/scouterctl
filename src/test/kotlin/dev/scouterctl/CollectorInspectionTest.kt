@@ -19,7 +19,7 @@ class CollectorInspectionTest :
                 result.exit shouldBe 0
                 result.data()["usedHeapBytes"] shouldBe JsonPrimitive(1024)
                 result.data()["committedHeapBytes"] shouldBe JsonPrimitive(4096)
-                result.data()["serverTimeEpochMs"] shouldBe JsonPrimitive(WireFixture.baseTime)
+                result.data()["serverTimeEpochMs"] shouldBe JsonPrimitive(WireFixture.BASE_TIME)
                 result.data()["collector"]!!.jsonObject["version"] shouldBe JsonPrimitive("2.21.3 test")
             }
         }

@@ -64,9 +64,9 @@
     <ID>LongMethod:WireFixture.kt$WireFixture$private fun serve()</ID>
     <ID>LongParameterList:Contexts.kt$(contexts: () -&gt; Contexts, host: String?, port: Int?, user: String?, context: String?, timeoutMs: Int)</ID>
     <ID>LongParameterList:CounterHistoryCheck.kt$( work: Path, endpoint: Endpoint, password: String, objHash: Int, httpPort: Int, stopService: () -&gt; Unit, stopCollector: () -&gt; Unit, startCollector: () -&gt; Unit, )</ID>
-    <ID>LongParameterList:CounterHistoryReference.kt$( endpoint: Endpoint, password: String, objHash: Int, counter: String, from: Long, to: Long, )</ID>
     <ID>LongParameterList:OnlineCommands.kt$OnlineCommands$( private val contexts: () -&gt; ContextRepository, private val source: (Endpoint, String) -&gt; ObservationSource, private val captures: (Path) -&gt; CaptureRepository, private val evidence: (Path) -&gt; EvidenceRepository, private val counterCaptures: (Path) -&gt; CounterCaptureRepository, private val password: PasswordInput, private val output: JsonOutput, )</ID>
     <ID>LongParameterList:SpringRecoveryCheck.kt$( work: Path, port: Int, password: String, httpPort: Int, window: List&lt;String&gt;, expected: List&lt;XLogRecord&gt;, stopCollector: () -&gt; Unit, restartCollector: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:StoredCounterSample.kt$( endpoint: Endpoint, password: String, objHash: Int, counter: String, from: Long, to: Long, )</ID>
     <ID>LongParameterList:StreamXLogs.kt$( source: ObservationSource, query: Query, maxPages: Int, includeText: Boolean, storageDate: LocalDate? = null, consume: (XLogEvent) -&gt; Unit, )</ID>
     <ID>LoopWithTooManyJumpStatements:CounterDecoder.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ResumeReadMeasurement.kt$while</ID>
@@ -98,8 +98,6 @@
     <ID>MagicNumber:CommandInterpreter.kt$40</ID>
     <ID>MagicNumber:CommandInterpreter.kt$60</ID>
     <ID>MagicNumber:CommandInterpreter.kt$6100</ID>
-    <ID>MagicNumber:Connection.kt$Endpoint$60000</ID>
-    <ID>MagicNumber:Connection.kt$Endpoint$65535</ID>
     <ID>MagicNumber:ConnectionOptions.kt$ConnectionOptions$5000</ID>
     <ID>MagicNumber:Context.kt$64</ID>
     <ID>MagicNumber:Context.kt$ContextConfig$5000</ID>
@@ -120,6 +118,8 @@
     <ID>MagicNumber:CounterHistory.kt$CounterHistoryQuery$256</ID>
     <ID>MagicNumber:CounterHistoryDecoder.kt$10000</ID>
     <ID>MagicNumber:CounterHistoryDecoder.kt$100000</ID>
+    <ID>MagicNumber:Endpoint.kt$Endpoint$60000</ID>
+    <ID>MagicNumber:Endpoint.kt$Endpoint$65535</ID>
     <ID>MagicNumber:EvidenceCapture.kt$100</ID>
     <ID>MagicNumber:EvidenceCapture.kt$10000</ID>
     <ID>MagicNumber:EvidenceSearch.kt$1000</ID>
@@ -145,10 +145,7 @@
     <ID>MagicNumber:ServiceSummary.kt$1000</ID>
     <ID>MagicNumber:ServiceSummary.kt$10000</ID>
     <ID>MatchingDeclarationName:Capture.kt$CaptureOptions</ID>
-    <ID>MatchingDeclarationName:CollectorInspection.kt$CollectorStatus</ID>
     <ID>MatchingDeclarationName:CollectorTimezoneJson.kt$CollectorTimezoneDto</ID>
-    <ID>MatchingDeclarationName:Connection.kt$Endpoint</ID>
-    <ID>MatchingDeclarationName:CounterHistoryReference.kt$StoredCounterSample</ID>
     <ID>MatchingDeclarationName:ExportCounters.kt$CounterExportOptions</ID>
     <ID>MatchingDeclarationName:FailureJson.kt$ErrorCodeDto</ID>
     <ID>MatchingDeclarationName:RuntimeSettingJson.kt$RuntimeSettingDto</ID>
@@ -218,8 +215,6 @@
     <ID>MaxLineLength:ArchitectureTest.kt$ArchitectureTest$println("Architecture: ${classes.size} production classes, ${edges.size} dependency edges, ${violations.size} violations")</ID>
     <ID>MaxLineLength:ArchitectureTest.kt$ArchitectureTest$val fixtureRoot = Path.of(dev.scouterctl.architecturefixtures.core.InnerOnly::class.java.protectionDomain.codeSource.location.toURI())</ID>
     <ID>MaxLineLength:ArchitectureTest.kt$ArchitectureTest$val roots = System.getProperty("architecture.main.classes").split(File.pathSeparator).map(Path::of).filter(Files::isDirectory)</ID>
-    <ID>MaxLineLength:ArchitectureTest.kt$edge.to.startsWith("java.time.")</ID>
-    <ID>MaxLineLength:ArchitectureTest.kt$val</ID>
     <ID>MaxLineLength:ArchitectureTest.kt$val tool = ToolProvider.findFirst("jdeps").orElseThrow { IllegalStateException("Tests require the JDK dependency analyzer") }</ID>
     <ID>MaxLineLength:BundleJson.kt$BundleOptionsDto$!includeProfiles &amp;&amp; !includeText -&gt; if (includeServiceNames) CaptureMode.SERVICE_NAMES else CaptureMode.TRANSACTIONS</ID>
     <ID>MaxLineLength:BundleJson.kt$internal fun unsupportedCapture(): Nothing</ID>
@@ -344,7 +339,6 @@
     <ID>MaxLineLength:CommandGuide.kt$connectionNotes + "The dump contains raw diagnostic text, including thread names and stack traces; review before sharing."</ID>
     <ID>MaxLineLength:CommandGuide.kt$connectionNotes + "Use the same query and directory with --resume; chunk boundaries split at Collector midnight."</ID>
     <ID>MaxLineLength:CommandGuide.kt$connectionOptions + pagingOptions + setOf("--resume", "--include-service-names", "--include-profiles", "--include-text", "--max-total-pages")</ID>
-    <ID>MaxLineLength:CommandGuide.kt$private const val windowExample = "--date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42"</ID>
     <ID>MaxLineLength:CommandGuide.kt$private val connectionOptions = setOf("--host", "--port", "--user", "--context", "--timeout-ms", "--interactive", "--no-input")</ID>
     <ID>MaxLineLength:CommandHelp.kt$.</ID>
     <ID>MaxLineLength:CommandHelp.kt$root.options().filter { it.usageHelp() || it.versionHelp() || it.longestName() in guide.allowed }</ID>
@@ -376,7 +370,6 @@
     <ID>MaxLineLength:CommandRequest.kt$OnlineRequest$Profile : OnlineRequest</ID>
     <ID>MaxLineLength:ComparisonFixture.kt$ProfileRecord(id, emptyList(), transaction = ProfileTransaction("available", DictionaryText(hash, if (hash == 10) "/checkout-한글-café" else "/service-$hash")))</ID>
     <ID>MaxLineLength:ComparisonFixture.kt$internal fun compareCli(work: Path, flags: List&lt;String&gt; = emptyList()): Outcome</ID>
-    <ID>MaxLineLength:Connection.kt$Endpoint$throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--host must be a hostname or IP address, without a URL scheme or path")</ID>
     <ID>MaxLineLength:ConnectionDiagnostic.kt$"Collector timeout; check TCP access and --timeout-ms; upstream cancellation is not guaranteed" -&gt; "socket_timeout"</ID>
     <ID>MaxLineLength:ConnectionInputTest.kt$ConnectionInputTest$result.events.single()["error"]!!.jsonObject["code"]!!.jsonPrimitive.content shouldBe "CONNECTION_FAILED"</ID>
     <ID>MaxLineLength:ConnectionInputTest.kt$ConnectionInputTest$result.events.single()["error"]!!.jsonObject["message"]!!.jsonPrimitive.content shouldContain "SCOUTERCTL_PASSWORD"</ID>
@@ -440,6 +433,7 @@
     <ID>MaxLineLength:CounterHistoryTest.kt$CounterHistoryTest$points.map { it["time"]!!.jsonPrimitive.long } shouldBe listOf(1767225600000L, 1767225610000L, 1767225630000L, 1767225659999L)</ID>
     <ID>MaxLineLength:CounterHistoryTest.kt$CounterHistoryTest$points.map { it["value"] } shouldBe listOf(JsonPrimitive("9007199254740993"), JsonPrimitive("0"), JsonNull, JsonPrimitive("2.5"))</ID>
     <ID>MaxLineLength:CounterHistoryTest.kt$CounterHistoryTest$val points = result.events.filter { it["type"] == JsonPrimitive("record") }.map { it["data"]!!.jsonObject }</ID>
+    <ID>MaxLineLength:Endpoint.kt$Endpoint$throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--host must be a hostname or IP address, without a URL scheme or path")</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$EvidenceManifest(mode = request.mode, source = source.info, endpoint = request.endpoint, query = query, textIncluded = storeText)</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$EvidenceReader$private</ID>
     <ID>MaxLineLength:EvidenceCapture.kt$fun</ID>
@@ -745,7 +739,6 @@
     <ID>MaxLineLength:WireFixture.kt$WireFixture$if (fault == Fault.SERVICE_DUPLICATE) send(output, TextPack(type, hash, "/different"))</ID>
     <ID>MaxLineLength:WireFixture.kt$WireFixture$put("custom", scouter.lang.value.BlobValue("""&lt;Counters&gt;&lt;Types&gt;&lt;ObjectType name="java" family="javaee"&gt;&lt;Counter name="HeapUsed" disp="Custom heap" unit="bytes"/&gt;&lt;/ObjectType&gt;&lt;/Types&gt;&lt;/Counters&gt;""".toByteArray()))</ID>
     <ID>MaxLineLength:WireFixture.kt$WireFixture$put("lastTxid", if (empty || fault == Fault.STALLED_CURSOR) 0L else ids[end - 1])</ID>
-    <ID>MaxLineLength:WireFixture.kt$WireFixture$put("lastXLogTime", if (empty || fault == Fault.STALLED_CURSOR) 0L else baseTime)</ID>
     <ID>MaxLineLength:WireFixture.kt$WireFixture$val</ID>
     <ID>MaxLineLength:WireFixture.kt$WireFixture$}</ID>
     <ID>MaxLineLength:XLogMetricsTest.kt$XLogMetricsTest$XLogPage(listOf(portRow(1).copy(metrics = XLogMetrics(3, 13, 2, 17, 0))), Cursor(portQuery.from + 1, "1"), false)</ID>
@@ -795,7 +788,6 @@
     <ID>TooManyFunctions:EvidenceStore.kt$EvidenceStore : EvidenceRepository</ID>
     <ID>TooManyFunctions:ObservationJson.kt$dev.scouterctl.adapters.serialization.ObservationJson.kt</ID>
     <ID>TooManyFunctions:Ports.kt$ObservationSource : AutoCloseable</ID>
-    <ID>TopLevelPropertyNaming:CommandGuide.kt$private const val windowExample = "--date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z --timezone UTC --object-hash 42"</ID>
     <ID>UseCheckOrError:SpringService.kt$FixtureController$throw IllegalStateException("comparison-error-marker")</ID>
     <ID>UseCheckOrError:SpringService.kt$FixtureController$throw IllegalStateException("private-application-error-marker")</ID>
     <ID>UseCheckOrError:TestService.kt$TestService$throw IllegalStateException("fixture-error-marker")</ID>
