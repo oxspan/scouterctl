@@ -59,7 +59,7 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         manifest
     }
 
-    override fun save(manifest: EvidenceManifest) = fileOperation {
+    override fun save(manifest: EvidenceManifest) = fileOperation(checkpointDirectory = directory) {
         if (writing) {
             val exists = Files.exists(directory.resolve("manifest.json"), NOFOLLOW_LINKS)
             if ((expectedManifest == null && exists) || (expectedManifest != null &&
@@ -72,7 +72,7 @@ class EvidenceStore(private val directory: Path) : EvidenceRepository {
         if (writing) expectedManifest = content
     }
 
-    override fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage = fileOperation {
+    override fun writePage(index: Int, records: List<EvidenceRecord>): EvidencePage = fileOperation(checkpointDirectory = directory) {
         val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
         val bytes = content.toByteArray(Charsets.UTF_8)
         if (bytes.size > 16_777_216) throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Evidence page exceeds 16 MiB; use a smaller page-size")
