@@ -10,15 +10,11 @@ import dev.scouterctl.core.EvidenceSummary
 import dev.scouterctl.core.OperationFailure
 import dev.scouterctl.core.ProfileAvailability
 import dev.scouterctl.core.SearchRecord
+import dev.scouterctl.core.XLogRecord
 import java.util.PriorityQueue
 
 fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText: Boolean): EvidenceSearch {
-    if (filter.limit !in 1..1000 || filter.minElapsedMs < 0 || filter.serviceName?.isBlank() == true) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use limit 1..1000, nonnegative min-elapsed-ms and a nonblank service name")
-    }
-    if (filter.serviceName != null && !includeText) {
-        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--service-name requires --include-text; use --service-hash without text")
-    }
+    filter.validate(includeText)
     val manifest = store.loadForSearch()
     if (includeText && !manifest.textIncluded) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Text was not stored in this capture")
     val names = if (manifest.mode == CaptureMode.SERVICE_NAMES) resolveServiceNames(store, manifest) else null
@@ -44,10 +40,7 @@ fun searchCapture(store: EvidenceRepository, filter: EvidenceFilter, includeText
         if (row.errorHash != 0) errors++
         if (record.profileStatus == ProfileAvailability.UNAVAILABLE) unavailable++
         if (service?.text == null) unknownNames++
-        if (row.elapsed >= filter.minElapsedMs && (!filter.errorsOnly || row.errorHash != 0) &&
-            (filter.serviceHash == null || row.serviceHash == filter.serviceHash) &&
-            (filter.serviceName == null || service?.text == filter.serviceName)
-        ) {
+        if (filter.matches(row, service)) {
             matched++
             if (row.errorHash != 0) matchedErrors++
             elapsedTotal += row.elapsed.toLong()
@@ -87,3 +80,17 @@ private fun resolveServiceNames(store: EvidenceRepository, manifest: EvidenceMan
     }
     return names
 }
+
+private fun EvidenceFilter.validate(includeText: Boolean) {
+    if (limit !in 1..1000 || minElapsedMs < 0 || serviceName?.isBlank() == true) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use limit 1..1000, nonnegative min-elapsed-ms and a nonblank service name")
+    }
+    if (serviceName != null && !includeText) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "--service-name requires --include-text; use --service-hash without text")
+    }
+}
+
+private fun EvidenceFilter.matches(row: XLogRecord, service: DictionaryText?): Boolean = row.elapsed >= minElapsedMs &&
+    (!errorsOnly || row.errorHash != 0) &&
+    (serviceHash == null || row.serviceHash == serviceHash) &&
+    (serviceName == null || service?.text == serviceName)

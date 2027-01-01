@@ -15,70 +15,18 @@ import scouter.lang.value.NullValue
 import scouter.lang.value.TextValue
 import scouter.util.Hexa32
 
+private const val MAX_ACTIVE_REQUESTS = 10000
+
 internal fun decodeActiveRequests(agent: AgentIdentity, response: List<Pack>, includeText: Boolean): ActiveRequests {
     val pack = diagnosticPack(response, "Active requests")
     val returnedHash = (pack.get("objHash") as? DecimalValue)?.value
         ?: invalidDiagnostics("Missing active-request Agent identity")
     if (returnedHash != agent.objHash.toLong()) invalidDiagnostics("Active-request Agent identity differs")
     if (pack.get("id") == null && pack.size() == 1) unavailableDiagnostics("Active requests")
-    fun column(name: String): ListValue = pack.get(name) as? ListValue
-        ?: invalidDiagnostics("Invalid active-request columns")
-    val ids = column("id")
-    val elapsed = column("elapsed")
-    val states = column("stat")
-    val transactions = column("txid")
-    val cpus = column("cpu")
-    val services = column("service")
-    val names = column("name")
-    if (ids.size() > 10000 || listOf(elapsed, states, transactions, cpus, services, names).any { it.size() != ids.size() }) {
-        invalidDiagnostics("Inconsistent or excessive active-request rows")
-    }
+    val columns = ActiveRequestColumns(pack)
     val complete = (pack.get("complete") as? BooleanValue)?.value
         ?: invalidDiagnostics("Missing active-request completion flag")
-    fun number(column: ListValue, index: Int): Long = (column.get(index) as? DecimalValue)?.value
-        ?: invalidDiagnostics("Invalid active-request number")
-    fun text(column: ListValue, index: Int): String = (column.get(index) as? TextValue)?.value
-        ?: invalidDiagnostics("Invalid active-request text")
-    fun optionalText(column: ListValue, index: Int): String? = when (val value = column.get(index)) {
-        is NullValue -> null
-        is TextValue -> value.value
-        else -> invalidDiagnostics("Invalid active-request text")
-    }
-    val deferredByTransaction = mutableMapOf<Long, Boolean>()
-    val requests = (0 until ids.size()).associate { index ->
-        val id = number(ids, index)
-        val duration = number(elapsed, index)
-        val cpu = number(cpus, index)
-        val state = text(states, index)
-        if (id < 0 || duration < 0 || cpu < -1 || state !in threadStates) invalidDiagnostics("Invalid active-request values")
-        val rawTxid = text(transactions, index)
-        val txid = try {
-            Hexa32.toLong32(rawTxid)
-        } catch (_: NumberFormatException) {
-            invalidDiagnostics("Invalid active-request transaction ID")
-        }
-        if (rawTxid.isEmpty() || Hexa32.toString32(txid) != rawTxid) {
-            invalidDiagnostics("Invalid or duplicate active-request transaction ID")
-        }
-        val service = optionalText(services, index)
-        val name = optionalText(names, index)
-        // Scouter reads the live contexts first, then the deferred queue.
-        val deferred = id == 0L && state == "n/a" && cpu == 0L && name == "[No Thread] wait on deferred queue"
-        val previouslyDeferred = deferredByTransaction.put(txid, deferred)
-        if (previouslyDeferred != null && (previouslyDeferred || !deferred)) {
-            invalidDiagnostics("Invalid or duplicate active-request transaction ID")
-        }
-        txid to ActiveRequest(
-            txid.toString(),
-            id.toString(),
-            state,
-            duration,
-            cpu.takeIf { it >= 0 }?.toString(),
-            service.takeIf { includeText },
-            name.takeIf { includeText },
-        )
-    }
-    return ActiveRequests(agent, requests.values.sortedWith(compareByDescending<ActiveRequest> { it.elapsedMs }.thenBy { it.txid }), complete, includeText)
+    return ActiveRequests(agent, columns.decode(includeText), complete, includeText)
 }
 
 internal fun decodeThreadDump(agent: AgentIdentity, response: List<Pack>): AgentThreadDump {
@@ -111,3 +59,89 @@ private fun diagnosticPack(response: List<Pack>, label: String): MapPack {
 private fun unavailableDiagnostics(label: String): Nothing = throw OperationFailure(ErrorCode.NOT_FOUND, "$label unavailable; the Agent may not support this diagnostic or may have disconnected")
 
 private fun invalidDiagnostics(message: String): Nothing = throw OperationFailure(ErrorCode.PROTOCOL_ERROR, message)
+
+private fun transactionId(rawTxid: String): Long {
+    val txid = try {
+        Hexa32.toLong32(rawTxid)
+    } catch (_: NumberFormatException) {
+        invalidDiagnostics("Invalid active-request transaction ID")
+    }
+    if (rawTxid.isEmpty() || Hexa32.toString32(txid) != rawTxid) {
+        invalidDiagnostics("Invalid or duplicate active-request transaction ID")
+    }
+    return txid
+}
+
+private fun isDeferred(id: Long, state: String, cpu: Long, name: String?): Boolean {
+    val noThread = id == 0L && state == "n/a" && cpu == 0L
+    return noThread && name == "[No Thread] wait on deferred queue"
+}
+
+// A deferred entry may replace the live context because Scouter reads the deferred queue last.
+private fun checkDuplicate(previouslyDeferred: Boolean?, deferred: Boolean) {
+    if (previouslyDeferred != null && (previouslyDeferred || !deferred)) {
+        invalidDiagnostics("Invalid or duplicate active-request transaction ID")
+    }
+}
+
+private class ActiveRequestColumns(private val pack: MapPack) {
+    private fun column(name: String): ListValue = pack.get(name) as? ListValue
+        ?: invalidDiagnostics("Invalid active-request columns")
+    private val ids = column("id")
+    private val elapsed = column("elapsed")
+    private val states = column("stat")
+    private val transactions = column("txid")
+    private val cpus = column("cpu")
+    private val services = column("service")
+    private val names = column("name")
+    private val size = ids.size()
+
+    init {
+        val fields = listOf(elapsed, states, transactions, cpus, services, names)
+        if (size > MAX_ACTIVE_REQUESTS || fields.any { it.size() != size }) {
+            invalidDiagnostics("Inconsistent or excessive active-request rows")
+        }
+    }
+
+    fun decode(includeText: Boolean): List<ActiveRequest> {
+        val deferredByTransaction = mutableMapOf<Long, Boolean>()
+        val requests = (0 until size).associate { index -> request(index, includeText, deferredByTransaction) }
+        return requests.values.sortedWith(compareByDescending<ActiveRequest> { it.elapsedMs }.thenBy { it.txid })
+    }
+
+    private fun request(
+        index: Int,
+        includeText: Boolean,
+        deferredByTransaction: MutableMap<Long, Boolean>,
+    ): Pair<Long, ActiveRequest> {
+        val id = number(ids, index)
+        val duration = number(elapsed, index)
+        val cpu = number(cpus, index)
+        val state = optionalText(states, index) ?: invalidDiagnostics("Invalid active-request text")
+        val invalidTiming = duration < 0 || cpu < -1
+        if (id < 0 || invalidTiming || state !in threadStates) invalidDiagnostics("Invalid active-request values")
+        val rawTxid = optionalText(transactions, index) ?: invalidDiagnostics("Invalid active-request text")
+        val txid = transactionId(rawTxid)
+        val service = optionalText(services, index)
+        val name = optionalText(names, index)
+        val deferred = isDeferred(id, state, cpu, name)
+        checkDuplicate(deferredByTransaction.put(txid, deferred), deferred)
+        return txid to ActiveRequest(
+            txid.toString(),
+            id.toString(),
+            state,
+            duration,
+            cpu.takeIf { it >= 0 }?.toString(),
+            service.takeIf { includeText },
+            name.takeIf { includeText },
+        )
+    }
+
+    private fun number(column: ListValue, index: Int): Long = (column.get(index) as? DecimalValue)?.value
+        ?: invalidDiagnostics("Invalid active-request number")
+    private fun optionalText(column: ListValue, index: Int): String? = when (val value = column.get(index)) {
+        is NullValue -> null
+        is TextValue -> value.value
+        else -> invalidDiagnostics("Invalid active-request text")
+    }
+}

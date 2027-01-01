@@ -22,53 +22,14 @@ fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, optio
     val services = (beforeByHash.keys + afterByHash.keys).sorted().map { hash ->
         val left = beforeByHash[hash]
         val right = afterByHash[hash]
-        val conflict = left?.nameConflict == true || right?.nameConflict == true ||
-            (left?.serviceName != null && right?.serviceName != null && left.serviceName != right.serviceName)
-        val presence = when {
-            left == null -> ServicePresence.AFTER_ONLY
-            right == null -> ServicePresence.BEFORE_ONLY
-            else -> ServicePresence.BOTH
-        }
-        val delta = if (left == null || right == null || conflict) {
-            null
-        } else {
-            ServiceDelta(
-                right.requests - left.requests,
-                right.errors - left.errors,
-                (right.errorRate - left.errorRate) * 100.0,
-                right.elapsedTotalMs - left.elapsedTotalMs,
-                right.averageElapsedMs - left.averageElapsedMs,
-                right.maxElapsedMs.toLong() - left.maxElapsedMs.toLong(),
-            )
-        }
-        ComparedService(
-            hash,
-            presence,
-            conflict,
-            left?.visible(options.includeText),
-            right?.visible(options.includeText),
-            delta,
-        )
+        compareService(hash, left, right, options.includeText)
     }
     val left = baseline.snapshot()
     val right = candidate.snapshot()
-    val warnings = buildList {
-        add(ComparisonWarning.TRAFFIC_COVERAGE_UNVERIFIED)
-        if (left.source.serverId != right.source.serverId) add(ComparisonWarning.DIFFERENT_SERVER)
-        if (left.source.version != right.source.version) add(ComparisonWarning.DIFFERENT_COLLECTOR_VERSION)
-        if (left.query.objHash != right.query.objHash) add(ComparisonWarning.DIFFERENT_OBJECT)
-        if (left.query.timezone != right.query.timezone) add(ComparisonWarning.DIFFERENT_TIMEZONE)
-        if (left.durationMs != right.durationMs) add(ComparisonWarning.DIFFERENT_DURATION)
-        if (left.query.from < right.query.to && right.query.from < left.query.to) add(ComparisonWarning.OVERLAPPING_WINDOWS)
-        if (listOf(left, right).any { !it.captureExecutionComplete || it.lastFailure != null }) add(ComparisonWarning.INCOMPLETE_CAPTURE)
-        if (left.unavailableProfiles > 0 || right.unavailableProfiles > 0) add(ComparisonWarning.UNAVAILABLE_PROFILES)
-        if (left.unknownServiceNames > 0 || right.unknownServiceNames > 0) add(ComparisonWarning.UNRESOLVED_SERVICE_NAMES)
-        if (services.any { it.identityConflict }) add(ComparisonWarning.SERVICE_IDENTITY_CONFLICT)
-    }
     return CaptureComparison(
         left,
         right,
-        warnings,
+        comparisonWarnings(left, right, services),
         options.includeText,
         services.size,
         options.limit,
@@ -93,3 +54,60 @@ private fun ServiceSummary.snapshot() = ComparisonCapture(
     captureExecutionComplete, lastFailure, textStored, upstreamCoverage, sampling,
     capturedRecords, capturedErrors, unavailableProfiles, unknownServiceNames, totalServices,
 )
+
+private fun compareService(
+    hash: Int,
+    left: ServiceAggregate?,
+    right: ServiceAggregate?,
+    includeText: Boolean,
+): ComparedService {
+    val conflict = left?.nameConflict == true || right?.nameConflict == true ||
+        (left?.serviceName != null && right?.serviceName != null && left.serviceName != right.serviceName)
+    val presence = when {
+        left == null -> ServicePresence.AFTER_ONLY
+        right == null -> ServicePresence.BEFORE_ONLY
+        else -> ServicePresence.BOTH
+    }
+    val delta = if (left == null || right == null || conflict) {
+        null
+    } else {
+        ServiceDelta(
+            right.requests - left.requests,
+            right.errors - left.errors,
+            (right.errorRate - left.errorRate) * 100.0,
+            right.elapsedTotalMs - left.elapsedTotalMs,
+            right.averageElapsedMs - left.averageElapsedMs,
+            right.maxElapsedMs.toLong() - left.maxElapsedMs.toLong(),
+        )
+    }
+    return ComparedService(
+        hash,
+        presence,
+        conflict,
+        left?.visible(includeText),
+        right?.visible(includeText),
+        delta,
+    )
+}
+
+private fun comparisonWarnings(
+    left: ComparisonCapture,
+    right: ComparisonCapture,
+    services: List<ComparedService>,
+): List<ComparisonWarning> = buildList {
+    add(ComparisonWarning.TRAFFIC_COVERAGE_UNVERIFIED)
+    if (left.source.serverId != right.source.serverId) add(ComparisonWarning.DIFFERENT_SERVER)
+    if (left.source.version != right.source.version) add(ComparisonWarning.DIFFERENT_COLLECTOR_VERSION)
+    if (left.query.objHash != right.query.objHash) add(ComparisonWarning.DIFFERENT_OBJECT)
+    if (left.query.timezone != right.query.timezone) add(ComparisonWarning.DIFFERENT_TIMEZONE)
+    if (left.durationMs != right.durationMs) add(ComparisonWarning.DIFFERENT_DURATION)
+    if (left.query.from < right.query.to && right.query.from < left.query.to) add(ComparisonWarning.OVERLAPPING_WINDOWS)
+    addAll(coverageWarnings(left, right))
+    if (services.any { it.identityConflict }) add(ComparisonWarning.SERVICE_IDENTITY_CONFLICT)
+}
+
+private fun coverageWarnings(left: ComparisonCapture, right: ComparisonCapture): List<ComparisonWarning> = buildList {
+    if (listOf(left, right).any { !it.captureExecutionComplete || it.lastFailure != null }) add(ComparisonWarning.INCOMPLETE_CAPTURE)
+    if (left.unavailableProfiles > 0 || right.unavailableProfiles > 0) add(ComparisonWarning.UNAVAILABLE_PROFILES)
+    if (left.unknownServiceNames > 0 || right.unknownServiceNames > 0) add(ComparisonWarning.UNRESOLVED_SERVICE_NAMES)
+}

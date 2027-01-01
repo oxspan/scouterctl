@@ -50,30 +50,11 @@ class OnlineCommands(
         )
         val secret = password.read(connection.interactive, connection.noInput, request is OnlineRequest.Doctor && request.login)
         return source(endpoint, secret).use { observation ->
-            val timezoneCheck = when (request) {
-                is OnlineRequest.Search -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
-                is OnlineRequest.Capture -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
-                is OnlineRequest.CounterHistory -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
-                is OnlineRequest.CounterExport -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
-                else -> null
-            }
+            val timezoneCheck = validateTimezone(request, observation)
             when (request) {
                 is OnlineRequest.Doctor -> output.result(observation.info.toLiveJson(observation.timezone()))
 
-                OnlineRequest.CollectorStatus -> output.result(observation.status().toLiveJson(observation.info, observation.timezone()))
-
-                is OnlineRequest.CollectorConfig -> output.result(json.encodeToJsonElement(collectorSettings(observation, request.key).toSettingsDto(observation.info)))
-
-                is OnlineRequest.AgentStatus -> output.result(json.encodeToJsonElement(observation.agentStatus(request.objHash).toDto(observation.info)))
-
-                is OnlineRequest.AgentConfig -> output.result(json.encodeToJsonElement(agentSettings(observation, request.objHash, request.key).toDto(observation.info)))
-
-                is OnlineRequest.AgentActiveRequests -> {
-                    val snapshot = observation.activeRequests(request.objHash, request.includeText)
-                    output.result(json.encodeToJsonElement(snapshot.toDto(observation.info)), snapshot.complete)
-                }
-
-                is OnlineRequest.AgentThreadDump -> output.result(json.encodeToJsonElement(observation.threadDump(request.objHash).toDto(observation.info)))
+                is OnlineRequest.Inspection -> inspect(observation, request)
 
                 is OnlineRequest.CounterExport -> counterCaptures(request.directory).use { store ->
                     val manifest = exportCounters(
@@ -107,6 +88,35 @@ class OnlineCommands(
             }
         }
     }
+
+    private fun validateTimezone(
+        request: OnlineRequest,
+        observation: ObservationSource,
+    ): QueryTimezoneCheck? = when (request) {
+        is OnlineRequest.Search -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
+        is OnlineRequest.Capture -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
+        is OnlineRequest.CounterHistory -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
+        is OnlineRequest.CounterExport -> validateCollectorTimezone(request.query.timezone, request.query.from, request.query.to, observation.timezone())
+        else -> null
+    }
+
+    private fun inspect(observation: ObservationSource, request: OnlineRequest.Inspection): Int = when (request) {
+        OnlineRequest.CollectorStatus -> output.result(observation.status().toLiveJson(observation.info, observation.timezone()))
+
+        is OnlineRequest.CollectorConfig -> output.result(json.encodeToJsonElement(collectorSettings(observation, request.key).toSettingsDto(observation.info)))
+
+        is OnlineRequest.AgentStatus -> output.result(json.encodeToJsonElement(observation.agentStatus(request.objHash).toDto(observation.info)))
+
+        is OnlineRequest.AgentConfig -> output.result(json.encodeToJsonElement(agentSettings(observation, request.objHash, request.key).toDto(observation.info)))
+
+        is OnlineRequest.AgentActiveRequests -> {
+            val snapshot = observation.activeRequests(request.objHash, request.includeText)
+            output.result(json.encodeToJsonElement(snapshot.toDto(observation.info)), snapshot.complete)
+        }
+
+        is OnlineRequest.AgentThreadDump -> output.result(json.encodeToJsonElement(observation.threadDump(request.objHash).toDto(observation.info)))
+    }
+
     private fun profile(source: ObservationSource, request: OnlineRequest.Profile): Int {
         val profile = source.profile(request.date, request.txid, request.includeText, includeStepDetails = true)
         val data = if (request.groupSql) json.encodeToJsonElement(summarizeSql(profile, request.includeText).toDto()) else profile.toLiveJson()
