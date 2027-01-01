@@ -6,13 +6,9 @@ data class SavedConnection(val host: String, val port: Int, val user: String) {
     fun endpoint(timeoutMs: Int) = Endpoint(host, port, user, timeoutMs)
 }
 
-data class ContextConfig(
-    val schemaVersion: String = "scouterctl.contexts/v1",
-    val current: String? = null,
-    val contexts: Map<String, SavedConnection> = emptyMap(),
-) {
+data class ContextConfig(val current: String? = null, val contexts: Map<String, SavedConnection> = emptyMap()) {
     fun validate() {
-        if (schemaVersion != "scouterctl.contexts/v1" || (current != null && current !in contexts)) {
+        if (current != null && current !in contexts) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported or inconsistent context config")
         }
         contexts.forEach { (name, connection) ->

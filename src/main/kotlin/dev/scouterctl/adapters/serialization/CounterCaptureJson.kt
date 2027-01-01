@@ -11,6 +11,12 @@ import dev.scouterctl.core.CounterTarget
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.OperationFailure
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+
+private const val COUNTER_SCHEMA = "scouterctl.counter-capture/v1"
 
 @Serializable
 data class CounterExportQueryDto(
@@ -52,7 +58,7 @@ data class CounterCaptureManifestDto(
 )
 
 fun CounterCaptureManifest.toDto() = CounterCaptureManifestDto(
-    schemaVersion,
+    COUNTER_SCHEMA,
     source.toDto(),
     endpoint,
     CounterExportQueryDto(query.from, query.to, query.timezone, query.objHash, query.counter, query.chunkMinutes),
@@ -68,7 +74,20 @@ fun CounterCaptureManifest.toDto() = CounterCaptureManifestDto(
     executionComplete,
 )
 
-fun CounterCaptureManifestDto.toModel(): CounterCaptureManifest {
+internal fun decodeCounterManifest(content: String): CounterCaptureManifest {
+    val root = json.parseToJsonElement(content) as? JsonObject
+    if (root?.get("schemaVersion") != JsonPrimitive(COUNTER_SCHEMA)) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Unsupported capture schema; expected $COUNTER_SCHEMA")
+    }
+    val manifest = try {
+        json.decodeFromJsonElement<CounterCaptureManifestDto>(root)
+    } catch (_: SerializationException) {
+        throw OperationFailure(ErrorCode.IO_ERROR, "Counter capture integrity check failed")
+    }
+    return manifest.toModel()
+}
+
+private fun CounterCaptureManifestDto.toModel(): CounterCaptureManifest {
     val storedSamples = resolution == "stored-realtime" && intervalMs == null && missingValues == "omitted"
     val declaredSource = metadataScope == "current-collector-definition" && timezoneVerification == "operator-declared"
     val unknownCoverage = upstreamCoverage == "unknown" && sampling == "unknown"
@@ -76,7 +95,6 @@ fun CounterCaptureManifestDto.toModel(): CounterCaptureManifest {
         throw OperationFailure(ErrorCode.IO_ERROR, "Invalid counter capture metadata")
     }
     return CounterCaptureManifest(
-        schemaVersion,
         source.toModel(),
         endpoint,
         CounterExportQuery(query.from, query.to, query.timezone, query.objHash, query.counter, query.chunkMinutes),

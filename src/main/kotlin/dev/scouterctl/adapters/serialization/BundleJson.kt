@@ -64,11 +64,7 @@ internal fun EvidenceManifest.encodeManifest(): String {
 
 internal fun decodeManifest(content: String): EvidenceManifest {
     val root = json.parseToJsonElement(content) as? JsonObject ?: unsupportedCapture()
-    if ("schemaVersion" in root) {
-        if ("options" in root || "checkpoint" in root) unsupportedCapture()
-        requireCaptureSchema(content, "scouterctl.capture/v2", "scouterctl.capture/v3")
-        return json.decodeFromJsonElement<EvidenceManifestDto>(root).toModel()
-    }
+    if ("schemaVersion" in root) return decodeLegacyProfiles(root)
     if ("options" !in root || "checkpoint" !in root) unsupportedCapture()
     return json.decodeFromJsonElement<BundleDto>(root).toModel()
 }

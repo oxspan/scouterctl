@@ -1,11 +1,9 @@
 package dev.scouterctl.adapters.files
 
-import dev.scouterctl.adapters.serialization.CounterCaptureManifestDto
 import dev.scouterctl.adapters.serialization.CounterPointDto
+import dev.scouterctl.adapters.serialization.decodeCounterManifest
 import dev.scouterctl.adapters.serialization.json
-import dev.scouterctl.adapters.serialization.requireCaptureSchema
 import dev.scouterctl.adapters.serialization.toDto
-import dev.scouterctl.adapters.serialization.toModel
 import dev.scouterctl.application.CounterCaptureRepository
 import dev.scouterctl.core.CounterCaptureManifest
 import dev.scouterctl.core.CounterChunkFile
@@ -39,8 +37,7 @@ class CounterCaptureStore(private val directory: Path) : CounterCaptureRepositor
     override fun load(): CounterCaptureManifest = fileOperation {
         lock()
         val content = files.read("manifest.json", MAX_FILE_BYTES)
-        requireCaptureSchema(content, "scouterctl.counter-capture/v1")
-        decode<CounterCaptureManifestDto>(content).toModel()
+        decodeCounterManifest(content)
     }
 
     override fun save(manifest: CounterCaptureManifest) = fileOperation {

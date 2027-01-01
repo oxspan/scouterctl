@@ -4,7 +4,9 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.channels.FileChannel
@@ -14,6 +16,25 @@ import java.nio.file.StandardOpenOption.WRITE
 
 class ContextCliTest :
     FunSpec({
+        test("unversioned context files stay untouched on read and use the released format on update") {
+            val work = tempdir().toPath()
+            val cli = ContractCli(work)
+            val file = work.resolve("config.json")
+            val original = """{"current":null,"contexts":{}}"""
+            Files.writeString(file, original)
+            val listed = cli.run(listOf("context", "list"), null)
+            listed.exit shouldBe 0
+            listed.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.contexts/v1")
+            Files.readString(file) shouldBe original
+
+            val added = cli.run(listOf("context", "add", "--name", "local", "--user", "guest"), null)
+            added.exit shouldBe 0
+            added.data()["schemaVersion"] shouldBe JsonPrimitive("scouterctl.contexts/v1")
+            val saved = Json.parseToJsonElement(Files.readString(file)).jsonObject
+            saved["schemaVersion"] shouldBe JsonPrimitive("scouterctl.contexts/v1")
+            saved.getValue("contexts").jsonObject.containsKey("local") shouldBe true
+        }
+
         test("busy config refuses writes without losing existing data") {
             val work = tempdir().toPath()
             val cli = ContractCli(work)
@@ -91,6 +112,8 @@ class ContextCliTest :
             listOf(
                 "not-json private-sentinel",
                 """{"schemaVersion":"future","contexts":{}}""",
+                """{"schemaVersion":null,"contexts":{}}""",
+                """{"schemaVersion":1,"contexts":{}}""",
                 """{"schemaVersion":"scouterctl.contexts/v1","contexts":{},"password":"private-sentinel"}""",
                 """{"schemaVersion":"scouterctl.contexts/v1","current":"missing","contexts":{}}""",
             ).forEach { raw ->

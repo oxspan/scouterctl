@@ -1,11 +1,8 @@
 package dev.scouterctl.adapters.files
 
-import dev.scouterctl.adapters.serialization.CaptureManifestDto
+import dev.scouterctl.adapters.serialization.decodeLegacyTransactions
 import dev.scouterctl.adapters.serialization.json
-import dev.scouterctl.adapters.serialization.requireCaptureSchema
 import dev.scouterctl.adapters.serialization.toDto
-import dev.scouterctl.adapters.serialization.toModel
-import dev.scouterctl.adapters.serialization.unsupportedCapture
 import dev.scouterctl.application.CaptureRepository
 import dev.scouterctl.core.CaptureManifest
 import dev.scouterctl.core.ErrorCode
@@ -13,7 +10,6 @@ import dev.scouterctl.core.OperationFailure
 import dev.scouterctl.core.PageFile
 import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -26,10 +22,7 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
         val content = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS).bufferedReader().use {
             it.readText()
         }
-        val root = json.parseToJsonElement(content) as? JsonObject ?: unsupportedCapture()
-        if ("schemaVersion" !in root) return@fileOperation null
-        requireCaptureSchema(content, "scouterctl.capture/v1")
-        json.decodeFromString<CaptureManifestDto>(content).toModel()
+        decodeLegacyTransactions(content)
     }
     override fun save(manifest: CaptureManifest) = fileOperation(checkpointDirectory = directory) {
         atomicWrite(directory.resolve("manifest.json"), json.encodeToString(manifest.toDto()))

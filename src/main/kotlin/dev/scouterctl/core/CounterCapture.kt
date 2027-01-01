@@ -72,7 +72,6 @@ data class CounterChunk(
     val file: CounterChunkFile,
 )
 data class CounterCaptureManifest(
-    val schemaVersion: String = "scouterctl.counter-capture/v1",
     val source: ServerInfo,
     val endpoint: String,
     val query: CounterExportQuery,
@@ -81,7 +80,7 @@ data class CounterCaptureManifest(
 ) {
     fun validate() {
         val windows = query.windows()
-        if (schemaVersion != "scouterctl.counter-capture/v1" || chunks.size > windows.size ||
+        if (chunks.size > windows.size ||
             executionComplete != (chunks.size == windows.size)
         ) {
             damaged()

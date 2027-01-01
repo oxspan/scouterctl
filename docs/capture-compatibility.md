@@ -28,7 +28,7 @@ All new modes use a single writer lock, checksummed pages and atomic checkpoint 
 
 ## Released files
 
-Only legacy files use `schemaVersion`. The reader accepts the following released XLog identifiers.
+Only legacy XLog captures use `schemaVersion`. The reader accepts the following released XLog identifiers.
 
 | Identifier | Operations |
 | --- | --- |

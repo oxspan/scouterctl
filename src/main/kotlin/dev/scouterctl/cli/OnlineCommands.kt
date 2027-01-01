@@ -225,11 +225,11 @@ class OnlineCommands(
             }
             captureEvidence(source, request.query, options, stores.evidence(request.directory))
         }
-        val data = if (mode == CaptureMode.TRANSACTIONS) {
-            json.encodeToJsonElement(manifest.toTransactionResponse())
-        } else {
-            json.encodeToJsonElement(manifest.toResponse())
-        }
-        return output.result(data, manifest.complete, xlogCapture = true, timezoneCheck = timezoneCheck)
+        return output.result(
+            manifest.toResponseJson(),
+            manifest.complete,
+            xlogCapture = true,
+            timezoneCheck = timezoneCheck,
+        )
     }
 }
