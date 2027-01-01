@@ -223,7 +223,8 @@ val legacyFixture = sourceSets.create("legacyFixture")
 configurations.named(legacyFixture.implementationConfigurationName) {
     extendsFrom(configurations.implementation.get())
 }
-dependencies { add(legacyFixture.implementationConfigurationName, "com.h2database:h2:2.6.260") }
+// H2 2.6.260 requires Java 11. Keep the Java 8 fixture on the compatible driver.
+dependencies { add(legacyFixture.implementationConfigurationName, "com.h2database:h2:2.2.224") }
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>("compileLegacyFixtureKotlin") {
     setSource(files("src/test/kotlin/dev/scouterctl/fixture/TestService.kt"))
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
