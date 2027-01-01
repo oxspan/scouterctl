@@ -1,12 +1,16 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.files.*
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.adapters.serialization.EvidenceSearchDto
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.adapters.serialization.toModel
+import dev.scouterctl.core.ErrorCode
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 
 class EvidenceSearchFailureTest :

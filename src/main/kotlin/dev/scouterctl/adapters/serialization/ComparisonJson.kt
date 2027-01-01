@@ -1,6 +1,11 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureComparison
+import dev.scouterctl.core.ComparedService
+import dev.scouterctl.core.ComparisonCapture
+import dev.scouterctl.core.ComparisonWarning
+import dev.scouterctl.core.ServiceDelta
+import dev.scouterctl.core.ServicePresence
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

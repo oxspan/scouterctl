@@ -1,6 +1,12 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureMode
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.EvidencePage
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.Inspection
+import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.ProfileAvailability
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

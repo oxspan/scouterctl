@@ -1,6 +1,7 @@
 package dev.scouterctl.cli
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 import java.io.IOError
 
 fun interface PasswordInput {

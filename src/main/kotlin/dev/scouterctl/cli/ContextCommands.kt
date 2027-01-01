@@ -1,8 +1,11 @@
 package dev.scouterctl.cli
 
 import dev.scouterctl.adapters.serialization.json
-import dev.scouterctl.application.*
-import dev.scouterctl.core.*
+import dev.scouterctl.application.ContextRepository
+import dev.scouterctl.application.Contexts
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.SavedConnection
 import kotlinx.serialization.json.encodeToJsonElement
 
 class ContextCommands(private val repository: () -> ContextRepository, private val output: JsonOutput) {

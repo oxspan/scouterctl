@@ -1,6 +1,10 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.CaptureMode
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.Query
 
 data class CaptureOptions(
     val resume: Boolean,

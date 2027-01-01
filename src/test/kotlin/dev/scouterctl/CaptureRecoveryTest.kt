@@ -1,8 +1,13 @@
 package dev.scouterctl
 
 import dev.scouterctl.adapters.files.EvidenceStore
-import dev.scouterctl.application.*
-import dev.scouterctl.core.*
+import dev.scouterctl.application.CaptureOptions
+import dev.scouterctl.application.captureEvidence
+import dev.scouterctl.core.Cursor
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.XLogPage
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir

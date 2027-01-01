@@ -1,8 +1,13 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.core.*
-import kotlinx.serialization.json.*
+import dev.scouterctl.adapters.serialization.CaptureComparisonDto
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.adapters.serialization.toModel
+import dev.scouterctl.core.ComparisonWarning
+import dev.scouterctl.core.ServicePresence
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.abs
 
 internal fun verifyScaleOutput(scenario: ScaleScenario, output: String) {

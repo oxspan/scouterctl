@@ -1,6 +1,12 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.Cursor
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.ServerInfo
+import dev.scouterctl.core.XLogRecord
 import java.time.LocalDate
 
 sealed interface XLogEvent {

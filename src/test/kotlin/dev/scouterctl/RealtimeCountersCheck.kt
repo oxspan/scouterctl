@@ -2,8 +2,16 @@ package dev.scouterctl
 
 import dev.scouterctl.adapters.collector.CollectorSource
 import dev.scouterctl.bootstrap.BuildInfo
-import dev.scouterctl.core.*
-import kotlinx.serialization.json.*
+import dev.scouterctl.core.CounterAvailability
+import dev.scouterctl.core.Endpoint
+import dev.scouterctl.core.RealtimeCounters
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest

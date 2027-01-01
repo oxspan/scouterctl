@@ -1,6 +1,6 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.adapters.serialization.json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files

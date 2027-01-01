@@ -2,7 +2,15 @@ package dev.scouterctl.adapters.collector
 
 import dev.scouterctl.application.agentSettingValueIsVisible
 import dev.scouterctl.application.agentTextSettingValueIsVisible
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ActiveRequests
+import dev.scouterctl.core.AgentConfiguration
+import dev.scouterctl.core.AgentIdentity
+import dev.scouterctl.core.AgentJvm
+import dev.scouterctl.core.AgentJvmAvailability
+import dev.scouterctl.core.AgentStatus
+import dev.scouterctl.core.AgentThreadDump
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 import scouter.lang.pack.MapPack
 import scouter.lang.pack.ObjectPack
 import scouter.lang.pack.Pack

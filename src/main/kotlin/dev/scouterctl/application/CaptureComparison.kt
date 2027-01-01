@@ -1,6 +1,17 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureComparison
+import dev.scouterctl.core.ComparedService
+import dev.scouterctl.core.ComparisonCapture
+import dev.scouterctl.core.ComparisonOptions
+import dev.scouterctl.core.ComparisonWarning
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.ServiceAggregate
+import dev.scouterctl.core.ServiceDelta
+import dev.scouterctl.core.ServicePresence
+import dev.scouterctl.core.ServiceSummary
+import dev.scouterctl.core.ServiceSummaryOptions
 
 fun compareCaptures(before: EvidenceRepository, after: EvidenceRepository, options: ComparisonOptions): CaptureComparison {
     if (options.limit !in 1..1000) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")

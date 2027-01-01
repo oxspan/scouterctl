@@ -1,12 +1,31 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.application.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.serialization.CaptureManifestDto
+import dev.scouterctl.adapters.serialization.DictionaryTextDto
+import dev.scouterctl.adapters.serialization.EvidenceRecordDto
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.adapters.serialization.toDto
+import dev.scouterctl.adapters.serialization.toLegacyDto
+import dev.scouterctl.adapters.serialization.toModel
+import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.ComparisonWarning
+import dev.scouterctl.core.ContextConfig
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.ProfileAvailability
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileStep
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.ServerInfo
+import dev.scouterctl.core.ServicePresence
+import dev.scouterctl.core.ServiceSort
+import dev.scouterctl.core.SqlProfile
+import dev.scouterctl.core.XLogRecord
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.*
 
 class SerializationContractTest :
     FunSpec({

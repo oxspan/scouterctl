@@ -1,8 +1,13 @@
 package dev.scouterctl
 
 import dev.scouterctl.adapters.files.EvidenceStore
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.serialization.EvidenceRecordDto
+import dev.scouterctl.adapters.serialization.ProfileRecordDto
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.adapters.serialization.toModel
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileStep
+import dev.scouterctl.core.SqlProfile
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -10,7 +15,14 @@ import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit

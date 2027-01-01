@@ -1,6 +1,11 @@
 package dev.scouterctl.adapters.collector
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ActiveRequest
+import dev.scouterctl.core.ActiveRequests
+import dev.scouterctl.core.AgentIdentity
+import dev.scouterctl.core.AgentThreadDump
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 import scouter.lang.pack.MapPack
 import scouter.lang.pack.Pack
 import scouter.lang.value.BooleanValue

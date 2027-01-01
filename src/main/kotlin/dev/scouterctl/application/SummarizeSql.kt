@@ -1,6 +1,9 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileSqlSummary
+import dev.scouterctl.core.SqlAggregate
 
 fun summarizeSql(profile: ProfileRecord, includeText: Boolean): ProfileSqlSummary {
     val sql = profile.steps.mapNotNull { it.sql }

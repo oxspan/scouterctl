@@ -1,6 +1,9 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CounterDefinition
+import dev.scouterctl.core.CounterHistoryQuery
+import dev.scouterctl.core.CounterPoint
+import dev.scouterctl.core.CounterTarget
 import kotlinx.serialization.Serializable
 
 @Serializable

@@ -2,7 +2,9 @@ package dev.scouterctl
 
 import dev.scouterctl.application.describeCollectorTimezone
 import dev.scouterctl.application.validateCollectorTimezone
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CollectorTimezone
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

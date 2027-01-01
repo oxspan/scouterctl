@@ -1,6 +1,9 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.EvidenceFilter
+import dev.scouterctl.core.EvidenceSearch
+import dev.scouterctl.core.EvidenceSummary
+import dev.scouterctl.core.SearchRecord
 import kotlinx.serialization.Serializable
 
 @Serializable

@@ -1,6 +1,14 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.ProfileAvailability
+import dev.scouterctl.core.RepresentativeRequest
+import dev.scouterctl.core.ServiceAggregate
+import dev.scouterctl.core.ServiceSort
+import dev.scouterctl.core.ServiceSummary
+import dev.scouterctl.core.ServiceSummaryOptions
 
 fun summarizeCapture(store: EvidenceRepository, options: ServiceSummaryOptions): ServiceSummary {
     if (options.limit !in 1..1000) throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use --limit 1..1000")
