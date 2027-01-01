@@ -38,6 +38,8 @@ class Cli(private val dispatcher: CommandDispatcher, private val output: JsonOut
     @Option(names = ["--before"], description = ["inspect compare: baseline v2/v3/v5 capture directory"]) var before: Path? = null
     @Option(names = ["--after"], description = ["inspect compare: candidate v2/v3/v5 capture directory"]) var after: Path? = null
     @Option(names = ["--resume"]) var resume: Boolean = false
+    @Option(names = ["--include-service-names"], description = ["Capture potentially sensitive service names without profiles, SQL or error text"])
+    var includeServiceNames: Boolean = false
     @Option(names = ["--include-profiles"], description = [
         "Capture profiles in a v5 bundle for offline inspect.",
         "Default capture writes an XLog-only v4 bundle.",

@@ -111,3 +111,17 @@ Names are omitted unless `--include-text` is set, which requires stored text in 
 ## XLog metrics
 
 `xlog search` and new captures use the numeric totals already in each XLog pack. `sqlCount` and `apicallCount` count SQL operations and API calls. `sqlTime`, `apicallTime` and `cpu` are milliseconds. These durations can overlap and should not be added to reconstruct elapsed time. A zero from the pack is preserved even when the Agent or Collector cannot distinguish an unrecorded value from a measured zero. Older captures omit these fields. No extra request or free text is required.
+
+## Search by endpoint without profiles
+
+Use a separate directory for a service-name capture. Service names can contain internal paths or sensitive values. Storage is off by default.
+
+```sh
+scouterctl capture --date 20261101 --from 2026-11-01T00:00:00Z --to 2026-11-01T00:01:00Z \
+  --timezone UTC --object-hash 42 --directory endpoints --include-service-names
+scouterctl inspect search --directory endpoints --include-text --service-name '/fixture<GET>'
+```
+
+Repeat the capture with the same options and `--resume` to continue. The Collector receives service dictionary lookups only, in batches of up to 100 hashes. This mode never requests profiles, SQL text or error text. Do not combine it with `--include-profiles` or capture-time `--include-text`.
+
+Offline `inspect search` requires `--include-text` to display or filter by exact name. It resolves the dictionary across all pages before ranking matches, so searches read each page twice. Missing, blank or conflicting names remain unresolved. Use `--service-hash` to search without displaying names. The profile status is `not-requested`, which does not count as an unavailable profile.

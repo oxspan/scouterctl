@@ -9,6 +9,9 @@ import java.time.format.DateTimeParseException
 
 internal fun Cli.interpret(): CommandRequest {
     val command = words.joinToString(" ")
+    if (includeServiceNames && (command != "capture" || includeProfiles || includeText)) {
+        invalid("--include-service-names requires capture without --include-profiles or --include-text")
+    }
     if (storageDate != null && command != "xlog search") invalid("--storage-date requires xlog search")
     if (maxTotalPages != null && (command != "capture" || !includeProfiles)) {
         invalid("--max-total-pages requires capture --include-profiles")
@@ -135,7 +138,7 @@ private fun Cli.onlineRequest(command: String): OnlineRequest {
             storageDate?.let(::parseXLogStorageDate))
         "capture" -> OnlineRequest.Capture(
             required(query, "query"), required(directory, "--directory"), resume, maxPages, includeProfiles, includeText,
-            maxTotalPages,
+            maxTotalPages, includeServiceNames,
         )
         else -> invalid("Unknown command")
     }

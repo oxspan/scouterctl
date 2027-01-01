@@ -51,6 +51,7 @@ internal class MemorySource(
     override fun realtimeCounters(objHash: Int): RealtimeCounters = throw OperationFailure(ErrorCode.NOT_FOUND, "No Agent in memory fixture")
     override fun objects(date: String?): List<ObjectRecord> = emptyList()
     override fun page(query: Query, cursor: Cursor, includeText: Boolean, storageDate: java.time.LocalDate?) = fetch(cursor)
+    override fun serviceNames(date: String, hashes: List<Int>): Map<Int, String> = error("Unexpected name lookup")
     override fun profile(date: String, txid: Long, includeText: Boolean, includeStepDetails: Boolean) = profile(txid)
     override fun close() { closed = true }
 }
