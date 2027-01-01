@@ -28,6 +28,12 @@ To generate coverage reports and enforce the line/branch minimums, run `./gradle
 
 Same-repository PRs receive a bot comment with Linux test counts, coverage/thresholds, the CI result and run links. Re-runs update the existing comment and outdated commits are skipped. Windows checks remain in the workflow; fork and Dependabot PRs receive the Actions summary and artifacts without a comment because their tokens are read-only.
 
+## Kotlin quality checks
+
+Run `./gradlew ktlintCheck detekt` before submitting a PR. Both tasks also run with `check` and in Linux CI. Use `./gradlew ktlintFormat` to format Kotlin sources and Gradle Kotlin scripts, then review the diff and rerun both checks. The formatter follows `.editorconfig`. Detekt analyzes `src` without type resolution.
+
+The XML baselines under `config/ktlint` and `config/detekt` record existing findings. Fix new findings in code. Remove resolved entries when touching affected files. Review any baseline updates separately, especially after moving code because ktlint matches line and column numbers. Do not regenerate baselines just to pass CI.
+
 ## Code and tests
 
 - Implement CLI behavior in Kotlin. Use Kotest `FunSpec` and matchers; JUnit Platform runs Kotest, while test APIs remain Kotest. The native [Windows launcher](https://github.com/oxspan/scouterctl/blob/master/native/windows/README.md) is a separate platform boundary.

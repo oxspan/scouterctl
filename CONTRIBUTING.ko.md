@@ -28,6 +28,12 @@ Linux 명령 ZIP의 빌드·검증:
 
 같은 저장소의 PR에는 Linux 테스트 통과·실패·오류·스킵 수, 라인·분기 커버리지와 최소 기준, CI 결과와 실행 링크를 코멘트로 표시합니다. 재실행하면 기존 봇 코멘트를 갱신하며, 이전 커밋의 결과는 게시하지 않습니다. Windows 검사는 워크플로우에서 별도로 확인합니다. 읽기 전용 토큰을 사용하는 포크·Dependabot PR은 Actions 요약과 artifact를 제공하며 코멘트는 작성하지 않습니다.
 
+## Kotlin 품질 검사
+
+PR을 올리기 전에 `./gradlew ktlintCheck detekt`를 실행합니다. 두 검사는 `check`와 Linux CI에서도 실행됩니다. `./gradlew ktlintFormat`으로 Kotlin 소스와 Gradle Kotlin 스크립트를 정리한 뒤 변경 내용을 검토하고 두 검사를 다시 실행합니다. 포매터는 `.editorconfig`를 따릅니다. Detekt는 타입 해석 없이 `src`를 분석합니다.
+
+`config/ktlint`와 `config/detekt`의 XML 기준 파일은 기존 위반을 기록합니다. 새 위반은 코드에서 수정하고, 작업한 파일에서 해결된 항목은 기준 파일에서도 제거합니다. ktlint는 행과 열 번호로 위반을 식별하므로 코드를 옮길 때 특히 주의합니다. 기준 파일 변경은 별도로 검토하고 CI 통과만을 위해 재생성하지 않습니다.
+
 ## 코드와 테스트
 
 - CLI 기능은 Kotlin으로 작성합니다. Kotest `FunSpec`과 matcher를 사용하며 실행에는 JUnit Platform을 사용합니다. 네이티브 [Windows 실행기(영문)](https://github.com/oxspan/scouterctl/blob/master/native/windows/README.md)는 별도 플랫폼 구성 요소입니다.
