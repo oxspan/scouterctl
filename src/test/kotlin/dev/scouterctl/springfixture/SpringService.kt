@@ -2,7 +2,6 @@ package dev.scouterctl.springfixture
 
 import org.springframework.boot.SpringApplication
 import org.springframework.boot.autoconfigure.SpringBootApplication
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
@@ -61,6 +60,6 @@ fun main(args: Array<String>) {
     jdbc.execute("create alias fixture_delay for 'dev.scouterctl.springfixture.SlowQuery.delay'")
     jdbc.execute("create table fixture_rows(id integer primary key, marker varchar(100))")
     jdbc.update("insert into fixture_rows(id, marker) values (?, ?)", 1, "private-bind-marker")
-    val port = (context as ServletWebServerApplicationContext).webServer.port
+    val port = context.environment.getRequiredProperty("local.server.port", Int::class.java)
     Files.writeString(Path.of(args.single()), port.toString())
 }

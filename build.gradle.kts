@@ -62,12 +62,9 @@ dependencies {
     testImplementation("io.kotest:kotest-assertions-core:6.2.6")
     testImplementation("org.jetbrains.pty4j:pty4j:0.13.12")
     testImplementation("com.h2database:h2:2.3.232")
-    testImplementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+    testImplementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
     testImplementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
     testImplementation(platform("org.apache.logging.log4j:log4j-bom:2.25.5"))
-    listOf("core", "el", "websocket").forEach { module ->
-        testImplementation("org.apache.tomcat.embed:tomcat-embed-$module:10.1.61")
-    }
     testImplementation("org.springframework.boot:spring-boot-starter-web")
     testImplementation("org.springframework.boot:spring-boot-starter-jdbc")
     testImplementation(kotlin("reflect"))
