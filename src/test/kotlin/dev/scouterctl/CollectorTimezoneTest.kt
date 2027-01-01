@@ -48,6 +48,19 @@ class CollectorTimezoneTest : FunSpec({
         }
     }
 
+    test("an explicit storage partition does not bypass the declared timezone check") {
+        WireFixture(Fault.TIMEZONE_SEOUL).use { server ->
+            val args = listOf("xlog", "search", "--storage-date", "20261101", "--date", "20261031",
+                "--from", "2026-11-01T00:00:00Z", "--to", "2026-11-01T00:01:00Z",
+                "--timezone", "America/Los_Angeles", "--object-hash", "42")
+            val result = ContractCli(tempdir().toPath()).run(server, args)
+            result.exit shouldBe 2
+            val error = result.events.single()["error"]!!.jsonObject
+            error["code"] shouldBe JsonPrimitive("INVALID_ARGUMENT")
+            error["message"]!!.jsonPrimitive.content.contains("Asia/Seoul") shouldBe true
+        }
+    }
+
     for (profiles in listOf(false, true)) {
         test("timezone mismatch cannot create a ${if (profiles) "profile" else "XLog"} capture") {
             val work = tempdir().toPath()

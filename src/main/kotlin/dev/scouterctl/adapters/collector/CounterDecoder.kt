@@ -14,7 +14,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 internal fun decodeCounters(agent: AgentIdentity, metadata: List<Pack>, response: List<Pack>): RealtimeCounters {
     val engine = decodeCounterEngine(metadata)
     val values = if (agent.alive) decodeCounterValues(response) else emptyMap()
-    val names = engine.getCounterSet(agent.objType) + values.keys
+    // Realtime samples include object identity and sample time alongside plugin counters.
+    val names = engine.getCounterSet(agent.objType) + (values.keys - setOf("objHash", "time"))
     if (names.size > 5000) invalidCounters()
     return RealtimeCounters(agent, names.map { name ->
         if (name.isBlank() || name.length > 256 || name.any(Char::isISOControl)) invalidCounters()
