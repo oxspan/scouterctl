@@ -1,11 +1,16 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ProfileStep
+import dev.scouterctl.core.ProfileTransaction
+import dev.scouterctl.core.SqlProfile
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class ProfileTextTest :
     FunSpec({

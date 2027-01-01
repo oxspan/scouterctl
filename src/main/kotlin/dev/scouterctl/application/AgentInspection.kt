@@ -1,6 +1,8 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.AgentConfiguration
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 
 private val visibleAgentSettings = setOf(
     "net_collector_tcp_port", "net_collector_udp_port", "xlog_sampling_enabled", "trace_sampling_enabled",

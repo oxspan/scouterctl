@@ -1,6 +1,19 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.Cursor
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.ObjectRecord
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.ProfileCompleteness
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileStep
+import dev.scouterctl.core.ProfileTransaction
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.ServerInfo
+import dev.scouterctl.core.SqlProfile
+import dev.scouterctl.core.XLogMetrics
+import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName

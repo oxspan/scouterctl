@@ -4,9 +4,12 @@ import dev.scouterctl.adapters.collector.CollectorSource
 import dev.scouterctl.adapters.serialization.json
 import dev.scouterctl.adapters.serialization.toDto
 import dev.scouterctl.bootstrap.BuildInfo
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CounterAvailability
+import dev.scouterctl.core.Endpoint
+import dev.scouterctl.core.RealtimeCounters
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -15,7 +18,8 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption.*
+import java.nio.file.StandardOpenOption.CREATE_NEW
+import java.nio.file.StandardOpenOption.WRITE
 import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit

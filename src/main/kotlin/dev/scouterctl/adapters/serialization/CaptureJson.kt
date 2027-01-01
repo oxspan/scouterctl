@@ -1,6 +1,9 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.PageFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

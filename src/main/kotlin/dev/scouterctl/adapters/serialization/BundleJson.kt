@@ -1,8 +1,12 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureMode
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.OperationFailure
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 // Required fields distinguish a new bundle from a damaged legacy manifest.
 @Serializable

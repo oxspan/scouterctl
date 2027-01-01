@@ -1,7 +1,15 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.files.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.ProfileAvailability
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileTransaction
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.ServerInfo
+import dev.scouterctl.core.XLogRecord
 import java.nio.file.Path
 
 internal fun comparisonFixture(work: Path, before: Boolean): Path {

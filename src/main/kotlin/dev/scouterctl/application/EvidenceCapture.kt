@@ -1,6 +1,15 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureMode
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.ProfileAvailability
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.UnexpectedFailure
+import dev.scouterctl.core.XLogRecord
 
 fun captureEvidence(source: ObservationSource, query: Query, request: CaptureOptions, store: EvidenceRepository): EvidenceManifest {
     query.validate()

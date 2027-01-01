@@ -1,9 +1,15 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.core.Endpoint
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.nio.file.Path

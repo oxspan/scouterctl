@@ -1,6 +1,9 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.RepresentativeRequest
+import dev.scouterctl.core.ServiceAggregate
+import dev.scouterctl.core.ServiceSort
+import dev.scouterctl.core.ServiceSummary
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

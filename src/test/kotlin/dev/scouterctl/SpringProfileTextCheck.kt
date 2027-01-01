@@ -1,6 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.XLogRecord
 
 class SpringProfileTextCheck(private val cli: AgentCli, private val date: String) {
     fun verify(row: XLogRecord, route: String) {

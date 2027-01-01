@@ -1,7 +1,12 @@
 package dev.scouterctl
 
 import dev.scouterctl.application.summarizeSql
-import dev.scouterctl.core.*
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ProfileCompleteness
+import dev.scouterctl.core.ProfileRecord
+import dev.scouterctl.core.ProfileStep
+import dev.scouterctl.core.SqlAggregate
+import dev.scouterctl.core.SqlProfile
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 

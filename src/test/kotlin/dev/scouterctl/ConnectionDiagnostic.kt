@@ -1,8 +1,13 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.core.*
-import kotlinx.serialization.json.*
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.core.ErrorCode
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 // Project only known fields and reasons; raw output, arguments and exception messages can contain secrets.
 internal fun connectionDiagnostic(

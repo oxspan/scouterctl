@@ -1,9 +1,21 @@
 package dev.scouterctl.bootstrap
 
 import dev.scouterctl.adapters.collector.CollectorSource
-import dev.scouterctl.adapters.files.*
-import dev.scouterctl.cli.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.files.CaptureStore
+import dev.scouterctl.adapters.files.ContextStore
+import dev.scouterctl.adapters.files.CounterCaptureStore
+import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.cli.Cli
+import dev.scouterctl.cli.CommandDispatcher
+import dev.scouterctl.cli.ContextCommands
+import dev.scouterctl.cli.JsonOutput
+import dev.scouterctl.cli.OfflineCommands
+import dev.scouterctl.cli.OnlineCommands
+import dev.scouterctl.cli.TerminalPasswordInput
+import dev.scouterctl.cli.argumentFailure
+import dev.scouterctl.cli.configureHelp
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 import picocli.CommandLine
 import java.io.PrintStream
 import java.nio.file.Path

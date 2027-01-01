@@ -1,7 +1,7 @@
 package dev.scouterctl
 
 import com.pty4j.PtyProcessBuilder
-import dev.scouterctl.adapters.serialization.*
+import dev.scouterctl.adapters.serialization.json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream

@@ -2,13 +2,28 @@ package dev.scouterctl
 
 import dev.scouterctl.adapters.files.CaptureStore
 import dev.scouterctl.adapters.files.EvidenceStore
-import dev.scouterctl.adapters.serialization.*
-import dev.scouterctl.application.*
-import dev.scouterctl.core.*
+import dev.scouterctl.adapters.serialization.XLogRecordDto
+import dev.scouterctl.adapters.serialization.json
+import dev.scouterctl.adapters.serialization.toDto
+import dev.scouterctl.adapters.serialization.toLegacyDto
+import dev.scouterctl.adapters.serialization.toModel
+import dev.scouterctl.application.CaptureOptions
+import dev.scouterctl.application.captureEvidence
+import dev.scouterctl.application.resumeLegacyCapture
+import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.Cursor
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.XLogMetrics
+import dev.scouterctl.core.XLogPage
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.nio.file.Files
 
 class XLogMetricsTest :

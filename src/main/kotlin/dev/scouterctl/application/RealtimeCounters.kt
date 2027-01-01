@@ -1,6 +1,8 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.RealtimeCounters
 
 fun realtimeCounters(source: ObservationSource, objHash: Int, name: String?): RealtimeCounters {
     val result = source.realtimeCounters(objHash)

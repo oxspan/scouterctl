@@ -1,6 +1,9 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.EvidenceRecord
+import dev.scouterctl.core.Inspection
+import dev.scouterctl.core.OperationFailure
 
 fun inspectCapture(store: EvidenceRepository, txid: Long, includeText: Boolean): Inspection {
     val manifest = store.load()

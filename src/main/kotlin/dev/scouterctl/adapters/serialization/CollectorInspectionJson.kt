@@ -1,6 +1,8 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CollectorStatus
+import dev.scouterctl.core.RuntimeSetting
+import dev.scouterctl.core.ServerInfo
 import kotlinx.serialization.Serializable
 
 @Serializable
