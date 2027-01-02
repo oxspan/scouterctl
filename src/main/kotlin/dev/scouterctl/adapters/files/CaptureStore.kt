@@ -12,9 +12,10 @@ import dev.scouterctl.core.XLogRecord
 import kotlinx.serialization.encodeToString
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
 
 class CaptureStore(private val directory: Path) : CaptureRepository {
+    private val files = CaptureFiles(directory, ::damaged)
+
     fun create() = createCaptureDirectory(directory)
     override fun loadLegacy(): CaptureManifest? = fileOperation {
         requireCaptureDirectory(directory)
@@ -25,14 +26,14 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
         decodeLegacyTransactions(content)
     }
     override fun save(manifest: CaptureManifest) = fileOperation(checkpointDirectory = directory) {
-        atomicWrite(directory.resolve("manifest.json"), json.encodeToString(manifest.toDto()))
+        files.write("manifest.json", json.encodeToString(manifest.toDto()))
     }
     override fun validate(manifest: CaptureManifest) = fileOperation {
         manifest.files.forEachIndexed { index, entry ->
             if (entry.name != "page-%06d.jsonl".format(index + 1) ||
-                digest(Files.readAllBytes(directory.resolve(entry.name))) != entry.sha256
+                files.fileDigest(entry.name) != entry.sha256
             ) {
-                throw OperationFailure(ErrorCode.IO_ERROR, "Capture file integrity check failed")
+                damaged()
             }
         }
     }
@@ -40,14 +41,9 @@ class CaptureStore(private val directory: Path) : CaptureRepository {
         fileOperation(checkpointDirectory = directory) {
             val name = "page-%06d.jsonl".format(index + 1)
             val content = records.joinToString("") { json.encodeToString(it.toDto()) + "\n" }
-            atomicWrite(directory.resolve(name), content)
-            PageFile(name, digest(content.toByteArray(Charsets.UTF_8)), records.size)
+            files.write(name, content)
+            PageFile(name, files.digest(content.toByteArray(Charsets.UTF_8)), records.size)
         }
-    private fun atomicWrite(path: Path, content: String) {
-        val partial = path.resolveSibling(path.fileName.toString() + ".partial")
-        Files.writeString(partial, content)
-        replaceAtomically(partial, path)
-    }
-    private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
-        .digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun damaged(): Nothing = throw OperationFailure(ErrorCode.IO_ERROR, "Capture file integrity check failed")
 }

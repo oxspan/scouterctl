@@ -1,8 +1,15 @@
 package dev.scouterctl.cli
 
+import dev.scouterctl.core.CaptureMode
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.MAX_CAPTURE_PAGES
 import dev.scouterctl.core.OperationFailure
+
+internal fun Cli.captureMode(): CaptureMode = when {
+    includeProfiles -> CaptureMode.PROFILES
+    includeServiceNames -> CaptureMode.SERVICE_NAMES
+    else -> CaptureMode.TRANSACTIONS
+}
 
 internal fun Cli.validateCaptureOptions(command: String) {
     val transactionsOnly = command == "capture" && !includeProfiles && !includeText

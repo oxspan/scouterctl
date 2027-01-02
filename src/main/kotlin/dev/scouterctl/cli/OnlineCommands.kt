@@ -198,11 +198,6 @@ class OnlineCommands(
         request: OnlineRequest.Capture,
         timezoneCheck: QueryTimezoneCheck?,
     ): Int {
-        val mode = when {
-            request.includeProfiles -> CaptureMode.PROFILES
-            request.includeServiceNames -> CaptureMode.SERVICE_NAMES
-            else -> CaptureMode.TRANSACTIONS
-        }
         val manifest = CaptureCancellation().use { cancellation ->
             val options = CaptureOptions(
                 request.resume,
@@ -211,9 +206,9 @@ class OnlineCommands(
                 request.includeText,
                 request.maxTotalPages,
                 cancellation::cancelled,
-                mode,
+                request.mode,
             )
-            if (request.resume && mode == CaptureMode.TRANSACTIONS) {
+            if (request.resume && request.mode == CaptureMode.TRANSACTIONS) {
                 resumeLegacyCapture(source, request.query, options, stores.captures(request.directory))?.let { legacy ->
                     return output.result(
                         json.encodeToJsonElement(legacy.toResponse()),

@@ -1,13 +1,15 @@
 package dev.scouterctl.adapters.files
 
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
 import java.nio.file.StandardOpenOption.WRITE
+import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.util.Locale
+import java.util.HexFormat
 
 internal class CaptureFiles(private val directory: Path, private val damaged: () -> Nothing) {
     fun read(name: String, limit: Int): String {
@@ -28,7 +30,15 @@ internal class CaptureFiles(private val directory: Path, private val damaged: ()
         replaceAtomically(partial, directory.resolve(name))
     }
 
-    fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
-        "%02x".format(Locale.ROOT, it)
+    fun fileDigest(name: String): String {
+        val file = directory.resolve(name)
+        if (!Files.isRegularFile(file, NOFOLLOW_LINKS)) damaged()
+        val hash = MessageDigest.getInstance("SHA-256")
+        DigestInputStream(Files.newInputStream(file, NOFOLLOW_LINKS), hash).use {
+            it.transferTo(OutputStream.nullOutputStream())
+        }
+        return HexFormat.of().formatHex(hash.digest())
     }
+
+    fun digest(bytes: ByteArray): String = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 }

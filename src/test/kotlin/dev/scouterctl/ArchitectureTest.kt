@@ -35,6 +35,16 @@ class ArchitectureTest :
             )
             violations shouldBe emptyList()
         }
+        test("only the collector session owns sockets and only the collector adapter uses Scouter classes") {
+            val collector = "dev.scouterctl.adapters.collector"
+            val socket = "java.net.Socket"
+            val pack = "scouter.lang.pack.MapPack"
+            violation(Dependency("$collector.CollectorSession", socket)) shouldBe null
+            violation(Dependency("$collector.CollectorXLogs", pack)) shouldBe null
+            violation(Dependency("$collector.CollectorXLogs", socket)) shouldBe "$collector.CollectorXLogs -> $socket"
+            val cli = "dev.scouterctl.cli.OnlineCommands"
+            violation(Dependency(cli, pack)) shouldBe "$cli -> $pack"
+        }
         test("compiled fully qualified I/O adapter properties and serialization annotations are rejected") {
             val fixtureRoot = Path.of(
                 dev.scouterctl.architecturefixtures.core.InnerOnly::class.java
@@ -111,6 +121,11 @@ private fun violation(edge: Dependency): String? {
     val from = layer(edge.from) ?: return "${edge.from} -> ${edge.to}"
     val to = layer(edge.to)
     val forbidden = when {
+        edge.to == "java.net.Socket" ->
+            edge.from.substringBefore('$') != "dev.scouterctl.adapters.collector.CollectorSession"
+
+        edge.to.startsWith("scouter.") -> from != "collector"
+
         from == "cli" && to == "serialization" ->
             edge.to.substringAfterLast('.').substringBefore('$') in storedDocuments
 

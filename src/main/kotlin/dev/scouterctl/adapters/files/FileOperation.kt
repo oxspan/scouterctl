@@ -38,9 +38,9 @@ internal inline fun <T> fileOperation(checkpointDirectory: Path? = null, block: 
         "Local file I/O failed ($category); check the path, permissions and available disk space$hint",
     )
 } catch (_: IllegalArgumentException) {
-    throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest")
+    throw UnexpectedFailure.invalidArgument()
 } catch (_: java.time.DateTimeException) {
-    throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date or timestamp")
+    throw UnexpectedFailure.invalidDate()
 } catch (_: Exception) {
-    throw UnexpectedFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded")
+    throw UnexpectedFailure.decoding()
 }
