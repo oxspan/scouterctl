@@ -8,9 +8,9 @@ plugins {
 }
 
 apply(from = "gradle/coverage.gradle.kts")
+apply(from = "gradle/quality.gradle.kts")
 group = "dev.scouterctl"
-version = providers.gradleProperty("candidateVersion").orElse(
-    providers.fileContents(layout.projectDirectory.file("version.txt")).asText.map(String::trim)).get()
+version = providers.gradleProperty("candidateVersion").orElse(providers.fileContents(layout.projectDirectory.file("version.txt")).asText.map(String::trim)).get()
 require(version.toString().matches(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {
     "version.txt must contain a release version (major.minor.patch)"
 }
@@ -19,7 +19,10 @@ val packageVersion = tasks.register("packageVersion") {
     inputs.property("version", project.version.toString())
     outputs.file(packageVersionFile)
     doLast {
-        packageVersionFile.get().asFile.apply { parentFile.mkdirs(); writeText("${project.version}\n") }
+        packageVersionFile.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText("${project.version}\n")
+        }
     }
 }
 repositories { mavenCentral() }
@@ -57,17 +60,14 @@ distributions {
 dependencies {
     implementation(files("vendor/scouter-common-2.21.3.jar"))
     implementation("info.picocli:picocli:4.7.7")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    testImplementation("io.kotest:kotest-runner-junit5:6.2.6")
-    testImplementation("io.kotest:kotest-assertions-core:6.2.6")
-    testImplementation("org.jetbrains.pty4j:pty4j:0.13.12")
-    testImplementation("com.h2database:h2:2.3.232")
-    testImplementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
-    testImplementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
-    testImplementation(platform("org.apache.logging.log4j:log4j-bom:2.25.5"))
-    listOf("core", "el", "websocket").forEach { module ->
-        testImplementation("org.apache.tomcat.embed:tomcat-embed-$module:10.1.61")
-    }
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
+    testImplementation("io.kotest:kotest-assertions-core:6.3.0")
+    testImplementation("org.jetbrains.pty4j:pty4j:0.14.0")
+    testImplementation("com.h2database:h2:2.6.260")
+    testImplementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
+    testImplementation(platform("com.fasterxml.jackson:jackson-bom:2.23.1"))
+    testImplementation(platform("org.apache.logging.log4j:log4j-bom:2.26.1"))
     testImplementation("org.springframework.boot:spring-boot-starter-web")
     testImplementation("org.springframework.boot:spring-boot-starter-jdbc")
     testImplementation(kotlin("reflect"))
@@ -144,8 +144,7 @@ tasks.register<JavaExec>("recoverySmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.SpringSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--recovery")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
 
 val pocDist = tasks.register<Zip>("pocDist") {
@@ -193,8 +192,11 @@ tasks.register<JavaExec>("resumeReadCheck") {
     description = "Measure synthetic profile-capture resume reads and elapsed time (opt-in)."
     dependsOn(tasks.testClasses)
     val externalJar = providers.gradleProperty("cliJar")
-    classpath = if (externalJar.isPresent) files(file(externalJar.get())) + sourceSets.test.get().runtimeClasspath
-        else sourceSets.test.get().runtimeClasspath
+    classpath = if (externalJar.isPresent) {
+        files(file(externalJar.get())) + sourceSets.test.get().runtimeClasspath
+    } else {
+        sourceSets.test.get().runtimeClasspath
+    }
     mainClass.set("dev.scouterctl.ResumeReadBenchmarkKt")
     maxHeapSize = "512m"
     args(providers.gradleProperty("resumeReadResults").getOrElse("build/resume-read-results"))
@@ -216,8 +218,10 @@ tasks.register<JavaExec>("timezoneStorageCheck") {
     dependsOn(tasks.testClasses, "fatJar")
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.TimezoneStorageCheckKt")
-    args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"),
-        providers.gradleProperty("timezoneResults").getOrElse("build/timezone-storage-results"))
+    args(
+        providers.gradleProperty("scouterRoot").getOrElse("../scouter"),
+        providers.gradleProperty("timezoneResults").getOrElse("build/timezone-storage-results"),
+    )
     systemProperty("cli.jar", layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath)
 }
 
@@ -226,6 +230,7 @@ val legacyFixture = sourceSets.create("legacyFixture")
 configurations.named(legacyFixture.implementationConfigurationName) {
     extendsFrom(configurations.implementation.get())
 }
+// H2 2.6.260 requires Java 11. Keep the Java 8 fixture on the compatible driver.
 dependencies { add(legacyFixture.implementationConfigurationName, "com.h2database:h2:2.2.224") }
 tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>("compileLegacyFixtureKotlin") {
     setSource(files("src/test/kotlin/dev/scouterctl/fixture/TestService.kt"))
@@ -243,8 +248,7 @@ tasks.register<JavaExec>("collectorInspectionSmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.SpringSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--inspection-only")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
 
 tasks.register<JavaExec>("agentInspectionSmoke") {
@@ -252,8 +256,7 @@ tasks.register<JavaExec>("agentInspectionSmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.AgentSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--inspection-only")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
 
 tasks.register<JavaExec>("agentDiagnosticsSmoke") {
@@ -264,16 +267,13 @@ tasks.register<JavaExec>("agentDiagnosticsSmoke") {
     systemProperty("cli.jar", layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath)
 }
 
-
 tasks.register<JavaExec>("counterSmoke") {
     dependsOn(tasks.testClasses, "fatJar")
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.AgentSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--counter-only")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
-
 
 tasks.register<JavaExec>("hostCounterSmoke") {
     dependsOn(tasks.testClasses)
@@ -282,8 +282,7 @@ tasks.register<JavaExec>("hostCounterSmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.AgentSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--host-counters")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
 
 tasks.register<JavaExec>("counterHistorySmoke") {
@@ -291,15 +290,17 @@ tasks.register<JavaExec>("counterHistorySmoke") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("dev.scouterctl.AgentSmokeKt")
     args(providers.gradleProperty("scouterRoot").getOrElse("../scouter"), "--counter-history-only")
-    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(
-        layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
+    systemProperty("cli.jar", providers.gradleProperty("cliJar").getOrElse(layout.buildDirectory.file("libs/scouterctl-${project.version}-all.jar").get().asFile.absolutePath))
 }
 
 // Opt-in Windows x64 packaging; ordinary Kotlin builds do not need a native toolchain.
 val zigHome = providers.gradleProperty("zigHome")
 val windowsJdkHome = providers.gradleProperty("windowsJdkHome").orElse(
-    if (System.getProperty("os.name").startsWith("Windows")) providers.systemProperty("java.home")
-    else providers.environmentVariable("WINDOWS_JAVA_HOME")
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        providers.systemProperty("java.home")
+    } else {
+        providers.environmentVariable("WINDOWS_JAVA_HOME")
+    },
 )
 val windowsLauncherFile = layout.buildDirectory.file("windows-launcher/scouterctl.exe")
 val compileWindowsLauncher = tasks.register<Exec>("compileWindowsLauncher") {
@@ -319,9 +320,11 @@ val compileWindowsLauncher = tasks.register<Exec>("compileWindowsLauncher") {
         check(include.resolve("win32/jni_md.h").isFile) { "Windows JDK headers are required" }
         val output = windowsLauncherFile.get().asFile
         output.parentFile.mkdirs()
-        commandLine(zig, "c++", "-target", "x86_64-windows-gnu", "-std=c++17", "-O2", "-static", "-municode",
+        commandLine(
+            zig, "c++", "-target", "x86_64-windows-gnu", "-std=c++17", "-O2", "-static", "-municode",
             "-Wall", "-Wextra", "-Werror", "-I$include", "-I${include.resolve("win32")}",
-            "launcher.cpp", "launcher.rc", "-lshell32", "-o", output)
+            "launcher.cpp", "launcher.rc", "-lshell32", "-o", output,
+        )
     }
 }
 val releaseInputDirectory = providers.gradleProperty("releaseInputDirectory").map { file(it) }
@@ -350,7 +353,9 @@ tasks.test {
         // Java's legacy Windows child-process quoting can discard backslashes before quotes.
         systemProperty("jdk.lang.Process.allowAmbiguousCommands", "false")
         systemProperty("cli.windows.distribution", file(windowsDistribution.get()).absolutePath)
-    } else exclude("**/WindowsLauncherTest*")
+    } else {
+        exclude("**/WindowsLauncherTest*")
+    }
 }
 
 val linuxDistZip = tasks.register<Zip>("linuxDistZip") {
@@ -369,10 +374,12 @@ val releaseInputs = tasks.register<Sync>("releaseInputs") {
     doLast {
         val directory = layout.buildDirectory.dir("release-inputs").get().asFile
         val names = listOf("scouterctl-${project.version}.zip", "scouterctl-${project.version}-linux-x64.zip", "scouterctl-${project.version}-all.jar").sorted()
-        directory.resolve("SHA256SUMS").writeText(names.joinToString("") { name ->
-            val hash = MessageDigest.getInstance("SHA-256").digest(directory.resolve(name).readBytes()).joinToString("") { "%02x".format(it) }
-            "$hash  $name\n"
-        })
+        directory.resolve("SHA256SUMS").writeText(
+            names.joinToString("") { name ->
+                val hash = MessageDigest.getInstance("SHA-256").digest(directory.resolve(name).readBytes()).joinToString("") { "%02x".format(it) }
+                "$hash  $name\n"
+            },
+        )
     }
 }
 val releasePackages = tasks.register<Sync>("releasePackages") {
@@ -388,10 +395,12 @@ val releasePackages = tasks.register<Sync>("releasePackages") {
     doLast {
         val directory = layout.buildDirectory.dir("release").get().asFile
         val names = listOf("scouterctl-${project.version}-linux-x64.zip", "scouterctl-${project.version}-windows-x64.zip")
-        directory.resolve("SHA256SUMS").writeText(names.joinToString("") { name ->
-            val hash = MessageDigest.getInstance("SHA-256").digest(directory.resolve(name).readBytes()).joinToString("") { "%02x".format(it) }
-            "$hash  $name\n"
-        })
+        directory.resolve("SHA256SUMS").writeText(
+            names.joinToString("") { name ->
+                val hash = MessageDigest.getInstance("SHA-256").digest(directory.resolve(name).readBytes()).joinToString("") { "%02x".format(it) }
+                "$hash  $name\n"
+            },
+        )
     }
 }
 listOf("verifyReleaseInputs" to "inputs", "verifyCommandRelease" to "bundle").forEach { (taskName, mode) ->
@@ -403,9 +412,15 @@ listOf("verifyReleaseInputs" to "inputs", "verifyCommandRelease" to "bundle").fo
         mainClass.set("dev.scouterctl.CommandPackageCheckKt")
         systemProperty("release.libraries", (listOf(tasks.jar.get().archiveFile.get().asFile.name) + configurations.runtimeClasspath.get().files.map { it.name }).joinToString("|"))
         systemProperty("jdk.lang.Process.allowAmbiguousCommands", "false")
-        args(mode, project.version.toString(), if (mode == "inputs")
-            releaseInputDirectory.orElse(layout.buildDirectory.dir("release-inputs").map { it.asFile }).get().absolutePath
-            else layout.buildDirectory.dir("release").get().asFile.absolutePath)
+        args(
+            mode,
+            project.version.toString(),
+            if (mode == "inputs") {
+                releaseInputDirectory.orElse(layout.buildDirectory.dir("release-inputs").map { it.asFile }).get().absolutePath
+            } else {
+                layout.buildDirectory.dir("release").get().asFile.absolutePath
+            },
+        )
     }
 }
 

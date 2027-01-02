@@ -10,7 +10,9 @@ internal val supportedCollectorVersions = setOf(
 
 internal fun requireSupportedCollector(version: String) {
     if (version.substringBefore(' ') !in supportedCollectorVersions) {
-        throw OperationFailure(ErrorCode.VERSION_MISMATCH,
-            "Collector version is not supported; see docs/supported-versions.md")
+        throw OperationFailure(
+            ErrorCode.VERSION_MISMATCH,
+            "Collector version is not supported; see docs/supported-versions.md",
+        )
     }
 }

@@ -41,6 +41,8 @@ The normal Kotest suite uses protocol fixtures; it does not download Collector d
 
 The smoke tasks execute the JDKs, classpath entries, and Agent JARs selected by the operator with that operator's permissions. Use a trusted local build or a verified upstream distribution in a directory writable only by trusted users. This also applies to the Windows JDK and CLI JAR used from WSL. To evaluate third-party builds, use a disposable environment without personal credentials.
 
+Use absolute paths for Java, JAR and classpath overrides. The launch checks require a Java executable under a bin directory, verify expected JAR entries and reject empty classpath elements. They cannot establish the provenance of a local build.
+
 On Linux, select a Collector from an extracted official release archive:
 
 ```bash
@@ -69,7 +71,18 @@ SCOUTER_COUNTER_RECOVERY=true ./gradlew counterHistorySmoke
 
 `JAVA8`, `SCOUTER_DIST` and `SCOUTER_SOURCE` refer to your Java 8 installation, extracted distribution and built Scouter source checkout. The legacy JDBC dependency is test-only and is excluded from the CLI package. Build/run Gradle with JDK 21.
 
+The live thread dump requires the Attach API in the service JVM. A standalone Java 8 JRE without `com.sun.tools.attach.VirtualMachine` can report `NOT_FOUND` even when active requests are visible. To run this check with a JDK 21 service and a matching Agent, keep the Collector overrides and run the following in a subshell.
+
+```bash
+(
+  unset SCOUTER_AGENT_JAR SCOUTER_SERVICE_JAVA SCOUTER_SERVICE_CLASSPATH
+  ./gradlew agentDiagnosticsSmoke -PscouterRoot="$SCOUTER_SOURCE"
+)
+```
+
 `agentDiagnosticsSmoke` holds one real instrumented HTTP request on a latch, observes the active request with and without names, finds the held request in a live thread dump, releases it and matches the same transaction ID in stored XLogs. It also checks empty snapshots, authentication, missing targets and unchanged Collector/account/Agent configuration. It enables self-attachment only for its isolated fixture JVM and stops its processes in `finally`. The printed evidence directory contains raw CLI JSON/stderr, `diagnostics-summary.json` and `teardown.json`. As with the other Agent checks, use `SCOUTER_COLLECTOR_*`, `SCOUTER_AGENT_JAR` and `SCOUTER_SERVICE_*` for a chosen distribution; the ordinary test suite uses protocol fixtures and cannot establish actual Agent/JVM support.
+
+The current Servlet fixture uses Spring Boot 4.2.1 and the embedded Tomcat version managed by its BOM. The Spring Boot 3 results in [supported versions](supported-versions.md) describe earlier Agent runs. Run the instrumented smoke checks before extending those claims to Boot 4.
 
 For Servlet checks, unset the legacy `SCOUTER_AGENT_JAR`, `SCOUTER_SERVICE_JAVA` and `SCOUTER_SERVICE_CLASSPATH` overrides. Use `springSmoke` with a built Java 21-capable Agent from the source checkout. `recoverySmoke` adds actual Collector stop/restart to that scenario. `collectorInspectionSmoke` starts only the Collector and checks status, settings, authentication and unchanged configuration/account files; it does not start an Agent or application. The optional `SCOUTER_SERVICE_*` and `SCOUTER_AGENT_JAR` overrides apply to `agentSmoke`, `agentInspectionSmoke`, `counterSmoke` and `counterHistorySmoke`, not `springSmoke`.
 
@@ -91,11 +104,11 @@ export SCOUTER_HOST_NETWORK_URL="https://api.github.com/repos/scouter-project/sc
 ./gradlew hostCounterSmoke -PscouterRoot="$SCOUTER_SOURCE"
 ```
 
-`HOST_DIST` is the extracted distribution supplying the Host Agent. The smoke starts its own Collector, Host Agent and Java service, uses a private registry, drives real SQL HTTP requests, writes and syncs a 64 MiB temporary file, and stops its child processes. An optional network response is discarded and bounded to 64 MiB. Host network collection excludes loopback traffic; local HTTP requests alone do not prove a nonzero network rate.
+`HOST_DIST` is the extracted distribution supplying the Host Agent. The smoke starts its own Collector, Host Agent and Java service, uses a private registry, drives real SQL HTTP requests, writes and syncs a 64 MiB temporary file, and stops its child processes. The optional network probe accepts only the exact HTTPS URL shown above and follows no redirects. Its response is discarded and bounded to 64 MiB. Host network collection excludes loopback traffic; local HTTP requests alone do not prove a nonzero network rate.
 
 The default smoke requires disk/network values. For the known 2.21.3 missing-field case, `SCOUTER_HOST_EXPECT_IO=false` instead verifies that those fields remain unavailable after the collection interval. That result must not be reported as successful I/O collection.
 
-From WSL, optional native Windows client verification uses `SCOUTER_WINDOWS_JAVA` as a WSL executable path to Windows `java.exe`. Set `SCOUTER_WINDOWS_JAR` and `SCOUTER_WINDOWS_CONFIG` to native Windows paths for a local copy of the same CLI JAR and a nonexistent test config file. The helper passes credentials through the child environment and scopes `WSLENV` to that process.
+From WSL, optional native Windows client verification uses `SCOUTER_WINDOWS_JAVA` as a WSL executable path to Windows `java.exe`. Set `SCOUTER_WINDOWS_JAR` and `SCOUTER_WINDOWS_CONFIG` to native Windows paths for a local copy of the same CLI JAR and a nonexistent test config file. The helper verifies the JAR against the local CLI through the standard WSL drive mount (for example, /mnt/c). The helper passes credentials through the child environment and scopes `WSLENV` to that process.
 
 ## Collector restart recovery
 

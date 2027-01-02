@@ -1,8 +1,7 @@
 package dev.scouterctl
 
-import dev.scouterctl.adapters.serialization.*
-
 import com.pty4j.PtyProcessBuilder
+import dev.scouterctl.adapters.serialization.json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.io.ByteArrayOutputStream
@@ -10,8 +9,13 @@ import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-internal class TerminalCli(work: Path, args: List<String>, password: String? = null, command: List<String>? = null,
-    noColor: String? = null) : AutoCloseable {
+internal class TerminalCli(
+    work: Path,
+    args: List<String>,
+    password: String? = null,
+    command: List<String>? = null,
+    noColor: String? = null,
+) : AutoCloseable {
     private val environment = System.getenv().toMutableMap().apply {
         remove("SCOUTERCTL_PASSWORD")
         put("SCOUTERCTL_CONFIG", work.resolve("config.json").toString())

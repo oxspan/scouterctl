@@ -1,11 +1,14 @@
 package dev.scouterctl
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.XLogRecord
 
 class SpringProfileTextCheck(private val cli: AgentCli, private val date: String) {
     fun verify(row: XLogRecord, route: String) {
-        val event = cli.run("text-profile-${row.txid}",
-            listOf("profile", "get", "--date", date, "--txid", row.txid, "--include-text")).single()
+        val event = cli.run(
+            "text-profile-${row.txid}",
+            listOf("profile", "get", "--date", date, "--txid", row.txid, "--include-text"),
+        ).single()
         val profile = decodeLiveProfile(event["data"]!!)
         val transaction = checkNotNull(profile.transaction)
         val serviceName = if (route == "/error") route else "$route<GET>"
@@ -18,11 +21,13 @@ class SpringProfileTextCheck(private val cli: AgentCli, private val date: String
                 check(error.hash == row.errorHash && error.status == "resolved")
                 check(checkNotNull(error.text).contains("private-application-error-marker"))
             }
+
             "/poc/sql-error" -> {
                 val error = checkNotNull(transaction.error)
                 check(error.hash == row.errorHash && error.status == "resolved")
                 check(checkNotNull(error.text).contains("Unique index or primary key violation"))
             }
+
             else -> check(transaction.error == null)
         }
         val sql = profile.steps.mapNotNull { it.sql }
@@ -31,9 +36,13 @@ class SpringProfileTextCheck(private val cli: AgentCli, private val date: String
                 val statement = sql.single()
                 val expected = expectedSpringSql(route)
                 check(statement.statement == DictionaryText(statement.hash, expected))
-                if (route == "/poc/sql-error") check(statement.error == transaction.error)
-                else check(statement.error == null)
+                if (route == "/poc/sql-error") {
+                    check(statement.error == transaction.error)
+                } else {
+                    check(statement.error == null)
+                }
             }
+
             else -> check(sql.isEmpty())
         }
         val output = event.toString()

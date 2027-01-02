@@ -1,7 +1,14 @@
 package dev.scouterctl.adapters.serialization
 
 import dev.scouterctl.core.ProfileRecord
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 internal fun ProfileRecord.toLiveJson(): JsonObject {
     val record = json.encodeToJsonElement(toDto()).jsonObject

@@ -1,10 +1,21 @@
 package dev.scouterctl.core
 
-data class AgentIdentity(val objHash: Int, val objName: String, val objType: String, val alive: Boolean, val version: String)
+data class AgentIdentity(
+    val objHash: Int,
+    val objName: String,
+    val objType: String,
+    val alive: Boolean,
+    val version: String,
+)
 
 data class AgentJvm(
-    val javaVersion: String, val runtimeVersion: String?, val vmName: String?, val vmVersion: String?,
-    val vendor: String?, val osName: String?, val osArch: String?,
+    val javaVersion: String,
+    val runtimeVersion: String?,
+    val vmName: String?,
+    val vmVersion: String?,
+    val vendor: String?,
+    val osName: String?,
+    val osArch: String?,
 )
 
 enum class AgentJvmAvailability { AVAILABLE, OFFLINE, UNAVAILABLE }

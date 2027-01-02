@@ -5,9 +5,15 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+internal const val MAX_COUNTER_NAME_LENGTH = 256
+
 data class CounterHistoryQuery(
-    val date: String, val from: Long, val to: Long, val timezone: String,
-    val objHash: Int, val counter: String,
+    val date: String,
+    val from: Long,
+    val to: Long,
+    val timezone: String,
+    val objHash: Int,
+    val counter: String,
 ) {
     fun validate() {
         try {
@@ -17,9 +23,14 @@ data class CounterHistoryQuery(
             require(from < to)
             require(Instant.ofEpochMilli(from).atZone(zone).toLocalDate() == day)
             require(Instant.ofEpochMilli(to - 1).atZone(zone).toLocalDate() == day)
-            require(counter.isNotBlank() && counter.length <= 256 && counter.none(Char::isISOControl))
+            require(
+                counter.isNotBlank() && counter.length <= MAX_COUNTER_NAME_LENGTH && counter.none(Char::isISOControl),
+            )
         } catch (_: IllegalArgumentException) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use one collector-local day, from < to, and an exact counter name")
+            throw OperationFailure(
+                ErrorCode.INVALID_ARGUMENT,
+                "Use one collector-local day, from < to, and an exact counter name",
+            )
         } catch (_: java.time.DateTimeException) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date, timezone or time window")
         }

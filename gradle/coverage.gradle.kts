@@ -1,8 +1,8 @@
 import org.gradle.api.tasks.testing.Test
 import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
 import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
-import org.gradle.testing.jacoco.tasks.JacocoReport
 import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
 import javax.xml.parsers.DocumentBuilderFactory
 
 val coverageEnabled = providers.gradleProperty("coverage").map(String::toBoolean).getOrElse(false)
@@ -58,7 +58,10 @@ val coverageData = tasks.register("coverageData") {
 tasks.named<JacocoReport>("jacocoTestReport") {
     dependsOn(coverageData)
     executionData.setFrom(fileTree(coverageDirectory) { include("*.exec") })
-    reports { xml.required.set(true); html.required.set(true) }
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }
 
 val summarizeCoverage = tasks.register("coverageSummary") {
@@ -86,7 +89,10 @@ val summarizeCoverage = tasks.register("coverageSummary") {
         }
         val summary = "## Test coverage\n\n| Metric | Covered / total | Coverage | Minimum | Result |\n| --- | --- | --- | --- | --- |\n" +
             rows.joinToString("\n") + "\n\nIncludes the test JVM and CLI subprocesses. Excludes optional real-Collector smoke tests.\n"
-        coverageSummary.get().asFile.apply { parentFile.mkdirs(); writeText(summary) }
+        coverageSummary.get().asFile.apply {
+            parentFile.mkdirs()
+            writeText(summary)
+        }
         logger.lifecycle(summary)
     }
 }
@@ -96,8 +102,14 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     executionData.setFrom(fileTree(coverageDirectory) { include("*.exec") })
     violationRules {
         rule {
-            limit { counter = "LINE"; minimum = minimumLineCoverage }
-            limit { counter = "BRANCH"; minimum = minimumBranchCoverage }
+            limit {
+                counter = "LINE"
+                minimum = minimumLineCoverage
+            }
+            limit {
+                counter = "BRANCH"
+                minimum = minimumBranchCoverage
+            }
         }
     }
 }

@@ -1,40 +1,51 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.EvidenceManifest
+import dev.scouterctl.core.LegacyProfiles
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.Query
+import dev.scouterctl.core.XLogRecord
 
-data class CaptureOptions(val resume: Boolean, val maxPages: Int, val endpoint: String,
-    val includeText: Boolean = false, val maxTotalPages: Int? = null,
-    val cancelled: () -> Boolean = { false }) {
-    fun pageBudget(): Int {
-        if (maxTotalPages != null && maxTotalPages !in maxPages..10000) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Use max-total-pages between max-pages and 10000")
-        }
-        return maxTotalPages ?: maxPages
-    }
-}
-
-fun capture(source: ObservationSource, query: Query, request: CaptureOptions, store: CaptureRepository): CaptureManifest {
+fun resumeLegacyCapture(
+    source: ObservationSource,
+    query: Query,
+    request: CaptureOptions,
+    store: CaptureRepository,
+): CaptureManifest? {
     query.validate()
-    var manifest = if (request.resume) {
-        val loaded = store.load()
-        if (loaded.schemaVersion != "scouterctl.capture/v1" || loaded.query != query ||
-            loaded.source != source.info || loaded.endpoint != request.endpoint) {
-            throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source or query differs from manifest")
-        }
-        store.validate(loaded)
-        loaded
-    } else {
-        store.create()
-        CaptureManifest(source = source.info, endpoint = request.endpoint, query = query).also(store::save)
+    var manifest = store.loadLegacy() ?: return null
+    if (manifest.query != query || manifest.source != source.info || manifest.endpoint != request.endpoint) {
+        throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume source or query differs from manifest")
     }
-    if (manifest.executionComplete) return manifest
-    repeat(request.maxPages) {
+    store.validate(manifest)
+    var remaining = request.maxPages
+    while (remaining-- > 0 && !manifest.executionComplete) {
         val page = source.page(query, manifest.cursor)
-        val saved = store.writePage(manifest.files.size, page.records)
-        manifest = manifest.copy(cursor = page.cursor, executionComplete = !page.hasMore,
-            files = manifest.files + saved)
+        val rows = page.records.map { it.legacyRow() }
+        val saved = store.writePage(manifest.files.size, rows)
+        manifest = manifest.copy(
+            cursor = page.cursor,
+            executionComplete = !page.hasMore,
+            files = manifest.files + saved,
+        )
         store.save(manifest)
-        if (manifest.executionComplete) return manifest
     }
     return manifest
 }
+
+internal fun EvidenceManifest.requireResumableProfiles() {
+    if (legacyProfiles == LegacyProfiles.READ_ONLY) {
+        throw OperationFailure(
+            ErrorCode.INVALID_ARGUMENT,
+            "This profile capture is read-only; preserve this capture and start a new directory",
+        )
+    }
+}
+
+internal fun EvidenceManifest.profileRow(row: XLogRecord): XLogRecord =
+    if (legacyProfiles == null) row else row.legacyRow()
+
+// Released transaction and profile readers reject the new metrics fields.
+private fun XLogRecord.legacyRow(): XLogRecord = copy(metrics = null)

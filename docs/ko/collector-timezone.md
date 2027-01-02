@@ -31,3 +31,12 @@ ID는 인증된 기존 `SERVER_ENV` 요청으로 받은 JVM `user.timezone` 속�
 이 검사는 보고된 JVM 시간대와의 비교입니다. 실행 중 변경된 기본 시간대, 서버와 CLI의 시간대 데이터 차이, 실제 저장 파티션까지 보장하지 않습니다. XLog의 `storageDateVerification: "unverified"`와 캡처의 `timezoneVerification: "operator-declared"`는 유지합니다. 새 진단 필드는 실시간 출력에만 추가하며 캡처 형식은 바꾸지 않습니다.
 
 Scouter 2.8.1·2.21.3의 `DateTimeHelper`는 해당 지역의 `20000101`을 기준으로 하루를 86,400,000ms씩 증가시킵니다. 이 저장 달력은 DST가 반영된 실제 지역 날짜와 다를 수 있습니다. `America/Chicago`에서 `2026-07-01T05:30:00Z`는 지역 시간상 7월 1일이지만 저장 달력에서는 6월 30일입니다. 시간대가 일치해도 빈 결과를 트래픽 부재로 단정하지 말고, 예상과 다르면 운영자와 저장 날짜를 확인하세요. 이번 변경은 이 Scouter 저장 달력 동작을 수정하지 않습니다. 자세한 예시는 [영문 가이드](../collector-timezone.md)를 참고하세요.
+
+저장 파티션을 알고 있다면 `xlog search --storage-date`로 지정해 조회할 수 있습니다.
+
+```sh
+scouterctl xlog search --object-hash 42 --date 20260701 --storage-date 20260630 \
+  --from 2026-07-01T05:30:00Z --to 2026-07-01T05:30:01Z --timezone America/Chicago --no-input
+```
+
+`--date`는 `--timezone`으로 계산한 조회 구간 전체의 현지 날짜와 일치해야 합니다. `--storage-date`는 XLog와 요청한 사전 텍스트를 읽을 파티션 하나를 지정합니다. `start` 이벤트에는 지정한 파티션을 `storageDate`로 표시하며 `storageDateVerification: "unverified"`도 기록합니다. 이 옵션은 `xlog search`에서 사용할 수 있습니다.

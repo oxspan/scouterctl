@@ -1,19 +1,23 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.Cursor
+import dev.scouterctl.core.DictionaryText
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import dev.scouterctl.core.Query
+import java.time.LocalDate
 
-sealed interface XLogEvent {
-    data class Start(val source: ServerInfo, val query: Query) : XLogEvent
-    data class Record(val value: XLogRecord, val text: Text?) : XLogEvent
-    data class Text(val service: DictionaryText, val error: DictionaryText?)
-    data object Complete : XLogEvent
-}
-
-fun streamXLogs(source: ObservationSource, query: Query, maxPages: Int, includeText: Boolean, consume: (XLogEvent) -> Unit) {
-    consume(XLogEvent.Start(source.info, query))
+fun ObservationSource.streamXLogs(
+    query: Query,
+    maxPages: Int,
+    includeText: Boolean,
+    storageDate: LocalDate? = null,
+    consume: (XLogEvent) -> Unit,
+) {
+    consume(XLogEvent.Start(info, query, storageDate))
     var cursor = Cursor()
     repeat(maxPages) {
-        val page = source.page(query, cursor, includeText)
+        val page = page(query, cursor, includeText, storageDate)
         page.records.forEach { row ->
             val text = page.text?.let {
                 XLogEvent.Text(
@@ -29,5 +33,10 @@ fun streamXLogs(source: ObservationSource, query: Query, maxPages: Int, includeT
             return
         }
     }
-    throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Page budget reached; use capture for resumable extraction")
+    val hint = if (storageDate == null) {
+        "use capture for resumable extraction"
+    } else {
+        "narrow the search window or adjust --page-size and --max-pages"
+    }
+    throw OperationFailure(ErrorCode.PARTIAL_RESULT, "Page budget reached; $hint")
 }

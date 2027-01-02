@@ -1,13 +1,25 @@
 package dev.scouterctl.bootstrap
 
-import dev.scouterctl.core.*
-
 import dev.scouterctl.adapters.collector.CollectorSource
-import dev.scouterctl.adapters.files.*
-import dev.scouterctl.cli.*
+import dev.scouterctl.adapters.files.CaptureStore
+import dev.scouterctl.adapters.files.ContextStore
+import dev.scouterctl.adapters.files.CounterCaptureStore
+import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.cli.CaptureStores
+import dev.scouterctl.cli.Cli
+import dev.scouterctl.cli.CommandDispatcher
+import dev.scouterctl.cli.ContextCommands
+import dev.scouterctl.cli.JsonOutput
+import dev.scouterctl.cli.OfflineCommands
+import dev.scouterctl.cli.OnlineCommands
+import dev.scouterctl.cli.TerminalPasswordInput
+import dev.scouterctl.cli.argumentFailure
+import dev.scouterctl.cli.configureHelp
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import picocli.CommandLine
 import java.io.PrintStream
 import java.nio.file.Path
-import picocli.CommandLine
 import kotlin.system.exitProcess
 
 fun runCli(args: Array<String>) {
@@ -16,15 +28,20 @@ fun runCli(args: Array<String>) {
     val dispatcher = CommandDispatcher(
         ContextCommands(contexts, output),
         OfflineCommands(::EvidenceStore, output),
-        OnlineCommands(contexts, { endpoint, password -> CollectorSource.connect(endpoint, password, BuildInfo.version) },
-            ::CaptureStore, ::EvidenceStore, ::CounterCaptureStore, TerminalPasswordInput(), output),
+        OnlineCommands(
+            contexts,
+            { endpoint, password -> CollectorSource.connect(endpoint, password, BuildInfo.version) },
+            CaptureStores(::CaptureStore, ::EvidenceStore, ::CounterCaptureStore),
+            TerminalPasswordInput(),
+            output,
+        ),
     )
     val cli = Cli(dispatcher, output)
     val command = CommandLine(cli)
     cli.configureHelp(command)
     command.commandSpec.version("scouterctl ${BuildInfo.version}")
     command.setParameterExceptionHandler { error, _ -> output.failure(argumentFailure(error)) }
-    exitProcess(command.execute(*args))
+    exitProcess(args.let(command::execute))
 }
 
 private fun configPath(): Path {

@@ -1,7 +1,15 @@
 package dev.scouterctl
 
 import dev.scouterctl.core.Endpoint
-import kotlinx.serialization.json.*
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -26,7 +34,9 @@ internal fun verifyCollectorInspection(work: Path, endpoint: Endpoint, password:
     check(selected["redacted"] == JsonPrimitive(false))
     val hidden = cli.run("collector-hidden", listOf("collector", "config", "--key", "db_dir"))
         .single()["data"]!!.jsonObject["settings"]!!.jsonArray.single().jsonObject
-    check(hidden["redacted"] == JsonPrimitive(true) && hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull)
+    check(
+        hidden["redacted"] == JsonPrimitive(true) && hidden["value"] == JsonNull && hidden["defaultValue"] == JsonNull,
+    )
     val missing = cli.run("collector-missing", listOf("collector", "config", "--key", "scouterctl_missing_setting"), 7)
     check(missing.single()["error"]!!.jsonObject["code"] == JsonPrimitive("NOT_FOUND"))
     AgentCli(work, endpoint.port, "wrong-$password").run("collector-rejected", listOf("collector", "status"), 3)
@@ -36,11 +46,21 @@ internal fun verifyCollectorInspection(work: Path, endpoint: Endpoint, password:
         val text = Files.readString(work.resolve("$label.jsonl"))
         check(!text.contains(password) && !text.contains(work.toString()))
     }
-    Files.writeString(work.resolve("inspection-summary.json"), buildJsonObject {
-        put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
-        put("status", true); put("settings", settings.size); put("portMatchesRuntime", true)
-        put("hiddenValueAndDefault", true); put("missingSettingExit", 7); put("invalidCredentialsExit", 3)
-        put("configUnchanged", true); put("accountUnchanged", true)
-    }.toString())
-    println("PASS: Collector status, runtime/default settings, redaction, missing key, authentication and unchanged files")
+    Files.writeString(
+        work.resolve("inspection-summary.json"),
+        buildJsonObject {
+            put("collectorVersion", status["collector"]!!.jsonObject["version"]!!)
+            put("status", true)
+            put("settings", settings.size)
+            put("portMatchesRuntime", true)
+            put("hiddenValueAndDefault", true)
+            put("missingSettingExit", 7)
+            put("invalidCredentialsExit", 3)
+            put("configUnchanged", true)
+            put("accountUnchanged", true)
+        }.toString(),
+    )
+    println(
+        "PASS: Collector status, runtime/default settings, redaction, missing key, authentication and unchanged files",
+    )
 }

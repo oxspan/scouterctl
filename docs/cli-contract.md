@@ -19,7 +19,7 @@ This guide describes the output consumed by scripts and other tools. Output sche
 {"schemaVersion":"scouterctl.result/v1","ok":true,"data":{},"executionComplete":true}
 ```
 
-`data` is command-specific: an array for `object list`, otherwise an object. An empty array or an empty context map is a valid successful result. Nested `data.schemaVersion` values describe that payload (for example contexts or captures); they do not replace the outer result schema.
+`data` is command-specific: an array for `object list`, otherwise an object. An empty array or an empty context map is a valid successful result. Nested `data.schemaVersion` values describe that payload (for example contexts or captures); they do not replace the outer result schema. XLog capture responses preserve the released transaction (`files`) and evidence (`pages`) payload identifiers. These describe the CLI response only. Read the actual manifest for recovery. New [on-disk bundles](capture-compatibility.md) use options and a checkpoint without a version field.
 
 `ok: true` means data was produced. It does **not** imply exit 0. A partial result retains its data, has `executionComplete: false`, and exits 8. For example, an explicitly truncated `profile get` produces this result shape rather than an error object. Capture completion means the requested export finished; a completed capture can store a truncated profile and exit 0, while inspecting that profile exits 8. Inspect the operation's scope and the profile's `completeness` separately.
 
@@ -70,6 +70,8 @@ A successful stream has exactly one final `complete` event and exit 0. Failure a
 A consumer should accept the stream schema, process records, then require both the final `complete` event and exit 0 before marking the query complete. Use `capture` and its checkpoints when resumable extraction is needed.
 
 `storageDateVerification: "unverified"` means the CLI used the supplied XLog storage date without confirmation from the Collector. An incorrect date can produce an empty completed query. XLog `capture` reports the same field in its outer result envelope.
+
+For `xlog search --storage-date YYYYMMDD`, the `start` event includes a top-level `storageDate` field with the requested partition. `query.date` still contains the local date of the time window. Without the option, the CLI uses `query.date` as the partition and omits `storageDate`.
 
 Online window queries reject offset mismatches against the reported Collector JVM zone before streaming or writing captures. `doctor` and `collector status` expose the property's ID and a client-rule offset with explicit provenance; unavailable metadata remains `null`. These checks do not verify the storage calendar. See [Collector time zones](collector-timezone.md).
 

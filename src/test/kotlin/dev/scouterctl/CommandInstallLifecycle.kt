@@ -19,7 +19,9 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
     }
     check(previousVersion != version) { "Lifecycle check needs two distinct versions" }
     val previousLibraries = ZipFile(previousFile.toFile()).use { zip ->
-        zip.entries().asSequence().filter { !it.isDirectory && "/lib/" in it.name }.map { it.name.substringAfter("/lib/") }.toSet()
+        zip.entries().asSequence().filter {
+            !it.isDirectory && "/lib/" in it.name
+        }.map { it.name.substringAfter("/lib/") }.toSet()
     }
     val previous = readCommandArchive(previousFile, previousVersion, previousLibraries)
     val root = Files.createTempDirectory("scouterctl-lifecycle-")
@@ -29,43 +31,56 @@ internal fun verifyInstallLifecycle(candidateFile: Path, previousFile: Path, ver
         val sentinel = user.resolve("saved.jsonl")
         Files.writeString(sentinel, "existing user data\n")
         val installs = Files.createDirectory(root.resolve("한글 설치 폴더"))
-        fun install(archive: CommandArchive, path: Path): Path {
-            writePackageFiles(archive, path)
-            path.resolve("bin/scouterctl").toFile().takeIf { it.exists() }?.setExecutable(true)
-            return path
-        }
         val old = install(previous, installs.resolve("previous"))
         val fresh = install(candidate, installs.resolve("candidate"))
         val windows = System.getProperty("os.name").startsWith("Windows")
         fun executable(path: Path) = path.resolve(if (windows) "bin/scouterctl.exe" else "bin/scouterctl")
-        fun selectedVersion(path: Path): String {
-            val out = root.resolve("path.stdout")
-            val err = root.resolve("path.stderr")
-            val shell = if (windows) listOf("cmd.exe", "/d", "/c", "scouterctl.exe --version")
-                else listOf("/bin/sh", "-c", "exec scouterctl --version")
-            val process = ProcessBuilder(shell).directory(user.toFile()).apply {
-                environment()["PATH"] = path.resolve("bin").toString() + java.io.File.pathSeparator + environment()["PATH"]
-            }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
-            try {
-                check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0 && Files.readString(err).isEmpty()) { "PATH command failed" }
-                return Files.readString(out).trim()
-            } finally { process.destroyForcibly() }
-        }
-        check(selectedVersion(old) == "scouterctl $previousVersion")
+        check(selectedVersion(old, root, user, windows) == "scouterctl $previousVersion")
         command(executable(old), user, listOf("context", "add", "--name", "운영_서울", "--user", "관측 사용자🚀"), config)
         command(executable(old), user, listOf("context", "use", "--name", "운영_서울"), config)
         val configBytes = Files.readAllBytes(config).toList()
         val dataBytes = Files.readAllBytes(sentinel).toList()
-        check(selectedVersion(fresh) == "scouterctl $version")
-        val listed = json.parseToJsonElement(command(executable(fresh), user, listOf("context", "list"), config)).jsonObject
+        check(selectedVersion(fresh, root, user, windows) == "scouterctl $version")
+        val listed = json.parseToJsonElement(
+            command(executable(fresh), user, listOf("context", "list"), config),
+        ).jsonObject
         check(listed["data"]!!.jsonObject["current"]!!.jsonPrimitive.content == "운영_서울")
         check(Files.readAllBytes(config).toList() == configBytes)
-        check(selectedVersion(old) == "scouterctl $previousVersion")
+        check(selectedVersion(old, root, user, windows) == "scouterctl $previousVersion")
         fresh.deleteRecursively()
-        check(selectedVersion(old) == "scouterctl $previousVersion")
+        check(selectedVersion(old, root, user, windows) == "scouterctl $previousVersion")
         check(Files.readAllBytes(config).toList() == configBytes && Files.readAllBytes(sentinel).toList() == dataBytes)
         old.deleteRecursively()
         check(Files.readAllBytes(config).toList() == configBytes && Files.readAllBytes(sentinel).toList() == dataBytes)
         println("PASS: install $previousVersion -> $version -> rollback -> remove, PATH/config/data retained")
-    } finally { root.deleteRecursively() }
+    } finally {
+        root.deleteRecursively()
+    }
+}
+
+private fun install(archive: CommandArchive, path: Path): Path {
+    writePackageFiles(archive, path)
+    path.resolve("bin/scouterctl").toFile().takeIf { it.exists() }?.setExecutable(true)
+    return path
+}
+
+private fun selectedVersion(path: Path, root: Path, user: Path, windows: Boolean): String {
+    val out = root.resolve("path.stdout")
+    val err = root.resolve("path.stderr")
+    val shell = if (windows) {
+        listOf("cmd.exe", "/d", "/c", "scouterctl.exe --version")
+    } else {
+        listOf("/bin/sh", "-c", "exec scouterctl --version")
+    }
+    val process = ProcessBuilder(shell).directory(user.toFile()).apply {
+        environment()["PATH"] = path.resolve("bin").toString() + java.io.File.pathSeparator + environment()["PATH"]
+    }.redirectOutput(out.toFile()).redirectError(err.toFile()).start()
+    try {
+        check(process.waitFor(30, TimeUnit.SECONDS) && process.exitValue() == 0 && Files.readString(err).isEmpty()) {
+            "PATH command failed"
+        }
+        return Files.readString(out).trim()
+    } finally {
+        process.destroyForcibly()
+    }
 }

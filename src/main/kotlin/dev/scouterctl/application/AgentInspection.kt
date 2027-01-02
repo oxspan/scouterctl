@@ -1,6 +1,8 @@
 package dev.scouterctl.application
 
-import dev.scouterctl.core.*
+import dev.scouterctl.core.AgentConfiguration
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
 
 private val visibleAgentSettings = setOf(
     "net_collector_tcp_port", "net_collector_udp_port", "xlog_sampling_enabled", "trace_sampling_enabled",
@@ -12,7 +14,8 @@ private val visibleAgentTextSettings = setOf("net_collector_ip", "obj_name", "ob
 
 fun agentTextSettingValueIsVisible(key: String): Boolean = key in visibleAgentTextSettings
 
-fun agentSettingValueIsVisible(key: String): Boolean = key in visibleAgentSettings || agentTextSettingValueIsVisible(key)
+fun agentSettingValueIsVisible(key: String): Boolean =
+    key in visibleAgentSettings || agentTextSettingValueIsVisible(key)
 
 fun agentSettings(source: ObservationSource, objHash: Int, key: String?): AgentConfiguration {
     val configuration = source.agentSettings(objHash)
