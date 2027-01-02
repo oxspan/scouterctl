@@ -150,7 +150,7 @@ private class CollectorCli(
         val out = work.resolve("$label.jsonl")
         val err = work.resolve("$label.stderr")
         val child = ProcessBuilder(
-            listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
+            listOf(java, "-jar", cliFixtureJar()) + arguments +
                 listOf("--port", port.toString(), "--user", "poc"),
         ).apply {
             environment()["SCOUTERCTL_PASSWORD"] = password
@@ -170,7 +170,7 @@ private class CollectorCli(
         val probe = ProcessBuilder(
             java,
             "-cp",
-            System.getProperty("java.class.path"),
+            fixtureClasspath(System.getProperty("java.class.path")),
             "dev.scouterctl.ReferenceProbe",
             port.toString(),
             query.date,
@@ -249,12 +249,8 @@ private fun configureRealCollector(work: Path, port: Int, udpPort: Int, password
 }
 
 private fun startRealCollector(work: Path, upstream: Path, java: String): Process {
-    val classpath = listOf(
-        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
-        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*"),
-    ).joinToString(":")
-    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
+    val classpath = collectorClasspath(upstream)
+    val collectorJava = fixtureJava(System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java)
     val server = ProcessBuilder(
         collectorJava,
         "-Xmx256m",

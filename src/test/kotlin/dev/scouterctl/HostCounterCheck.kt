@@ -128,13 +128,20 @@ private fun writeDiskLoad(work: Path) {
     }
 }
 
+private const val NETWORK_PROBE = "https://api.github.com/repos/scouter-project/scouter/releases/tags/v2.21.3"
+
+internal fun networkProbeUri(configured: String): URI {
+    require(configured == NETWORK_PROBE) { "Use the documented Scouter release URL for the host network probe" }
+    return URI.create(NETWORK_PROBE)
+}
+
 private fun measureNetworkLoad(http: HttpClient): Long {
     var networkBytes = 0L
     val url = System.getenv("SCOUTER_HOST_NETWORK_URL") ?: return 0L
-    val request = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(15)).GET().build()
+    val request = HttpRequest.newBuilder(networkProbeUri(url)).timeout(Duration.ofSeconds(15)).GET().build()
     val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
-    check(response.statusCode() == 200)
     response.body().use { input ->
+        check(response.statusCode() == 200)
         val buffer = ByteArray(64 * 1024)
         while (true) {
             val count = input.read(buffer)
@@ -238,7 +245,7 @@ private fun withHostTraffic(
 ) {
     HttpClient.newBuilder().connectTimeout(
         Duration.ofSeconds(5),
-    ).followRedirects(HttpClient.Redirect.NORMAL).build().use { http ->
+    ).followRedirects(HttpClient.Redirect.NEVER).build().use { http ->
         Executors.newSingleThreadExecutor().use { executor ->
             val task = executor.submit {
                 generateSqlLoad(http, httpPort, running, requests)

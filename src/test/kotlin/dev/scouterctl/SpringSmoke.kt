@@ -241,11 +241,16 @@ private fun discoverSpringAgent(endpoint: Endpoint, password: String): Int {
 }
 
 private fun startSpringService(upstream: Path, java: String, work: Path): Process {
-    val agent = upstream.resolve("scouter.agent.java/target/scouter.agent.jar")
-    check(Files.isRegularFile(agent)) { "Build Java 21 agent first: $agent" }
+    val agent = fixtureJar(
+        upstream.resolve("scouter.agent.java/target/scouter.agent.jar").toString(),
+        "scouter/agent/JavaAgent.class",
+    )
     return ProcessBuilder(
         java, "-Xmx256m", "-Duser.timezone=UTC", "-javaagent:$agent",
-        "-Dscouter.config=${work.resolve("agent.conf")}", "-cp", System.getProperty("java.class.path"),
+        "-Dscouter.config=${work.resolve(
+            "agent.conf",
+        )}",
+        "-cp", fixtureClasspath(System.getProperty("java.class.path")),
         "dev.scouterctl.springfixture.SpringServiceKt", work.resolve("http-port").toString(),
     )
         .directory(work.toFile()).redirectErrorStream(true).redirectOutput(work.resolve("service.log").toFile()).start()
@@ -404,12 +409,8 @@ private fun stopSpringCollector(collector: Process) {
 }
 
 private fun springCollectorLauncher(work: Path, upstream: Path, java: String): () -> Process {
-    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
-    val cp = System.getenv("SCOUTER_COLLECTOR_CLASSPATH") ?: listOf(
-        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
-        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*"),
-    ).joinToString(":")
+    val collectorJava = fixtureJava(System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java)
+    val cp = collectorClasspath(upstream)
     var collectorStarts = 0
     fun startCollector(): Process =
         ProcessBuilder(collectorJava, "-Xmx256m", "-Duser.timezone=UTC", "-cp", cp, "scouter.server.Main")
