@@ -1,5 +1,25 @@
 # 변경 기록
 
+## [1.3.0](https://github.com/oxspan/scouterctl/compare/v1.2.0...v1.3.0) (2027-01-02)
+
+### Capture compatibility
+
+**scouterctl 1.2.0 and earlier cannot read XLog captures created by 1.3.0.** New captures use one layout without a version field. If you roll back, keep a copy of the 1.3.0 CLI to read those captures.
+
+Existing v1 transaction and v3 profile captures retain their original layout when resumed. v2 profile captures remain read-only. See [capture compatibility](https://github.com/oxspan/scouterctl/blob/v1.3.0/docs/capture-compatibility.md).
+
+### Features
+
+* Save service names without fetching profiles using `capture --include-service-names`. Search offline with `inspect search --service-name NAME --include-text`. [#114](https://github.com/oxspan/scouterctl/pull/114)
+* Inspect SQL and API call counts and durations, plus CPU time, directly in XLogs. Missing metrics in older captures remain distinct from measured zeros. [#113](https://github.com/oxspan/scouterctl/pull/113)
+* Select an explicit storage date for `xlog search` with `--storage-date`. [#57](https://github.com/oxspan/scouterctl/issues/57)
+
+### Bug Fixes
+
+* Exclude sample metadata (`objHash` and `time`) from real-time counter discovery. [#110](https://github.com/oxspan/scouterctl/pull/110)
+* Distinguish local file failures from transport errors and explain when to retry with `--resume`. [#112](https://github.com/oxspan/scouterctl/pull/112)
+* Preserve the last valid checkpoint and report an error if the Collector unexpectedly returns an empty continuation page with a reset cursor. [#109](https://github.com/oxspan/scouterctl/pull/109)
+
 ## [1.2.0](https://github.com/oxspan/scouterctl/compare/v1.1.0...v1.2.0) (2026-11-30)
 
 
