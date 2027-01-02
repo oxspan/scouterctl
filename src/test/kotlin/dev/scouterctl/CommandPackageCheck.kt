@@ -4,6 +4,7 @@ import dev.scouterctl.adapters.serialization.json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
@@ -138,14 +139,19 @@ private fun common(archive: CommandArchive) = archive.files.filterKeys {
         !it.startsWith("vendor/windows-launcher/")
 }
     .mapValues { sha256(it.value) }
-private fun verifySums(directory: Path, names: Set<String>) {
-    val rows = Files.readAllLines(directory.resolve("SHA256SUMS"))
+internal fun verifySums(directory: Path, names: Set<String>) {
+    val root = directory.toRealPath()
+    val files = Files.list(root).use { entries ->
+        entries.filter { Files.isRegularFile(it, NOFOLLOW_LINKS) }.toList().associateBy { it.fileName.toString() }
+    }
+    check(files.keys.containsAll(names + "SHA256SUMS")) { "Missing or linked release input" }
+    val rows = Files.readAllLines(files.getValue("SHA256SUMS"))
     check(rows.size == names.size)
     val seen = mutableSetOf<String>()
     for (row in rows) {
         val match = Regex("([0-9a-f]{64})  ([A-Za-z0-9_.-]+)").matchEntire(row) ?: error("Invalid checksum row")
         val (hash, name) = match.destructured
-        check(name in names && seen.add(name) && sha256(Files.readAllBytes(directory.resolve(name))) == hash) {
+        check(name in names && seen.add(name) && sha256(Files.readAllBytes(files.getValue(name))) == hash) {
             "Checksum mismatch"
         }
     }

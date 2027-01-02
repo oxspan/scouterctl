@@ -13,7 +13,7 @@ class AgentCli(private val work: Path, private val port: Int, private val passwo
         val out = work.resolve("$label.jsonl")
         val err = work.resolve("$label.stderr")
         val child = ProcessBuilder(
-            listOf(java, "-jar", System.getProperty("cli.jar")) + arguments +
+            listOf(java, "-jar", cliFixtureJar()) + arguments +
                 listOf("--port", port.toString(), "--user", "poc"),
         ).apply {
             environment()["SCOUTERCTL_PASSWORD"] = password

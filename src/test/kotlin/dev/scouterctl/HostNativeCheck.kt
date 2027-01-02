@@ -104,7 +104,22 @@ private class WindowsHostCli(
             val windowsJava = System.getenv("SCOUTER_WINDOWS_JAVA") ?: return null
             val windowsJar = checkNotNull(System.getenv("SCOUTER_WINDOWS_JAR"))
             val windowsConfig = checkNotNull(System.getenv("SCOUTER_WINDOWS_CONFIG"))
-            return WindowsHostCli(work, endpoint, password, windowsJava, windowsJar, windowsConfig)
+            val java = fixtureJava(windowsJava)
+            require(java.endsWith("/java.exe"))
+            return WindowsHostCli(work, endpoint, password, java, windowsCliCopy(windowsJar), windowsConfig)
         }
     }
+}
+
+// The Windows JVM must run a local copy of the same CLI tested from WSL.
+internal fun windowsCliCopy(value: String): String {
+    val match = Regex("""([A-Za-z]):[\\/](.+)""").matchEntire(value)
+        ?: error("Expected a drive-qualified Windows CLI JAR path")
+    val (drive, relative) = match.destructured
+    require(relative.first() !in "/\\" && ':' !in relative)
+    val mount = Path.of("/mnt", drive.lowercase())
+    val copy = fixtureJar(mount.resolve(relative.replace('\\', '/')).toString(), "dev/scouterctl/MainKt.class")
+    require(copy.startsWith(mount) && Files.mismatch(copy, Path.of(cliFixtureJar())) == -1L)
+    val volume = copy.getName(1).toString().uppercase()
+    return volume + ":\\" + copy.subpath(2, copy.nameCount).toString().replace('/', '\\')
 }

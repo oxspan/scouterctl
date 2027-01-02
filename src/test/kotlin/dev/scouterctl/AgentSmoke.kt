@@ -101,12 +101,8 @@ fun main(args: Array<String>) {
 }
 
 private class AgentCollector(private val work: Path, upstream: Path, java: String) {
-    val collectorJava = System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java
-    private val cp = System.getenv("SCOUTER_COLLECTOR_CLASSPATH") ?: listOf(
-        upstream.resolve("scouter.server/target/scouter-server-2.21.3.jar"),
-        upstream.resolve("scouter.common/target/scouter-common-2.21.3.jar"),
-        upstream.resolve("scouter.server/target/lib/*"),
-    ).joinToString(":")
+    val collectorJava = fixtureJava(System.getenv("SCOUTER_COLLECTOR_JAVA") ?: java)
+    private val cp = collectorClasspath(upstream)
     fun start() = ProcessBuilder(
         collectorJava,
         "-Xmx256m",
@@ -157,14 +153,14 @@ private fun startHost(work: Path, port: Int, udp: Int, collectorJava: String): P
     )
     val hostJar =
         System.getenv("SCOUTER_HOST_JAR") ?: error("Set SCOUTER_HOST_JAR to the matching official Host Agent JAR")
-    val hostJava = System.getenv("SCOUTER_HOST_JAVA") ?: collectorJava
+    val hostJava = fixtureJava(System.getenv("SCOUTER_HOST_JAVA") ?: collectorJava)
     return ProcessBuilder(
         hostJava,
         "-Xmx128m",
         "-Duser.timezone=UTC",
         "-Dscouter.config=${home.resolve("host.conf")}",
         "-cp",
-        hostJar,
+        fixtureJar(hostJar, "scouter/boot/Boot.class").toString(),
         "scouter.boot.Boot",
         home.resolve("lib").toString(),
     )
@@ -172,12 +168,16 @@ private fun startHost(work: Path, port: Int, udp: Int, collectorJava: String): P
 }
 
 private fun startTestService(upstream: Path, work: Path, java: String, diagnostics: Boolean): Process {
-    val agentSource = System.getenv("SCOUTER_AGENT_JAR")?.let(Path::of)
-        ?: upstream.resolve("scouter.agent.java/target/scouter.agent.jar")
-    check(Files.isRegularFile(agentSource)) { "Build Java 21 agent first: $agentSource" }
-    val agent = Files.copy(agentSource, work.resolve("scouter.agent.jar"))
-    val serviceJava = System.getenv("SCOUTER_SERVICE_JAVA") ?: java
-    val serviceClasspath = System.getenv("SCOUTER_SERVICE_CLASSPATH") ?: System.getProperty("java.class.path")
+    val agent = stageJavaAgent(
+        System.getenv(
+            "SCOUTER_AGENT_JAR",
+        ) ?: upstream.resolve("scouter.agent.java/target/scouter.agent.jar").toString(),
+        work,
+    )
+    val serviceJava = fixtureJava(System.getenv("SCOUTER_SERVICE_JAVA") ?: java)
+    val serviceClasspath = fixtureClasspath(
+        System.getenv("SCOUTER_SERVICE_CLASSPATH") ?: System.getProperty("java.class.path"),
+    )
     return ProcessBuilder(
         serviceJava,
         "-Xmx128m",

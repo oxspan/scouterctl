@@ -41,6 +41,8 @@ The normal Kotest suite uses protocol fixtures; it does not download Collector d
 
 The smoke tasks execute the JDKs, classpath entries, and Agent JARs selected by the operator with that operator's permissions. Use a trusted local build or a verified upstream distribution in a directory writable only by trusted users. This also applies to the Windows JDK and CLI JAR used from WSL. To evaluate third-party builds, use a disposable environment without personal credentials.
 
+Use absolute paths for Java, JAR and classpath overrides. The launch checks require a Java executable under a bin directory, verify expected JAR entries and reject empty classpath elements. They cannot establish the provenance of a local build.
+
 On Linux, select a Collector from an extracted official release archive:
 
 ```bash
@@ -102,11 +104,11 @@ export SCOUTER_HOST_NETWORK_URL="https://api.github.com/repos/scouter-project/sc
 ./gradlew hostCounterSmoke -PscouterRoot="$SCOUTER_SOURCE"
 ```
 
-`HOST_DIST` is the extracted distribution supplying the Host Agent. The smoke starts its own Collector, Host Agent and Java service, uses a private registry, drives real SQL HTTP requests, writes and syncs a 64 MiB temporary file, and stops its child processes. An optional network response is discarded and bounded to 64 MiB. Host network collection excludes loopback traffic; local HTTP requests alone do not prove a nonzero network rate.
+`HOST_DIST` is the extracted distribution supplying the Host Agent. The smoke starts its own Collector, Host Agent and Java service, uses a private registry, drives real SQL HTTP requests, writes and syncs a 64 MiB temporary file, and stops its child processes. The optional network probe accepts only the exact HTTPS URL shown above and follows no redirects. Its response is discarded and bounded to 64 MiB. Host network collection excludes loopback traffic; local HTTP requests alone do not prove a nonzero network rate.
 
 The default smoke requires disk/network values. For the known 2.21.3 missing-field case, `SCOUTER_HOST_EXPECT_IO=false` instead verifies that those fields remain unavailable after the collection interval. That result must not be reported as successful I/O collection.
 
-From WSL, optional native Windows client verification uses `SCOUTER_WINDOWS_JAVA` as a WSL executable path to Windows `java.exe`. Set `SCOUTER_WINDOWS_JAR` and `SCOUTER_WINDOWS_CONFIG` to native Windows paths for a local copy of the same CLI JAR and a nonexistent test config file. The helper passes credentials through the child environment and scopes `WSLENV` to that process.
+From WSL, optional native Windows client verification uses `SCOUTER_WINDOWS_JAVA` as a WSL executable path to Windows `java.exe`. Set `SCOUTER_WINDOWS_JAR` and `SCOUTER_WINDOWS_CONFIG` to native Windows paths for a local copy of the same CLI JAR and a nonexistent test config file. The helper verifies the JAR against the local CLI through the standard WSL drive mount (for example, /mnt/c). The helper passes credentials through the child environment and scopes `WSLENV` to that process.
 
 ## Collector restart recovery
 
