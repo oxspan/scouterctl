@@ -8,6 +8,7 @@ import dev.scouterctl.application.XLogEvent
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.OperationFailure
 import dev.scouterctl.core.QueryTimezoneCheck
+import dev.scouterctl.core.UnexpectedFailure
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -46,11 +47,11 @@ class JsonOutput(private val stream: PrintStream) {
     } catch (_: IOException) {
         failure(OperationFailure(ErrorCode.IO_ERROR, "Transport or artifact I/O failed"))
     } catch (_: IllegalArgumentException) {
-        failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest"))
+        failure(UnexpectedFailure.invalidArgument())
     } catch (_: java.time.DateTimeException) {
-        failure(OperationFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date or timestamp"))
+        failure(UnexpectedFailure.invalidDate())
     } catch (_: Exception) {
-        failure(OperationFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded"))
+        failure(UnexpectedFailure.decoding())
     }
     fun result(
         data: JsonElement,

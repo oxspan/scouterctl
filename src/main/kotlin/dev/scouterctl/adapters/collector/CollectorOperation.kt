@@ -30,9 +30,9 @@ internal inline fun <T> collectorOperation(block: () -> T): T = try {
         "Collector transport I/O failed; retry the query or check the Collector connection",
     )
 } catch (_: IllegalArgumentException) {
-    throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid argument or manifest")
+    throw UnexpectedFailure.invalidArgument()
 } catch (_: java.time.DateTimeException) {
-    throw UnexpectedFailure(ErrorCode.INVALID_ARGUMENT, "Invalid date or timestamp")
+    throw UnexpectedFailure.invalidDate()
 } catch (_: Exception) {
-    throw UnexpectedFailure(ErrorCode.PROTOCOL_ERROR, "Response could not be decoded")
+    throw UnexpectedFailure.decoding()
 }

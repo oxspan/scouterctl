@@ -1,5 +1,6 @@
 package dev.scouterctl.cli
 
+import dev.scouterctl.core.CaptureMode
 import dev.scouterctl.core.ComparisonOptions
 import dev.scouterctl.core.CounterExportQuery
 import dev.scouterctl.core.CounterHistoryQuery
@@ -53,9 +54,8 @@ sealed interface OnlineRequest : CommandRequest {
         val directory: Path,
         val resume: Boolean,
         val maxPages: Int,
-        val includeProfiles: Boolean,
+        val mode: CaptureMode,
         val includeText: Boolean,
         val maxTotalPages: Int? = null,
-        val includeServiceNames: Boolean = false,
     ) : OnlineRequest
 }

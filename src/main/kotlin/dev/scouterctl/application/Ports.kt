@@ -30,11 +30,15 @@ import java.time.LocalDate
 
 interface ObservationSource :
     AgentObservations,
+    XLogObservations,
     AutoCloseable {
     val info: ServerInfo
     fun timezone(): CollectorTimezone?
     fun status(): CollectorStatus
     fun settings(): List<RuntimeSetting>
+}
+
+interface XLogObservations {
     fun page(query: Query, cursor: Cursor, includeText: Boolean = false, storageDate: LocalDate? = null): XLogPage
     fun serviceNames(date: String, hashes: List<Int>): Map<Int, String>
     fun profile(

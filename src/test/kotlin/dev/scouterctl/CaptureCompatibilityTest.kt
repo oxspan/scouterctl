@@ -52,6 +52,18 @@ class CaptureCompatibilityTest :
             }
         }
 
+        test("legacy transaction writes never follow a partial file symlink") {
+            val directory = tempdir().toPath()
+            val original = Files.writeString(directory.resolve("original"), "unchanged")
+            Files.createSymbolicLink(directory.resolve("page-000001.jsonl.partial"), original)
+            val failure = shouldThrow<OperationFailure> {
+                CaptureStore(directory).writePage(0, emptyList())
+            }
+            failure.code shouldBe ErrorCode.IO_ERROR
+            Files.readString(original) shouldBe "unchanged"
+            Files.exists(directory.resolve("page-000001.jsonl")) shouldBe false
+        }
+
         test("transaction resume never accepts a mixed v1 and versionless header") {
             val directory = tempdir().toPath()
             val file = directory.resolve("manifest.json")

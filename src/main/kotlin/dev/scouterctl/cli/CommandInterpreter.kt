@@ -155,10 +155,9 @@ private fun Cli.onlineRequest(command: String): OnlineRequest {
             required(directory, "--directory"),
             resume,
             maxPages,
-            includeProfiles,
+            captureMode(),
             includeText,
             maxTotalPages,
-            includeServiceNames,
         )
 
         else -> invalid("Unknown command")
