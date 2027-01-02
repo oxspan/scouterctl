@@ -2,21 +2,23 @@
 
 ## [1.3.0](https://github.com/oxspan/scouterctl/compare/v1.2.0...v1.3.0) (2027-01-02)
 
+### Capture compatibility
+
+**scouterctl 1.2.0 and earlier cannot read XLog captures created by 1.3.0.** New captures use one layout without a version field. If you roll back, keep a copy of the 1.3.0 CLI to read those captures.
+
+Existing v1 transaction and v3 profile captures retain their original layout when resumed. v2 profile captures remain read-only. See [capture compatibility](https://github.com/oxspan/scouterctl/blob/v1.3.0/docs/capture-compatibility.md).
 
 ### Features
 
-* ✨ Capture service names for offline XLog searches ([#114](https://github.com/oxspan/scouterctl/issues/114)) ([05decc1](https://github.com/oxspan/scouterctl/commit/05decc1e9dda2f918dd3e3390ddc926fadff3fac)), refs [#104](https://github.com/oxspan/scouterctl/issues/104)
-* ✨ Preserve SQL, API call and CPU metrics in XLogs ([#113](https://github.com/oxspan/scouterctl/issues/113)) ([9afa0de](https://github.com/oxspan/scouterctl/commit/9afa0de402bc96a9c2f1fabaad596fc9d1865b0f)), refs [#108](https://github.com/oxspan/scouterctl/issues/108)
-* ✨ Support explicit XLog storage dates ([369a509](https://github.com/oxspan/scouterctl/commit/369a509944b40033c247478ccda496043c1115ae)), refs [#57](https://github.com/oxspan/scouterctl/issues/57)
-* 🔀 Promote XLog metrics, service-name capture and checkpoint recovery ([7de657b](https://github.com/oxspan/scouterctl/commit/7de657b974b09e6a4eb62019652951c3fa5a1b38))
-* 🔀 Promote XLog metrics, service-name capture and checkpoint recovery ([#133](https://github.com/oxspan/scouterctl/issues/133)) ([7de657b](https://github.com/oxspan/scouterctl/commit/7de657b974b09e6a4eb62019652951c3fa5a1b38))
-
+* Save service names without fetching profiles using `capture --include-service-names`. Search offline with `inspect search --service-name NAME --include-text`. [#114](https://github.com/oxspan/scouterctl/pull/114)
+* Inspect SQL and API call counts and durations, plus CPU time, directly in XLogs. Missing metrics in older captures remain distinct from measured zeros. [#113](https://github.com/oxspan/scouterctl/pull/113)
+* Select an explicit storage date for `xlog search` with `--storage-date`. [#57](https://github.com/oxspan/scouterctl/issues/57)
 
 ### Bug Fixes
 
-* 🐛 Exclude realtime sample metadata from counter discovery ([#110](https://github.com/oxspan/scouterctl/issues/110)) ([4296c54](https://github.com/oxspan/scouterctl/commit/4296c54b69b870cd755b4e73b08f6021772aded2)), refs [#100](https://github.com/oxspan/scouterctl/issues/100)
-* 🐛 Explain how to resume after a capture write failure ([#112](https://github.com/oxspan/scouterctl/issues/112)) ([24da992](https://github.com/oxspan/scouterctl/commit/24da9926f9902f6064cddd51903b576e351de4ff)), refs [#58](https://github.com/oxspan/scouterctl/issues/58)
-* 🐛 Reject unexpected empty XLog continuation pages ([#109](https://github.com/oxspan/scouterctl/issues/109)) ([186e468](https://github.com/oxspan/scouterctl/commit/186e46820a43574051b8e38dfa5f3f6623d72398)), refs [#107](https://github.com/oxspan/scouterctl/issues/107)
+* Exclude sample metadata (`objHash` and `time`) from real-time counter discovery. [#110](https://github.com/oxspan/scouterctl/pull/110)
+* Distinguish local file failures from transport errors and explain when to retry with `--resume`. [#112](https://github.com/oxspan/scouterctl/pull/112)
+* Preserve the last valid checkpoint and report an error if the Collector unexpectedly returns an empty continuation page with a reset cursor. [#109](https://github.com/oxspan/scouterctl/pull/109)
 
 ## [1.2.0](https://github.com/oxspan/scouterctl/compare/v1.1.0...v1.2.0) (2026-11-30)
 
