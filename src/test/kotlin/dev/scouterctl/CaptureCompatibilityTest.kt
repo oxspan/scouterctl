@@ -1,6 +1,10 @@
 package dev.scouterctl
 
+import dev.scouterctl.adapters.files.CaptureStore
 import dev.scouterctl.adapters.files.EvidenceStore
+import dev.scouterctl.core.ErrorCode
+import dev.scouterctl.core.OperationFailure
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
@@ -45,6 +49,22 @@ class CaptureCompatibilityTest :
                 result.exit shouldBe 2
                 result.output shouldContain "Unsupported capture schema"
                 Files.readString(directory.resolve("manifest.json")) shouldBe content
+            }
+        }
+
+        test("transaction resume never accepts a mixed v1 and versionless header") {
+            val directory = tempdir().toPath()
+            val file = directory.resolve("manifest.json")
+            val manifest = checkNotNull(
+                CaptureCompatibilityTest::class.java.getResourceAsStream("/captures/v1/manifest.json"),
+            )
+                .bufferedReader().use { it.readText() }
+            for (key in listOf("options", "checkpoint")) {
+                val mixed = manifest.replaceFirst("{", """{"$key":{},""")
+                Files.writeString(file, mixed)
+                shouldThrow<OperationFailure> { CaptureStore(directory).loadLegacy() }.code shouldBe
+                    ErrorCode.INVALID_ARGUMENT
+                Files.readString(file) shouldBe mixed
             }
         }
 

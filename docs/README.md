@@ -29,6 +29,7 @@ See [command and output examples](examples.md) for actual response shapes.
 
 ## Development and maintenance
 
+- [Review of schemaVersion ownership](schema-version-review.md)
 - [Contributing](../CONTRIBUTING.md) · [Architecture](architecture.md)
 - [Testing](testing.md) · [Local CI](local-ci.md) · [CI troubleshooting](ci-runner-recovery.md)
 - [Scale measurements](capture-scale-validation.md) · [Releasing](releasing.md)

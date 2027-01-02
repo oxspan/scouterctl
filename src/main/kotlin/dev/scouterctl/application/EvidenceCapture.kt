@@ -4,7 +4,6 @@ import dev.scouterctl.core.CaptureMode
 import dev.scouterctl.core.ErrorCode
 import dev.scouterctl.core.EvidenceManifest
 import dev.scouterctl.core.EvidenceRecord
-import dev.scouterctl.core.LegacyProfiles
 import dev.scouterctl.core.MAX_CAPTURE_PAGES
 import dev.scouterctl.core.MAX_PROFILE_PAGE_SIZE
 import dev.scouterctl.core.OperationFailure
@@ -96,12 +95,7 @@ private fun openCapture(
         ) {
             throw OperationFailure(ErrorCode.INVALID_ARGUMENT, "Resume requires the original capture options")
         }
-        if (existing.legacyProfiles == LegacyProfiles.READ_ONLY) {
-            throw OperationFailure(
-                ErrorCode.INVALID_ARGUMENT,
-                "This profile capture is read-only; preserve this capture and start a new directory",
-            )
-        }
+        existing.requireResumableProfiles()
         validateResume(existing, source, query, request, storeText)
         existing
     } else {
@@ -187,7 +181,7 @@ private class EvidenceReader(
             if (request.mode != CaptureMode.PROFILES) {
                 EvidenceRecord(row, ProfileAvailability.NOT_REQUESTED, serviceName = names?.remove(row.serviceHash))
             } else {
-                fetch(if (manifest.legacyProfiles == null) row else row.copy(metrics = null))
+                fetch(manifest.profileRow(row))
             }
         }
     }

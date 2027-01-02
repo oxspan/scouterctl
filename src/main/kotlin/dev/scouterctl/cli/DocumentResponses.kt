@@ -7,12 +7,16 @@ import dev.scouterctl.adapters.serialization.CursorDto
 import dev.scouterctl.adapters.serialization.ErrorCodeDto
 import dev.scouterctl.adapters.serialization.QueryDto
 import dev.scouterctl.adapters.serialization.ServerInfoDto
+import dev.scouterctl.adapters.serialization.json
 import dev.scouterctl.adapters.serialization.toDto
 import dev.scouterctl.core.CaptureManifest
+import dev.scouterctl.core.CaptureMode
 import dev.scouterctl.core.ContextConfig
 import dev.scouterctl.core.CounterCaptureManifest
 import dev.scouterctl.core.EvidenceManifest
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 
 // Public 1.x payloads are mapped directly from core values. A new checkpoint field
 // must never become public simply because the file serializer started writing it.
@@ -21,7 +25,7 @@ internal data class FileResponse(val name: String, val sha256: String, val recor
 
 @Serializable
 internal data class CaptureResponse(
-    val schemaVersion: String,
+    val schemaVersion: String = "scouterctl.capture/v1",
     val source: ServerInfoDto,
     val endpoint: String,
     val query: QueryDto,
@@ -34,14 +38,32 @@ internal data class CaptureResponse(
 )
 
 internal fun CaptureManifest.toResponse() = CaptureResponse(
-    "scouterctl.capture/v1", source.toDto(), endpoint, query.toDto(), cursor.toDto(), executionComplete,
-    upstreamCoverage, sampling, timezoneVerification, files.map { FileResponse(it.name, it.sha256, it.records) },
+    source = source.toDto(),
+    endpoint = endpoint,
+    query = query.toDto(),
+    cursor = cursor.toDto(),
+    executionComplete = executionComplete,
+    upstreamCoverage = upstreamCoverage,
+    sampling = sampling,
+    timezoneVerification = timezoneVerification,
+    files = files.map { FileResponse(it.name, it.sha256, it.records) },
 )
 
-// The public result still has the released files/pages shape, independent of the on-disk bundle.
-internal fun EvidenceManifest.toTransactionResponse() = CaptureResponse(
-    "scouterctl.capture/v1", source.toDto(), endpoint, query.toDto(), cursor.toDto(), executionComplete,
-    upstreamCoverage, sampling, timezoneVerification, pages.map { FileResponse(it.name, it.sha256, it.records) },
+internal fun EvidenceManifest.toResponseJson(): JsonElement = when (mode) {
+    CaptureMode.TRANSACTIONS -> json.encodeToJsonElement(toTransactionResponse())
+    CaptureMode.PROFILES, CaptureMode.SERVICE_NAMES -> json.encodeToJsonElement(toEvidenceResponse())
+}
+
+private fun EvidenceManifest.toTransactionResponse() = CaptureResponse(
+    source = source.toDto(),
+    endpoint = endpoint,
+    query = query.toDto(),
+    cursor = cursor.toDto(),
+    executionComplete = executionComplete,
+    upstreamCoverage = upstreamCoverage,
+    sampling = sampling,
+    timezoneVerification = timezoneVerification,
+    files = pages.map { FileResponse(it.name, it.sha256, it.records) },
 )
 
 @Serializable
@@ -54,7 +76,7 @@ internal data class EvidencePageResponse(
 
 @Serializable
 internal data class EvidenceResponse(
-    val schemaVersion: String,
+    val schemaVersion: String = "scouterctl.capture/v3",
     val source: ServerInfoDto,
     val endpoint: String,
     val query: QueryDto,
@@ -68,10 +90,18 @@ internal data class EvidenceResponse(
     val timezoneVerification: String,
 )
 
-internal fun EvidenceManifest.toResponse() = EvidenceResponse(
-    "scouterctl.capture/v3", source.toDto(), endpoint, query.toDto(), textIncluded, cursor.toDto(), executionComplete,
-    pages.map { EvidencePageResponse(it.name, it.sha256, it.records, it.unavailableProfiles) },
-    lastFailure?.toDto(), upstreamCoverage, sampling, timezoneVerification,
+private fun EvidenceManifest.toEvidenceResponse() = EvidenceResponse(
+    source = source.toDto(),
+    endpoint = endpoint,
+    query = query.toDto(),
+    textIncluded = textIncluded,
+    cursor = cursor.toDto(),
+    executionComplete = executionComplete,
+    pages = pages.map { EvidencePageResponse(it.name, it.sha256, it.records, it.unavailableProfiles) },
+    lastFailure = lastFailure?.toDto(),
+    upstreamCoverage = upstreamCoverage,
+    sampling = sampling,
+    timezoneVerification = timezoneVerification,
 )
 
 @Serializable
@@ -95,7 +125,7 @@ internal data class CounterChunkResponse(
 
 @Serializable
 internal data class CounterExportResponse(
-    val schemaVersion: String,
+    val schemaVersion: String = "scouterctl.counter-capture/v1",
     val source: ServerInfoDto,
     val endpoint: String,
     val query: CounterExportQueryResponse,
@@ -111,11 +141,17 @@ internal data class CounterExportResponse(
 )
 
 internal fun CounterCaptureManifest.toResponse() = CounterExportResponse(
-    schemaVersion,
-    source.toDto(),
-    endpoint,
-    CounterExportQueryResponse(query.from, query.to, query.timezone, query.objHash, query.counter, query.chunkMinutes),
-    chunks.map { chunk ->
+    source = source.toDto(),
+    endpoint = endpoint,
+    query = CounterExportQueryResponse(
+        query.from,
+        query.to,
+        query.timezone,
+        query.objHash,
+        query.counter,
+        query.chunkMinutes,
+    ),
+    chunks = chunks.map { chunk ->
         CounterChunkResponse(
             chunk.query.toDto(),
             chunk.target?.toDto(),
@@ -124,7 +160,7 @@ internal fun CounterCaptureManifest.toResponse() = CounterExportResponse(
             FileResponse(chunk.file.name, chunk.file.sha256, chunk.file.records),
         )
     },
-    executionComplete,
+    executionComplete = executionComplete,
 )
 
 @Serializable
@@ -132,15 +168,14 @@ internal data class ConnectionResponse(val host: String, val port: Int, val user
 
 @Serializable
 internal data class ContextResponse(
-    val schemaVersion: String,
+    val schemaVersion: String = "scouterctl.contexts/v1",
     val current: String?,
     val contexts: Map<String, ConnectionResponse>,
 )
 
 internal fun ContextConfig.toResponse() = ContextResponse(
-    schemaVersion,
-    current,
-    contexts.mapValues { (_, connection) ->
+    current = current,
+    contexts = contexts.mapValues { (_, connection) ->
         ConnectionResponse(connection.host, connection.port, connection.user)
     },
 )

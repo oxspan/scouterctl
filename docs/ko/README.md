@@ -14,6 +14,7 @@
 - [연결과 비밀번호](connections.md)
 - [Collector 시간대와 조회 검사](collector-timezone.md)
 - [프로파일 SQL 집계](profile-sql-summary.md)
+- [schemaVersion 사용처와 관리 책임 검토](schema-version-review.md)
 - [기여 안내](../../CONTRIBUTING.ko.md) · [보안 안내](../../SECURITY.ko.md)
 
 ## 상세 사용법

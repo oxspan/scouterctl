@@ -1,11 +1,8 @@
 package dev.scouterctl.adapters.serialization
 
-import dev.scouterctl.core.CaptureMode
-import dev.scouterctl.core.EvidenceManifest
 import dev.scouterctl.core.EvidencePage
 import dev.scouterctl.core.EvidenceRecord
 import dev.scouterctl.core.Inspection
-import dev.scouterctl.core.LegacyProfiles
 import dev.scouterctl.core.ProfileAvailability
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,22 +34,6 @@ data class EvidenceRecordDto(
 data class EvidencePageDto(val name: String, val sha256: String, val records: Int, val unavailableProfiles: Int)
 
 @Serializable
-data class EvidenceManifestDto(
-    val schemaVersion: String = "scouterctl.capture/v3",
-    val source: ServerInfoDto,
-    val endpoint: String,
-    val query: QueryDto,
-    val textIncluded: Boolean,
-    val cursor: CursorDto = CursorDto(),
-    val executionComplete: Boolean = false,
-    val pages: List<EvidencePageDto> = emptyList(),
-    val lastFailure: ErrorCodeDto? = null,
-    val upstreamCoverage: String = "unknown",
-    val sampling: String = "unknown",
-    val timezoneVerification: String = "operator-declared",
-)
-
-@Serializable
 data class InspectionDto(
     val source: ServerInfoDto,
     val query: QueryDto,
@@ -78,45 +59,6 @@ fun EvidenceRecordDto.toModel(): EvidenceRecord =
 fun EvidencePage.toDto(): EvidencePageDto = EvidencePageDto(name, sha256, records, unavailableProfiles)
 
 fun EvidencePageDto.toModel(): EvidencePage = EvidencePage(name, sha256, records, unavailableProfiles)
-
-internal fun EvidenceManifest.toLegacyDto(): EvidenceManifestDto = EvidenceManifestDto(
-    when (legacyProfiles) {
-        LegacyProfiles.READ_ONLY -> "scouterctl.capture/v2"
-        LegacyProfiles.RESUMABLE -> "scouterctl.capture/v3"
-        null -> error("Current bundles must use the common manifest")
-    },
-    source.toDto(),
-    endpoint,
-    query.toDto(),
-    textIncluded,
-    cursor.toDto(),
-    executionComplete,
-    pages.map { it.toDto() },
-    lastFailure?.toDto(),
-    upstreamCoverage,
-    sampling,
-    timezoneVerification,
-)
-
-fun EvidenceManifestDto.toModel(): EvidenceManifest = EvidenceManifest(
-    source.toModel(),
-    endpoint,
-    query.toModel(),
-    textIncluded,
-    CaptureMode.PROFILES,
-    when (schemaVersion) {
-        "scouterctl.capture/v2" -> LegacyProfiles.READ_ONLY
-        "scouterctl.capture/v3" -> LegacyProfiles.RESUMABLE
-        else -> unsupportedCapture()
-    },
-    cursor.toModel(),
-    executionComplete,
-    pages.map { it.toModel() },
-    lastFailure?.toModel(),
-    upstreamCoverage,
-    sampling,
-    timezoneVerification,
-)
 
 fun Inspection.toDto(): InspectionDto = InspectionDto(
     source.toDto(),

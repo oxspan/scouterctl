@@ -36,7 +36,7 @@ Capture writes each page before publishing its manifest checkpoint. Resume valid
 
 ## CLI document responses
 
-[DocumentResponses.kt](../src/main/kotlin/dev/scouterctl/cli/DocumentResponses.kt) maps context settings, XLog captures and counter exports directly from core values to public response DTOs. Stored manifest and configuration DTOs belong to the file boundary. The CLI preserves the 1.x payload identifiers and fields independently. Shared value types such as server information, queries and cursors still need compatibility review for both uses.
+[DocumentResponses.kt](../src/main/kotlin/dev/scouterctl/cli/DocumentResponses.kt) maps context settings, XLog captures and counter exports directly from core values to public response DTOs. Stored manifest and configuration DTOs belong to the file boundary. The CLI preserves the 1.x payload identifiers and fields independently. Capture mode determines the response identifier even when the file has no version field. Shared value types such as server information, queries and cursors still need compatibility review for both uses.
 
 ## Wire formats and failures
 
@@ -58,9 +58,11 @@ See [testing](testing.md) for the full suite and opt-in Collector/Agent checks.
 
 ## Local data
 
+The [context](../src/main/kotlin/dev/scouterctl/adapters/serialization/ContextJson.kt) and [counter](../src/main/kotlin/dev/scouterctl/adapters/serialization/CounterCaptureJson.kt) JSON adapters own file identifiers. Only the context reader permits omission. See [schema version ownership](schema-version-review.md).
+
 Named connections store host, port and account plus the selected context. They do not store passwords, password hashes or sessions. An online invocation obtains its password from `SCOUTERCTL_PASSWORD` or explicit terminal input and disconnects after the operation.
 
-All new XLog modes use [BundleJson.kt](../src/main/kotlin/dev/scouterctl/adapters/serialization/BundleJson.kt). Required options distinguish transactions, profiles and service names independently of the rows. A checkpoint records the cursor, completion and last failure. A separate legacy path reads released identifiers and preserves their layout on resume. See [Capture compatibility](capture-compatibility.md).
+All new XLog modes use [BundleJson.kt](../src/main/kotlin/dev/scouterctl/adapters/serialization/BundleJson.kt). Required options distinguish transactions, profiles and service names independently of the rows. A checkpoint records the cursor, completion and last failure. [LegacyCaptureJson.kt](../src/main/kotlin/dev/scouterctl/adapters/serialization/LegacyCaptureJson.kt) reads released identifiers and preserves their layout on resume. See [Capture compatibility](capture-compatibility.md).
 
 Checksums detect changed page contents, not authenticity. The manifest is unsigned. Capture completion describes the extraction, not total traffic coverage: sampling and upstream coverage remain explicit metadata. Service statistics and comparisons use captured XLogs rather than incoming HTTP request counts. Known service-name conflicts are reported, but numeric service hashes cannot distinguish every collision.
 

@@ -12,6 +12,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -135,6 +136,32 @@ class CounterExportTest :
                 }
             }
         }
+        test("resume rejects missing or invalid counter schemas without changing the checkpoint or chunks") {
+            val work = tempdir().toPath()
+            val directory = work.resolve("export")
+            val cli = ContractCli(work)
+            val args = exportArgs + listOf("--directory", directory.toString())
+            WireFixture(Fault.COUNTER_EXPORT).use { server ->
+                cli.run(server, args + listOf("--max-chunks", "1")).exit shouldBe 8
+                val path = directory.resolve("manifest.json")
+                val saved = json.parseToJsonElement(Files.readString(path)).jsonObject
+                saved["schemaVersion"] shouldBe JsonPrimitive("scouterctl.counter-capture/v1")
+                for (invalid in listOf(
+                    saved - "schemaVersion",
+                    saved + ("schemaVersion" to JsonNull),
+                    saved + ("schemaVersion" to JsonPrimitive(1)),
+                    saved + ("schemaVersion" to JsonPrimitive("future")),
+                )) {
+                    Files.writeString(path, JsonObject(invalid).toString())
+                    val before = snapshot(directory)
+                    val result = cli.run(server, args + "--resume")
+                    result.exit shouldBe 2
+                    result.events.single()["error"]!!.jsonObject["code"] shouldBe JsonPrimitive("INVALID_ARGUMENT")
+                    snapshot(directory) shouldBe before
+                }
+            }
+        }
+
         test("counter capture rejects concurrent writers until the owner closes its lock") {
             val dir = tempdir().toPath().resolve("locked")
             val manifest = CounterCaptureManifest(

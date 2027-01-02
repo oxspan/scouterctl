@@ -63,6 +63,14 @@ class UnifiedCaptureTest :
                         listOf("capture", "--directory", dir.toString(), "--max-pages", "1") + evidenceWindow + flags
                     val first = cli.run(server, args)
                     first.exit shouldBe 8
+                    val responseSchema = if (name ==
+                        "transactions"
+                    ) {
+                        "scouterctl.capture/v1"
+                    } else {
+                        "scouterctl.capture/v3"
+                    }
+                    first.data()["schemaVersion"] shouldBe JsonPrimitive(responseSchema)
                     val file = dir.resolve("manifest.json")
                     val before = Files.readString(file)
                     val other = if (flags.isEmpty()) listOf("--include-profiles") else emptyList()
@@ -72,7 +80,9 @@ class UnifiedCaptureTest :
                     ).exit shouldBe
                         2
                     Files.readString(file) shouldBe before
-                    cli.run(server, args + "--resume").exit shouldBe 0
+                    val resumed = cli.run(server, args + "--resume")
+                    resumed.exit shouldBe 0
+                    resumed.data()["schemaVersion"] shouldBe JsonPrimitive(responseSchema)
                     for (raw in listOf(before, Files.readString(file))) {
                         val manifest = Json.parseToJsonElement(raw).jsonObject
                         manifest.keys shouldBe setOf(
